@@ -1,0 +1,18 @@
+"""Invoices (India, GST): the first document type. Routes at /api/invoices."""
+
+from __future__ import annotations
+
+from src.extraction.registry import DocumentTypeSpec, ResultSchema, register_document_type
+from src.invoice.extraction.factory import build_invoice_extractor
+from src.invoice.extraction.models import InvoiceExtraction, LineItem
+
+register_document_type(
+    DocumentTypeSpec(
+        name="invoice",
+        slug="invoices",
+        label="Invoice",
+        description="Tax invoices and e-invoices: header, parties, GST, signature, QR/IRN and line items.",
+        extractor=build_invoice_extractor,
+        result_schema=ResultSchema(InvoiceExtraction, LineItem),
+    )
+)

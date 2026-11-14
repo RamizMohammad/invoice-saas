@@ -1,0 +1,26 @@
+# Runtime dependencies (pinned).
+fastapi==0.138.2
+uvicorn[standard]==0.49.0
+python-multipart==0.0.32
+pydantic==2.14.3
+pydantic-settings==2.16.3
+pymongo==4.20.0
+arq==0.28.0
+redis==5.3.1
+boto3==1.44.3
+PyJWT==2.15.1
+argon2-cffi==25.1.0
+email-validator==2.3.0
+filetype==1.2.0
+PyMuPDF==1.28.0
+# Extraction (phase 3): Gemini on Vertex, QR decoding, PDF signature check, in-house engine HTTP.
+google-genai==3.3.0
+httpx2==2.16.0
+opencv-python-headless==5.0.0.93
+pyzbar==0.1.9
+pypdf==7.1.0
+# Export (phase 4)
+openpyxl==3.1.5
+# Hardening (phase 8): metrics, encryption at rest
+prometheus-client==0.25.0
+cryptography==50.0.2

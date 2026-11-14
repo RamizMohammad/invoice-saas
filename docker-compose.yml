@@ -1,0 +1,89 @@
+# Local stack: API, worker, MongoDB, Redis and S3-compatible storage.
+#   docker compose up --build
+#   curl localhost:8000/api/public/health
+
+x-app-env: &app-env
+  APP__ENVIRONMENT: development
+  MONGO__URI: mongodb://mongo:27017
+  REDIS__URL: redis://redis:6379/0
+  STORAGE__BACKEND: s3
+  STORAGE__BUCKET: extraction-documents
+  STORAGE__ENDPOINT_URL: http://s3:8333
+  STORAGE__ACCESS_KEY_ID: local
+  STORAGE__SECRET_ACCESS_KEY: local
+  LOG_LEVEL: INFO
+  # Load testing without Gemini: EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up
+  EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["inhouse","gemini"]}
+
+x-app-depends: &app-depends
+  mongo: { condition: service_healthy }
+  redis: { condition: service_healthy }
+  s3-init: { condition: service_completed_successfully }
+
+services:
+  api:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000
+    environment: *app-env
+    ports: ["8000:8000"]
+    depends_on: *app-depends
+    restart: unless-stopped
+
+  worker:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: arq src.workers.worker.WorkerSettings
+    environment: *app-env
+    ports: ["9100:9100"]   # worker metrics
+    depends_on: *app-depends
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+    volumes: [mongo_data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports: ["6379:6379"]
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-compatible object storage for local development (SeaweedFS S3 gateway).
+  # Production points the same settings at AWS S3, GCS interop, R2 or MinIO.
+  s3:
+    image: chrislusf/seaweedfs:3.97
+    command: server -dir=/data -s3 -s3.port=8333
+    ports: ["8333:8333"]
+    volumes: [s3_data:/data]
+
+  # Creates the bucket once S3 answers, then exits; api and worker wait for it.
+  s3-init:
+    image: amazon/aws-cli:2.27.0
+    depends_on: [s3]
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      AWS_DEFAULT_REGION: us-east-1
+      ENDPOINT: http://s3:8333
+      BUCKET: extraction-documents
+    entrypoint: ["/bin/sh", "/init/create-bucket.sh"]
+    volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
+
+volumes:
+  mongo_data:
+  redis_data:
+  s3_data:
