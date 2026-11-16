@@ -1,9 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Logo } from "@/components/fieldiq/Geometric";
 import { GlassCard, GradientButton } from "@/components/fieldiq/ui";
-import { api, errorMessage } from "@/lib/api";
+import { api, errorMessage, isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/login")({
@@ -39,6 +39,11 @@ function Login() {
     organization_name: "",
   });
   const [busy, setBusy] = useState(false);
+  // Already signed in: go straight to the app.
+  useEffect(() => {
+    if (isLoggedIn())
+      navigate({ to: search.redirect ?? "/extract", replace: true });
+  }, [navigate, search.redirect]);
   const set =
     (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm({ ...form, [k]: e.target.value });
@@ -75,7 +80,7 @@ function Login() {
                   "flex-1 rounded-full px-4 py-2 font-semibold transition",
                   mode === m
                     ? "bg-brand text-primary-foreground"
-                    : "text-muted-foreground",
+                    : "text-secondary-foreground/70 hover:text-secondary-foreground",
                 )}
               >
                 {m === "login" ? "Log in" : "Sign up"}
