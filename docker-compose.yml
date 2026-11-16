@@ -7,6 +7,10 @@ x-app-env: &app-env
   APP__ENVIRONMENT: development
   # The browser calls the API from the frontend's origin.
   APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+  # Stripe sends the user back to the frontend's billing pages.
+  BILLING__CHECKOUT_SUCCESS_URL: http://localhost:8080/billing/success?session_id={CHECKOUT_SESSION_ID}
+  BILLING__CHECKOUT_CANCEL_URL: http://localhost:8080/billing/cancel
+  BILLING__PORTAL_RETURN_URL: http://localhost:8080/billing
   MONGO__URI: mongodb://mongo:27017
   REDIS__URL: redis://redis:6379/0
   STORAGE__BACKEND: s3
