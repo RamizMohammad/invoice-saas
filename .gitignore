@@ -17,3 +17,4 @@ frontend/.tanstack/
 frontend/.env
 frontend/.env.local
 .DS_Store
+frontend/.wrangler/

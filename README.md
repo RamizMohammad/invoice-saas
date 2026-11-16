@@ -1,6 +1,6 @@
 # Extraction Platform
 
-A backend-only, multi-tenant document extraction API built with FastAPI. A frontend connects to it over HTTP; this repository holds no UI.
+A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
 
 **Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API with signed webhooks (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, admin routes, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
 
@@ -201,6 +201,26 @@ cp .env.example .env            # STORAGE__BACKEND=local needs no S3
 uvicorn src.main:app --reload
 arq src.workers.worker.WorkerSettings
 ```
+
+## Frontend
+
+`frontend/` is the FieldIQ web app. It calls the dashboard API (user JWT) through one client, `frontend/src/lib/api.ts`:
+
+- **Base URL.** `VITE_API_URL`, default `http://localhost:8000` (`frontend/.env.example`).
+- **Auth.** `/login` signs up (`POST /api/auth/signup`) or logs in (`POST /api/auth/login`). Tokens are kept in `localStorage` and sent as `Authorization: Bearer`. A 401 triggers one `POST /api/auth/refresh` and a retry; a failed refresh sends the user back to `/login`.
+- **Errors.** The `{"error": {"code", "message", "details"?, "request_id"}}` envelope is raised as `ApiError` and shown as a toast.
+- **Extraction (`/extract`).** Each file is uploaded (`POST /api/invoices/upload`), extracted (`POST .../{id}/extract`), polled (`GET .../{id}`) until `extracted` or `failed`, then read (`GET .../{id}/fields`). Edited values are sent as corrections (`PATCH .../{id}/fields` with `revision`). CSV and Excel use `GET .../{id}/export`. "Save as template" creates a template (`POST /api/templates`) with the selected field paths. The header shows the user and remaining requests from `GET /api/me`.
+- **CORS.** The dev server runs on `:8080`; `APP__CORS_ORIGINS` in `.env.example` and `docker-compose.yml` allows it.
+
+```bash
+cd frontend
+cp .env.example .env    # optional; the default points at localhost:8000
+npm install
+npm run dev             # http://localhost:8080
+npm run build && npm test && npm run lint
+```
+
+`docker compose up` also starts the frontend dev server on :8080.
 
 ## Tests and lint
 

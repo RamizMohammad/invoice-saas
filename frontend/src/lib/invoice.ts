@@ -1,14 +1,19 @@
 export type FieldDef = { key: string; label: string; group: string };
+/**
+ * Fields the user can pick, keyed by the backend's field path
+ * (GET /api/invoices/{id}/fields -> `fields["invoice.invoice_number"]`, see
+ * src/invoice/extraction/models.py). `line_items` is the separate line item table.
+ */
 export const FIELD_GROUPS: Record<string, FieldDef[]> = {
-  Header: [{ key: "invoice_number", label: "Invoice Number", group: "Header" }, { key: "invoice_date", label: "Invoice Date", group: "Header" }, { key: "due_date", label: "Due Date", group: "Header" }],
-  Vendor: [{ key: "vendor_name", label: "Vendor Name", group: "Vendor" }, { key: "tax_id", label: "GST / Tax ID", group: "Vendor" }],
-  Customer: [{ key: "customer_name", label: "Bill To", group: "Customer" }],
-  Amounts: [{ key: "subtotal", label: "Subtotal", group: "Amounts" }, { key: "tax", label: "Tax", group: "Amounts" }, { key: "total", label: "Total", group: "Amounts" }],
+  Header: [{ key: "invoice.invoice_number", label: "Invoice Number", group: "Header" }, { key: "invoice.invoice_date", label: "Invoice Date", group: "Header" }, { key: "po_number", label: "PO Number", group: "Header" }, { key: "irn", label: "IRN (e-invoice)", group: "Header" }],
+  Supplier: [{ key: "supplier.name", label: "Vendor Name", group: "Supplier" }, { key: "gstin", label: "GST / Tax ID", group: "Supplier" }, { key: "supplier.address", label: "Vendor Address", group: "Supplier" }],
+  Customer: [{ key: "buyer.name", label: "Bill To", group: "Customer" }, { key: "buyer.gstin", label: "Buyer GSTIN", group: "Customer" }],
+  Amounts: [{ key: "invoice.invoice_total", label: "Total", group: "Amounts" }, { key: "invoice.additional_charges.freight_charge", label: "Freight", group: "Amounts" }],
   "Line Items": [{ key: "line_items", label: "Line Items", group: "Line Items" }],
-  Payment: [{ key: "bank_details", label: "Bank Details", group: "Payment" }],
+  Transport: [{ key: "invoice.transport_details.transporter_name", label: "Transporter", group: "Transport" }, { key: "invoice.transport_details.vehicle_number", label: "Vehicle Number", group: "Transport" }],
 };
 export type Box = { x: number; y: number; w: number; h: number };
-/** Simulated OCR result. Replace extractFields with a real backend call later. */
+/** Sample values for the landing page demo animation only; real results come from the API (src/lib/api.ts). */
 export const MOCK: Record<string, { value: string; confidence: number; box: Box }> = {
   vendor_name: { value: "Northwind Supplies Ltd.", confidence: 0.99, box: { x: 6, y: 4, w: 46, h: 8 } },
   tax_id: { value: "27AAACN1234F1Z5", confidence: 0.97, box: { x: 6, y: 12, w: 38, h: 4 } },
@@ -22,7 +27,3 @@ export const MOCK: Record<string, { value: string; confidence: number; box: Box 
   total: { value: "₹49,914.00", confidence: 0.99, box: { x: 60, y: 78, w: 34, h: 6 } },
   bank_details: { value: "HDFC · A/C ****4821 · IFSC HDFC0001234", confidence: 0.91, box: { x: 6, y: 88, w: 60, h: 6 } },
 };
-export async function extractFields(keys: string[]) {
-  await new Promise((r) => setTimeout(r, 2200));
-  return keys.map((k) => MOCK[k] ? { key: k, ...MOCK[k] } : { key: k, value: "Not found", confidence: 0.42, box: null });
-}

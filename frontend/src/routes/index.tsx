@@ -46,7 +46,7 @@ function Nav() {
         <div className="hidden gap-2 text-xs font-semibold md:flex">
           {["Features", "How it Works", "Pricing", "API", "FAQ"].map((l) => <a key={l} href={`#${l.toLowerCase().replace(/ /g, "-")}`} className="pill px-4 py-1.5 transition hover:scale-105">{l}</a>)}
         </div>
-        <div className="flex items-center gap-4"><span className="hidden text-sm text-muted-foreground sm:inline">Log in</span><Link to="/extract"><GradientButton className="px-5 py-2">Start Free</GradientButton></Link></div>
+        <div className="flex items-center gap-4"><Link to="/login" className="hidden text-sm text-muted-foreground transition hover:text-foreground sm:inline">Log in</Link><Link to="/extract"><GradientButton className="px-5 py-2">Start Free</GradientButton></Link></div>
       </nav>
     </header>
   );

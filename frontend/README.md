@@ -21,6 +21,10 @@ npm i
 npm run dev
 ```
 
+## Backend
+
+The app talks to the extraction API in this repository (`../src`). Set `VITE_API_URL` (see `.env.example`, default `http://localhost:8000`) and start the backend with `docker compose up` from the repository root. The dev server runs on http://localhost:8080, which the backend's `APP__CORS_ORIGINS` allows.
+
 ## Built with
 
 - TanStack Start

@@ -30,5 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- OCR is simulated in `src/lib/invoice.ts` (`extractFields`); swap that single function for a real backend call so UI stays unchanged.
+- Every backend call goes through `src/lib/api.ts` (base URL `VITE_API_URL`, Bearer auth with refresh, the backend's error envelope). The endpoints are documented in the repository root `README.md`.
+- `FIELD_GROUPS` in `src/lib/invoice.ts` is keyed by the backend's field paths (`invoice.invoice_number`, `supplier.name`, ...). `MOCK` there only feeds the landing page demo.
 - Shared FieldIQ UI lives in `src/components/fieldiq/`; style via tokens/utilities in `src/styles.css`.

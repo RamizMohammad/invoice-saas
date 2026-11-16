@@ -1,9 +1,12 @@
-# Local stack: API, worker, MongoDB, Redis and S3-compatible storage.
+# Local stack: API, worker, MongoDB, Redis, S3-compatible storage and the frontend.
 #   docker compose up --build
 #   curl localhost:8000/api/public/health
+#   open http://localhost:8080          (frontend dev server, frontend/)
 
 x-app-env: &app-env
   APP__ENVIRONMENT: development
+  # The browser calls the API from the frontend's origin.
+  APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
   MONGO__URI: mongodb://mongo:27017
   REDIS__URL: redis://redis:6379/0
   STORAGE__BACKEND: s3
@@ -83,7 +86,22 @@ services:
     entrypoint: ["/bin/sh", "/init/create-bucket.sh"]
     volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
 
+  # Frontend dev server (TanStack Start + Vite) on :8080. The browser, not the
+  # container, calls the API, so VITE_API_URL is the host-facing address.
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 8080"
+    environment:
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports: ["8080:8080"]
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on: [api]
+
 volumes:
+  frontend_node_modules:
   mongo_data:
   redis_data:
   s3_data:
