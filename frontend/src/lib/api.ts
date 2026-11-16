@@ -313,8 +313,93 @@ export type ApiKey = {
 };
 export type ExportFormat = "json" | "csv" | "xlsx";
 
-/** Per-type route prefix, as listed by GET /api/doc-types. */
+/** Per-type route prefix, as listed by GET /api/doc-types (path without "/api/"). */
 export type DocTypePath = "invoices" | "bankdoc" | "payment-advices";
+
+export type DocTypeInfo = {
+  name: string;
+  label: string;
+  description: string;
+  path: string;
+  mime_types: string[];
+  fields: string[];
+  line_items_key: string;
+  line_item_fields: string[];
+};
+
+/** "/api/bankdoc" -> "bankdoc" */
+export const slugOf = (t: Pick<DocTypeInfo, "path">) =>
+  t.path.replace(/^\/api\//, "") as DocTypePath;
+
+export type LineItemChange =
+  | { index: number; values: Record<string, unknown> }
+  | { index: number; remove: true }
+  | { values: Record<string, unknown> };
+
+export type TemplateInput = {
+  name: string;
+  doc_type: string;
+  description?: string | null;
+  is_default?: boolean;
+  excluded_pans?: string[];
+  fields?: string[] | null;
+  line_item_fields?: string[] | null;
+  labels?: Record<string, string>;
+  review_threshold?: number;
+};
+
+export type WebhookEvent = "extraction.completed" | "extraction.failed";
+export type Webhook = {
+  id: string;
+  url: string;
+  events: WebhookEvent[];
+  description: string;
+  active: boolean;
+  secret_hint: string;
+  created_at: string;
+  updated_at: string;
+};
+export type WebhookDelivery = {
+  id: string;
+  endpoint_id: string;
+  event_id: string;
+  event_type: string;
+  status: "pending" | "succeeded" | "failed";
+  attempts: {
+    at: string;
+    status_code: number | null;
+    error: string | null;
+    duration_ms: number;
+  }[];
+  next_attempt_at: string | null;
+  created_at: string;
+  delivered_at: string | null;
+};
+
+export type Plan = {
+  name: string;
+  display_name: string;
+  monthly_requests: number | null;
+  purchasable: boolean;
+  current: boolean;
+};
+
+export type UsageDay = {
+  day: string;
+  engine: string | null;
+  doc_type: string | null;
+  runs: number;
+  pages: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+};
+export type Usage = {
+  current_period: Me["usage"];
+  start: string;
+  end: string;
+  breakdown: UsageDay[];
+};
 
 // -- endpoints ----------------------------------------------------------------
 
@@ -357,6 +442,8 @@ export const api = {
 
   me: () => request<Me>("/api/me"),
 
+  docTypes: () => request<{ items: DocTypeInfo[] }>("/api/doc-types"),
+
   documents: (type: DocTypePath = "invoices") => ({
     upload(file: File) {
       const form = new FormData();
@@ -364,7 +451,13 @@ export const api = {
       return request<UploadResponse>(`/api/${type}/upload`, { form });
     },
     list: (
-      query: { cursor?: string; limit?: number; status?: DocumentStatus } = {},
+      query: {
+        cursor?: string;
+        limit?: number;
+        status?: DocumentStatus;
+        created_from?: string;
+        created_to?: string;
+      } = {},
     ) => request<DocumentList>(`/api/${type}`, { query }),
     get: (id: string) => request<DocumentInfo>(`/api/${type}/${id}`),
     remove: (id: string) =>
@@ -377,7 +470,11 @@ export const api = {
       request<ExtractionFields>(`/api/${type}/${id}/fields`),
     correct: (
       id: string,
-      body: { fields?: Record<string, unknown>; revision: number },
+      body: {
+        fields?: Record<string, unknown>;
+        line_items?: LineItemChange[];
+        revision: number;
+      },
     ) =>
       request<ExtractionFields>(`/api/${type}/${id}/fields`, {
         method: "PATCH",
@@ -396,17 +493,20 @@ export const api = {
   }),
 
   templates: {
-    list: (docType = "invoice") =>
+    list: (docType?: string) =>
       request<{ items: Template[] }>("/api/templates", {
         query: { doc_type: docType },
       }),
-    create: (body: {
-      name: string;
-      doc_type?: string;
-      fields?: string[];
-      labels?: Record<string, string>;
-      is_default?: boolean;
-    }) => request<Template>("/api/templates", { json: body }),
+    get: (id: string) => request<Template>(`/api/templates/${id}`),
+    create: (body: TemplateInput) =>
+      request<Template>("/api/templates", { json: body }),
+    update: (id: string, body: Partial<Omit<TemplateInput, "doc_type">>) =>
+      request<Template>(`/api/templates/${id}`, {
+        method: "PATCH",
+        json: body,
+      }),
+    remove: (id: string) =>
+      request<void>(`/api/templates/${id}`, { method: "DELETE" }),
   },
 
   apiKeys: {
@@ -416,6 +516,51 @@ export const api = {
     revoke: (id: string) =>
       request<void>(`/api/api-keys/${id}`, { method: "DELETE" }),
   },
+
+  webhooks: {
+    list: () => request<{ items: Webhook[] }>("/api/webhooks"),
+    events: () => request<WebhookEvent[]>("/api/webhooks/events"),
+    create: (body: {
+      url: string;
+      events: WebhookEvent[];
+      description?: string;
+    }) =>
+      request<Webhook & { secret: string }>("/api/webhooks", { json: body }),
+    update: (
+      id: string,
+      body: {
+        url?: string;
+        events?: WebhookEvent[];
+        description?: string;
+        active?: boolean;
+      },
+    ) =>
+      request<Webhook>(`/api/webhooks/${id}`, { method: "PATCH", json: body }),
+    remove: (id: string) =>
+      request<void>(`/api/webhooks/${id}`, { method: "DELETE" }),
+    rotateSecret: (id: string) =>
+      request<Webhook & { secret: string }>(
+        `/api/webhooks/${id}/rotate-secret`,
+        {
+          method: "POST",
+        },
+      ),
+    test: (id: string) =>
+      request<WebhookDelivery>(`/api/webhooks/${id}/test`, { method: "POST" }),
+    deliveries: (id: string) =>
+      request<{ items: WebhookDelivery[] }>(`/api/webhooks/${id}/deliveries`),
+  },
+
+  billing: {
+    plans: () => request<{ items: Plan[] }>("/api/billing/plans"),
+    checkout: (plan: string) =>
+      request<{ url: string }>("/api/billing/checkout", { json: { plan } }),
+    portal: () =>
+      request<{ url: string }>("/api/billing/portal", { method: "POST" }),
+  },
+
+  usage: (query: { start?: string; end?: string } = {}) =>
+    request<Usage>("/api/usage", { query }),
 };
 
 // -- extraction flow ------------------------------------------------------------
