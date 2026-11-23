@@ -1,4 +1,4 @@
-"""Phase 8: encryption at rest, metrics, retention, trace ids, and tenant isolation under load."""
+"""Phase 8: encryption at rest, retention, trace ids, and tenant isolation under load."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import httpx2
 from arq.jobs import Job
 from pydantic import SecretStr
 
-from src.common.config.settings import MetricsSettings, RetentionSettings, SecuritySettings
+from src.common.config.settings import RetentionSettings, SecuritySettings
 from src.common.security.crypto import generate_key
 from src.extraction.api.routes import build_extraction_service
 from src.workers.worker import retention
@@ -36,23 +36,6 @@ def test_files_encrypted_at_rest(make_api, tmp_path):
     with engines(FakeEngine("gemini")):
         api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
         assert _run_worker(api, _tenant(api, tokens), doc_id) == "SUCCESS"  # the worker reads it back
-
-
-def test_metrics_endpoint(make_api):
-    api = make_api(metrics=MetricsSettings(token=SecretStr("metrics-token")))
-    tokens = signup(api, "metrics@example.com")
-    doc_id = _upload(api, tokens, make_pdf("Tax Invoice"))
-    with engines(FakeEngine("gemini")):
-        api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
-        _run_worker(api, _tenant(api, tokens), doc_id)
-
-    assert api.get("/metrics").status_code == 401
-    body = api.get("/metrics", headers={"Authorization": "Bearer metrics-token"}).text
-    assert 'http_requests_total{method="POST",route="/api/invoices/upload",status="201"}' in body
-    assert 'route="/api/invoices/{document_id}/extract"' in body
-    assert 'extractions_total{doc_type="invoice",engine="gemini",status="SUCCESS"}' in body
-    assert f'tenant_pages_total{{tenant="{_tenant(api, tokens)}"}}' in body
-    assert 'engine_attempts_total{engine="gemini",outcome="ok"}' in body
 
 
 def test_retention_removes_old_sources(make_api):

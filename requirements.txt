@@ -21,6 +21,5 @@ pyzbar==0.1.9
 pypdf==7.1.0
 # Export (phase 4)
 openpyxl==3.1.5
-# Hardening (phase 8): metrics, encryption at rest
-prometheus-client==0.25.0
+# Hardening (phase 8): encryption at rest
 cryptography==50.0.2

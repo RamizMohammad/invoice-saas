@@ -2,7 +2,7 @@
 
 A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
 
-**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
+**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, trace ids, retention, load tests and CI (8). Validation is the next product and plugs into the document-type registry.
 
 ## Routes
 
@@ -32,7 +32,6 @@ A multi-tenant document extraction API built with FastAPI, plus its web frontend
 | `POST /api/billing/checkout`, `POST /api/billing/portal` | user JWT, owner or admin |
 | `GET /api/usage?start=&end=` | user JWT; current period and a per day, engine and type breakdown |
 | `POST /api/public/webhooks/stripe` | Stripe signature |
-| `GET /metrics` | `METRICS__TOKEN` when set; keep it off the public ingress |
 
 **Dashboard auth.** Send `Authorization: Bearer <access_token>` (a 15-minute JWT). When it expires, call `/api/auth/refresh` with the refresh token. Refresh tokens rotate on every use, and replaying an old one revokes all of that user's sessions.
 
@@ -154,9 +153,6 @@ A document type is **one package under `src/` with a `doc_type.py`** that calls 
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
   - **Older data.** Files stored before encryption was turned on still read.
   - **What it does not cover.** MongoDB data relies on the database's own encryption at rest (Atlas or WiredTiger), set in the deployment.
-- **Metrics** (Prometheus, `src/common/observability/metrics.py`).
-  - **Where.** The API serves `GET /metrics`; the worker serves `:9100`.
-  - **Labels.** Requests are counted by route template, and runs, pages, engine attempts and cost by type and engine. Per tenant there are runs and billable pages. There are also Stripe events and quota rejections.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
 - **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results and usage stay, and a re-extract answers `source_missing`.
 - **Tenant isolation under load.** A test runs 8 tenants × 6 uploads concurrently with cross-tenant reads and deletes, then concurrent worker runs, and checks every row stays in its tenant.
@@ -165,8 +161,7 @@ A document type is **one package under `src/` with a `doc_type.py`** that calls 
   - **Bottleneck.** The 300 DPI QR scan, not the API, so scale workers on CPU.
 - **CI and deploy.**
   - **CI.** `.github/workflows/ci.yml` runs ruff, the tests against MongoDB and Redis services, and an image build.
-  - **Kubernetes.** `deploy/k8s/` is a cloud-agnostic kustomize base: API and worker Deployments with HPAs, a PDB, probes, non-root and read-only containers, plus a ConfigMap and an example Secret.
-  - **Container.** The image has a health check.
+  - **Container.** The image has a health check; in Docker Compose the worker is checked with `arq --check`.
 
 ## Run it
 
@@ -183,7 +178,7 @@ The stack has six services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker comp
 - `s3` is local S3-compatible storage on :8333.
 - `s3-init` creates the bucket and exits.
 
-API docs are at `/docs` (turned off in production); developer API docs at `/api/public/v1/docs` (always on). Worker metrics are on :9100.
+API docs are at `/docs` (turned off in production); developer API docs at `/api/public/v1/docs` (always on).
 
 Without Docker:
 
@@ -250,7 +245,6 @@ src/
     db/repository.py   TenantScopedRepository: every query carries tenant_id
     india/             GSTIN checksum and date normalisation, shared by every type
     security/          PII redaction for logs, AES-GCM encryption at rest
-    observability/     Prometheus metrics and GET /metrics
     ratelimit.py       per-tenant and per-IP fixed-window limits on Redis
     resources.py       owns every connection (and the cipher, outbound HTTP transport)
   account/             tenants, users, auth, API keys (same module shape as the base)
@@ -279,7 +273,6 @@ src/
   public_api/          GET /api/public/health; v1 sub-app (/api/public/v1), idempotency
   workers/worker.py    arq: extract_document, retention cron, ping
 scripts/loadtest.py    load test through the public API
-deploy/k8s/            kustomize base for Kubernetes
 .github/workflows/     CI
 tests/unit/, tests/integration/
 ```

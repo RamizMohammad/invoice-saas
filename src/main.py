@@ -25,8 +25,6 @@ from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.db.indexes import ensure_indexes  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
 from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
-from src.common.observability.metrics import MetricsMiddleware  # noqa: E402
-from src.common.observability.routes import router as metrics_router  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
 from src.db_indexes import ALL_INDEXES  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
@@ -81,15 +79,11 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
     )
-    if settings.metrics.enabled:
-        app.add_middleware(MetricsMiddleware)
     app.add_middleware(RequestContextMiddleware)
 
     register_exception_handlers(app)
 
     app.include_router(health_router, prefix="/api/public", tags=["Public"])
-    if settings.metrics.enabled:
-        app.include_router(metrics_router)
     app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
     app.include_router(account_router, prefix="/api", tags=["Account"])
     app.include_router(doc_type_router, prefix="/api", tags=["Document types"])

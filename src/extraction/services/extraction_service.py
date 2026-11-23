@@ -15,7 +15,6 @@ Read side  fields(): the latest successful extraction of a document.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -23,7 +22,6 @@ from src.common.auth.principal import Principal
 from src.common.context.request_context import RequestContext
 from src.common.db.repository import Document, utcnow
 from src.common.errors.exceptions import ConflictError, NotFoundError, ServiceUnavailableError
-from src.common.observability import metrics
 from src.common.queue.redis_queue import JobQueue
 from src.common.storage.base import ObjectNotFoundError, StorageBackend
 from src.documents.models.document import DocumentStatus
@@ -199,7 +197,6 @@ class ExtractionService:
         doc_type = document["doc_type"]
         RequestContext.set_function_type(f"{doc_type.upper()}-EXTRACT")
         started_at = utcnow()
-        started = time.perf_counter()
         try:
             file_bytes = await self._storage.get(document["storage_key"])
         except ObjectNotFoundError:
@@ -233,17 +230,6 @@ class ExtractionService:
 
         record = await self._extractions.create(tenant_id, _record(document, outcome, started_at))
         await self._record_usage(tenant_id, document, record["_id"], outcome)
-        metrics.record_extraction(
-            tenant_id=tenant_id,
-            doc_type=doc_type,
-            engine=outcome.engine,
-            status=outcome.status.value,
-            pages=outcome.usage.pages,
-            seconds=time.perf_counter() - started,
-            cost=outcome.usage.cost_usd,
-            attempts=[(a.engine, a.outcome) for a in outcome.attempts],
-            billable=bool(outcome.usage.calls) and outcome.status is not ExtractionStatus.ERROR,
-        )
 
         if outcome.status is ExtractionStatus.ERROR:
             await self._documents.transition(

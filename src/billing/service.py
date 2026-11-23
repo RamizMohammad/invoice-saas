@@ -35,7 +35,6 @@ from src.common.auth.principal import Principal
 from src.common.config.settings import BillingSettings
 from src.common.db.repository import Document, utcnow
 from src.common.errors.exceptions import AppError, BadRequestError, ConflictError, NotFoundError
-from src.common.observability import metrics
 from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
 from src.extraction.repositories.extraction_repository import UsageRepository
@@ -165,7 +164,6 @@ class BillingService:
             await self._db.stripe_events.delete_one({"_id": event["id"]})
             raise
         logger.info("Stripe event | id=%s | type=%s | outcome=%s", event["id"], event["type"], outcome)
-        metrics.STRIPE_EVENTS.labels(event["type"], outcome).inc()
         return outcome
 
     async def _apply(self, event: dict[str, Any]) -> str:
@@ -265,7 +263,6 @@ class BillingService:
             return
         used = usage.requests_processed + usage.requests_in_progress
         if used + 1 > usage.requests_limit:
-            metrics.QUOTA_REJECTIONS.inc()
             raise QuotaExceededError(
                 details={
                     "requests_limit": usage.requests_limit,

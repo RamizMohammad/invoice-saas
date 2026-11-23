@@ -223,14 +223,6 @@ class SecuritySettings(BaseModel):
     active_key_id: str | None = None
 
 
-class MetricsSettings(BaseModel):
-    enabled: bool = True
-    # GET /metrics needs `Authorization: Bearer <token>` when set. Keep it off the public ingress either way.
-    token: SecretStr | None = None
-    # The worker serves its own metrics on this port (0 turns it off).
-    worker_port: int = 9100
-
-
 _DEV_SECRET = "dev-only-change-me-dev-only-change-me"
 
 
@@ -279,7 +271,6 @@ class Settings(BaseSettings):
     public_api: PublicApiSettings = Field(default_factory=PublicApiSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
-    metrics: MetricsSettings = Field(default_factory=MetricsSettings)
 
     @model_validator(mode="after")
     def _reject_dev_secrets_outside_development(self) -> Settings:

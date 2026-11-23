@@ -44,10 +44,6 @@ async def startup(ctx: dict[str, Any]) -> None:
     resources = Resources.from_settings(_settings)
     await resources.open()
     ctx["resources"] = resources
-    if _settings.metrics.enabled and _settings.metrics.worker_port:
-        from prometheus_client import start_http_server
-
-        start_http_server(_settings.metrics.worker_port)
     logger.info("Worker started | queue=%s", _settings.redis.queue_name)
 
 
