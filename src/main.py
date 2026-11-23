@@ -20,7 +20,6 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from src.account.api.routes import account_router, auth_router  # noqa: E402
-from src.admin.api.routes import router as admin_router  # noqa: E402
 from src.billing.api.routes import billing_router, stripe_webhook_router, usage_router  # noqa: E402
 from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.db.indexes import ensure_indexes  # noqa: E402
@@ -101,7 +100,6 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     app.include_router(billing_router, prefix="/api/billing", tags=["Billing"])
     app.include_router(usage_router, prefix="/api", tags=["Billing"])
     app.include_router(stripe_webhook_router, prefix="/api/public/webhooks", tags=["Public"])
-    app.include_router(admin_router, prefix="/api/admin", tags=["Admin"], include_in_schema=False)
 
     # The developer API is its own app: its own versioned OpenAPI document and docs.
     app.mount("/api/public/v1", build_public_v1_app(settings, resources))

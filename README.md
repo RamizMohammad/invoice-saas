@@ -2,7 +2,7 @@
 
 A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
 
-**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, admin routes, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
+**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
 
 ## Routes
 
@@ -33,7 +33,6 @@ A multi-tenant document extraction API built with FastAPI, plus its web frontend
 | `GET /api/usage?start=&end=` | user JWT; current period and a per day, engine and type breakdown |
 | `POST /api/public/webhooks/stripe` | Stripe signature |
 | `GET /metrics` | `METRICS__TOKEN` when set; keep it off the public ingress |
-| `/api/admin/tenants`, `/api/admin/tenants/{id}` (GET, PATCH), `/api/admin/engine-stats` | `ADMIN__TOKEN`; 404 when unset |
 
 **Dashboard auth.** Send `Authorization: Bearer <access_token>` (a 15-minute JWT). When it expires, call `/api/auth/refresh` with the refresh token. Refresh tokens rotate on every use, and replaying an old one revokes all of that user's sessions.
 
@@ -159,7 +158,6 @@ A document type is **one package under `src/` with a `doc_type.py`** that calls 
   - **Where.** The API serves `GET /metrics`; the worker serves `:9100`.
   - **Labels.** Requests are counted by route template, and runs, pages, engine attempts and cost by type and engine. Per tenant there are runs and billable pages. There are also Stripe events and quota rejections.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
-- **Admin API** (`ADMIN__TOKEN`) is for operators. It lists tenants with this month's pages, can suspend a tenant or change its plan, and shows engine stats (runs by status, attempt outcomes and latency, pages, cost).
 - **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results and usage stay, and a re-extract answers `source_missing`.
 - **Tenant isolation under load.** A test runs 8 tenants × 6 uploads concurrently with cross-tenant reads and deletes, then concurrent worker runs, and checks every row stays in its tenant.
 - **Load test.** `scripts/loadtest.py` drives a running stack through the public API: tenants, concurrent extractions, polling, an isolation probe, and latency percentiles. Set `EXTRACTION__ENGINE_ORDER='["loadtest"]'` to use the canned engine (refused in production) so no model is called.
@@ -277,7 +275,6 @@ src/
   payment_advice/      doc_type.py, models, total checks             -> /api/payment-advices
   templates/           per-tenant templates: CRUD and resolution
   billing/             plans, Stripe client, Checkout/portal, Stripe webhook, usage and quota
-  admin/               platform operators' API
   document_types.py    discovers src/<package>/doc_type.py
   public_api/          GET /api/public/health; v1 sub-app (/api/public/v1), idempotency
   workers/worker.py    arq: extract_document, retention cron, ping

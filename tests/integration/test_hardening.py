@@ -1,4 +1,4 @@
-"""Phase 8: encryption at rest, metrics, admin, retention, trace ids, and tenant isolation under load."""
+"""Phase 8: encryption at rest, metrics, retention, trace ids, and tenant isolation under load."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import httpx2
 from arq.jobs import Job
 from pydantic import SecretStr
 
-from src.common.config.settings import AdminSettings, MetricsSettings, RetentionSettings, SecuritySettings
+from src.common.config.settings import MetricsSettings, RetentionSettings, SecuritySettings
 from src.common.security.crypto import generate_key
 from src.extraction.api.routes import build_extraction_service
 from src.workers.worker import retention
@@ -53,30 +53,6 @@ def test_metrics_endpoint(make_api):
     assert 'extractions_total{doc_type="invoice",engine="gemini",status="SUCCESS"}' in body
     assert f'tenant_pages_total{{tenant="{_tenant(api, tokens)}"}}' in body
     assert 'engine_attempts_total{engine="gemini",outcome="ok"}' in body
-
-
-def test_admin_routes(make_api):
-    plain = make_api()
-    assert plain.get("/api/admin/tenants").status_code == 404
-
-    api = make_api(admin=AdminSettings(token=SecretStr("ops-token")))
-    ops = {"Authorization": "Bearer ops-token"}
-    tokens = signup(api, "admin-a@example.com")
-    tenant = _tenant(api, tokens)
-    key = api.post("/api/api-keys", json={"name": "k"}, headers=auth(tokens)).json()["key"]
-
-    assert api.get("/api/admin/tenants", headers=auth(tokens)).status_code == 401  # a tenant JWT is not enough
-    listed = api.get("/api/admin/tenants", headers=ops).json()["items"]
-    assert [t["id"] for t in listed] == [tenant]
-
-    suspended = api.patch(f"/api/admin/tenants/{tenant}", json={"status": "suspended"}, headers=ops)
-    assert suspended.status_code == 200 and suspended.json()["status"] == "suspended"
-    assert api.get("/api/public/v1/extractions", headers={"X-API-Key": key}).status_code == 403
-    assert api.patch(f"/api/admin/tenants/{tenant}", json={"plan": "nope"}, headers=ops).status_code == 400
-    assert api.patch(f"/api/admin/tenants/{tenant}", json={"plan": "growth"}, headers=ops).json()["plan"] == "growth"
-
-    stats = api.get("/api/admin/engine-stats?days=1", headers=ops)
-    assert stats.status_code == 200 and set(stats.json()) == {"since", "runs", "attempts", "usage"}
 
 
 def test_retention_removes_old_sources(make_api):

@@ -231,12 +231,6 @@ class MetricsSettings(BaseModel):
     worker_port: int = 9100
 
 
-class AdminSettings(BaseModel):
-    """Platform operators' API (/api/admin). Off unless a token is set."""
-
-    token: SecretStr | None = None
-
-
 _DEV_SECRET = "dev-only-change-me-dev-only-change-me"
 
 
@@ -286,7 +280,6 @@ class Settings(BaseSettings):
     billing: BillingSettings = Field(default_factory=BillingSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
     metrics: MetricsSettings = Field(default_factory=MetricsSettings)
-    admin: AdminSettings = Field(default_factory=AdminSettings)
 
     @model_validator(mode="after")
     def _reject_dev_secrets_outside_development(self) -> Settings:
