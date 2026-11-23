@@ -5,7 +5,7 @@ webhook signature checks. No SDK: fewer moving parts, and tests swap the
 transport for an httpx2.MockTransport.
 
 Stripe signs webhooks as `Stripe-Signature: t=<ts>,v1=<HMAC-SHA256(secret, "<ts>.<body>")>`,
-the same scheme our own outbound webhooks use, so one verifier serves both.
+checked by src/billing/signing.py.
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ from urllib.parse import urlencode
 
 import httpx2
 
+from src.billing.signing import verify_signature
 from src.common.config.settings import BillingSettings
 from src.common.errors.exceptions import AppError, BadRequestError, ServiceUnavailableError
-from src.webhooks.signing import verify_signature
 
 logger = logging.getLogger(__name__)
 

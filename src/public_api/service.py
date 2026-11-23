@@ -1,6 +1,6 @@
 """
-Public developer API: upload and extract in one call, then poll or wait for
-the webhook. Built on the same document and extraction services the
+Public developer API: upload and extract in one call, then poll for the
+result. Built on the same document and extraction services the
 dashboard uses; only the shape of the resource differs (PublicExtraction).
 """
 

@@ -19,10 +19,8 @@ from fastapi import APIRouter, Body, Depends, Query, Response, status
 from src.account.dependencies import CurrentUser, ResourcesDep
 from src.common.resources import Resources
 from src.documents.api.router_factory import build_document_router, register_delete_hook
-from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.upload_validation import _LABELS as FORMAT_LABELS
-from src.extraction.models.public import PublicExtraction
 from src.extraction.models.response_models import ExtractAcceptedResponse, ExtractionFieldsResponse, ExtractRequest
 from src.extraction.registry import DocumentTypeSpec, get_extractor
 from src.extraction.repositories.extraction_repository import ExtractionRepository, UsageRepository
@@ -31,22 +29,6 @@ from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService
 from src.templates.repositories.template_repository import TemplateRepository
 from src.templates.services.template_service import TemplateService
-from src.webhooks.models import WebhookEvent
-
-
-def build_finished_notifier(resources: Resources):  # type: ignore[no-untyped-def]
-    """Webhook events for a finished run: extraction.completed or extraction.failed."""
-    from src.webhooks.api.routes import build_webhook_service
-
-    webhooks = build_webhook_service(resources)
-
-    async def notify(tenant_id: str, document: dict, record: dict) -> None:
-        failed = document["status"] == DocumentStatus.FAILED
-        event = WebhookEvent.EXTRACTION_FAILED if failed else WebhookEvent.EXTRACTION_COMPLETED
-        payload = PublicExtraction.build(document, None if failed else record)
-        await webhooks.emit(tenant_id, event, {"extraction": payload.model_dump(mode="json")})
-
-    return notify
 
 
 def build_extraction_service(resources: Resources) -> ExtractionService:
@@ -59,7 +41,6 @@ def build_extraction_service(resources: Resources) -> ExtractionService:
         queue=resources.queue,
         templates=TemplateService(TemplateRepository(database)),
         extractor_for=lambda doc_type: get_extractor(doc_type, resources.settings),
-        notify_finished=build_finished_notifier(resources),
         check_quota=_quota_check(resources),
     )
 

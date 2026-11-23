@@ -37,7 +37,6 @@ from src.extraction.registry import document_types  # noqa: E402
 from src.public_api.api.health_routes import router as health_router  # noqa: E402
 from src.public_api.api.v1 import build_public_v1_app  # noqa: E402
 from src.templates.api.routes import router as template_router  # noqa: E402
-from src.webhooks.api.routes import router as webhook_router  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -99,7 +98,6 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     for spec in document_types():
         app.include_router(build_type_router(spec), prefix=f"/api/{spec.slug}", tags=[spec.label])
     app.include_router(template_router, prefix="/api/templates", tags=["Templates"])
-    app.include_router(webhook_router, prefix="/api/webhooks", tags=["Webhooks"])
     app.include_router(billing_router, prefix="/api/billing", tags=["Billing"])
     app.include_router(usage_router, prefix="/api", tags=["Billing"])
     app.include_router(stripe_webhook_router, prefix="/api/public/webhooks", tags=["Public"])

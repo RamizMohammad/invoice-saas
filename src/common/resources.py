@@ -32,7 +32,7 @@ class Resources:
     mongo: MongoManager
     queue: JobQueue
     storage: StorageBackend
-    # Outbound HTTP (webhooks, Stripe). None uses the network; tests set an httpx2.MockTransport.
+    # Outbound HTTP (Stripe). None uses the network; tests set an httpx2.MockTransport.
     http_transport: Any = field(default=None)
 
     @classmethod

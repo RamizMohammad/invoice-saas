@@ -2,7 +2,7 @@
 
 A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
 
-**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API with signed webhooks (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, admin routes, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
+**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, metrics, trace ids, admin routes, retention, load tests, CI and Kubernetes files (8). Validation is the next product and plugs into the document-type registry.
 
 ## Routes
 
@@ -28,8 +28,6 @@ A multi-tenant document extraction API built with FastAPI, plus its web frontend
 | `POST /api/public/v1/extractions` | API key; upload and extract in one call, `Idempotency-Key` |
 | `GET /api/public/v1/extractions`, `GET /api/public/v1/extractions/{id}`, `GET .../{id}/export` | API key |
 | `GET /api/public/v1/docs`, `/api/public/v1/openapi.json` | none; versioned developer docs, also in production |
-| `GET`, `POST /api/webhooks`, `GET /api/webhooks/events` | user JWT; changes need owner or admin |
-| `GET`, `PATCH`, `DELETE /api/webhooks/{id}`, `POST .../rotate-secret`, `POST .../test`, `GET .../deliveries` | user JWT; changes need owner or admin |
 | `GET /api/billing/plans` | user JWT |
 | `POST /api/billing/checkout`, `POST /api/billing/portal` | user JWT, owner or admin |
 | `GET /api/usage?start=&end=` | user JWT; current period and a per day, engine and type breakdown |
@@ -106,10 +104,7 @@ curl -H "X-API-Key: ep_..." https://host/api/public/v1/extractions/doc_...      
 
 - **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction (fields with confidence, line items, warnings, engine) and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
 - **No double work.** The same file again returns the existing extraction (200) without re-extracting or billing. An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
-- **Webhooks.** Endpoints are registered at `/api/webhooks` and subscribe to `extraction.completed` and/or `extraction.failed`. Each event is a POST with the same `PublicExtraction` under `data.extraction`.
-  - **Signature.** Each POST carries `X-Webhook-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>`, Stripe's scheme. Receivers should reject timestamps older than 5 minutes and de-duplicate on `X-Webhook-Id`.
-  - **Retries.** A non-2xx answer or a timeout is retried after 10 s, 1 min, 5 min, 30 min, 2 h and 6 h, then marked failed. Every attempt shows under `/deliveries`.
-  - **Delivery rules.** Redirects are not followed. Private, loopback and link-local targets are refused at registration and again at delivery (SSRF guard); production also refuses `http://`.
+- **Results are polled.** There are no outbound webhooks: clients call `GET /extractions/{id}` until `status` is `completed` or `failed`.
 
 ## Billing and usage (phase 6)
 
@@ -155,14 +150,14 @@ A document type is **one package under `src/` with a `doc_type.py`** that calls 
 
 - **PII redaction in logs** (`LOG_REDACT_PII=1`, the default). GSTIN, PAN, Aadhaar, e-mail, phone and long account numbers are masked in every message and traceback before it is written. Platform ids and amounts are left alone.
 - **Encryption at rest** (AES-256-GCM, `src/common/security/crypto.py`).
-  - **What is covered.** With `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID` set, every stored file and every webhook signing secret is encrypted.
+  - **What is covered.** With `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID` set, every stored file is encrypted.
   - **Tenant binding.** The storage key is the associated data, so an object moved under another tenant's prefix fails to decrypt.
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
   - **Older data.** Files stored before encryption was turned on still read.
   - **What it does not cover.** MongoDB data relies on the database's own encryption at rest (Atlas or WiredTiger), set in the deployment.
 - **Metrics** (Prometheus, `src/common/observability/metrics.py`).
   - **Where.** The API serves `GET /metrics`; the worker serves `:9100`.
-  - **Labels.** Requests are counted by route template, and runs, pages, engine attempts and cost by type and engine. Per tenant there are runs and billable pages. There are also webhook attempts, Stripe events and quota rejections.
+  - **Labels.** Requests are counted by route template, and runs, pages, engine attempts and cost by type and engine. Per tenant there are runs and billable pages. There are also Stripe events and quota rejections.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
 - **Admin API** (`ADMIN__TOKEN`) is for operators. It lists tenants with this month's pages, can suspend a tenant or change its plan, and shows engine stats (runs by status, attempt outcomes and latency, pages, cost).
 - **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results and usage stay, and a re-extract answers `source_missing`.
@@ -230,7 +225,7 @@ pytest                             # unit tests always; integration tests skip i
 ruff check . && ruff format --check .
 ```
 
-Integration tests create a throwaway database per test and use Redis DB 15. They include the cross-tenant isolation checks. Outbound HTTP (webhook receivers, Stripe) is an `httpx2.MockTransport` set on `Resources.http_transport`.
+Integration tests create a throwaway database per test and use Redis DB 15. They include the cross-tenant isolation checks. Outbound HTTP (Stripe) is an `httpx2.MockTransport` set on `Resources.http_transport`.
 
 Load test against a running stack:
 
@@ -274,19 +269,18 @@ src/
     engines/           ExtractionEngine contract, in-house HTTP engine, fallback router, canned load-test engine
     generic/           schema-driven types: format layer (Excel/CSV), Gemini schema from the model, extractor
     registry.py        DocumentTypeSpec registry: slug, extractor, result schema, formats
-    models/public.py   the extraction as the public API and webhooks show it
+    models/public.py   the extraction as the public API shows it
     services/          extraction lifecycle (queue, run, fields), corrections, export
     api/               per-type routers (build_type_router), GET /api/doc-types
   invoice/             invoices: doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
   bank_statement/      doc_type.py, models, balance checks           -> /api/bankdoc
   payment_advice/      doc_type.py, models, total checks             -> /api/payment-advices
   templates/           per-tenant templates: CRUD and resolution
-  webhooks/            endpoints, signing, SSRF guard, deliveries and retries
   billing/             plans, Stripe client, Checkout/portal, Stripe webhook, usage and quota
   admin/               platform operators' API
   document_types.py    discovers src/<package>/doc_type.py
   public_api/          GET /api/public/health; v1 sub-app (/api/public/v1), idempotency
-  workers/worker.py    arq: extract_document, deliver_webhook, retention cron, ping
+  workers/worker.py    arq: extract_document, retention cron, ping
 scripts/loadtest.py    load test through the public API
 deploy/k8s/            kustomize base for Kubernetes
 .github/workflows/     CI
@@ -305,7 +299,7 @@ tests/unit/, tests/integration/
 - **`/health` never returns error details.** Failures are logged; the response shows only `ok` or `down` with latency.
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
 - **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/bank_statement/`). Routes, API, templates, export and the worker pick it up.
-- **Outbound calls** (webhooks, Stripe) never follow redirects, have timeouts, and log no secrets. Webhook targets are re-checked against private address ranges at every delivery.
+- **Outbound calls** (Stripe) never follow redirects, have timeouts, and log no secrets.
 
 ## Changes from the base extraction code
 

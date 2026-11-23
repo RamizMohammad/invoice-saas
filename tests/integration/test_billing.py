@@ -10,8 +10,8 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
+from src.billing.signing import signature_header
 from src.common.config.settings import BillingSettings, PlanSettings
-from src.webhooks.signing import signature_header
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import auth, signup

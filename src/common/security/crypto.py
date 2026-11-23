@@ -3,7 +3,7 @@ Application-level encryption at rest (AES-256-GCM).
 
 What is encrypted
     stored files      every object written through EncryptedStorage (originals, page images)
-    secrets in Mongo  webhook signing secrets (encrypt_text / decrypt_text)
+    secrets in Mongo  encrypt_text / decrypt_text, for any secret stored in a document
 
 Extraction results and logs in MongoDB rely on the database's own
 encryption at rest (Atlas, or WiredTiger encrypted storage), which is a

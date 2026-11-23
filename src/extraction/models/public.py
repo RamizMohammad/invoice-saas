@@ -1,5 +1,5 @@
 """
-The extraction as the public API and webhooks show it.
+The extraction as the public API shows it.
 
 One resource per document, addressed by the document id:
 

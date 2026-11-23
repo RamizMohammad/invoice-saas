@@ -41,7 +41,6 @@ ENGINE_COST = Counter("engine_cost_usd_total", "Engine cost in USD", ["engine"])
 TENANT_EXTRACTIONS = Counter("tenant_extractions_total", "Extraction runs per tenant", ["tenant", "status"])
 TENANT_PAGES = Counter("tenant_pages_total", "Billable pages per tenant", ["tenant"])
 QUOTA_REJECTIONS = Counter("quota_rejections_total", "Extractions refused for quota")
-WEBHOOK_ATTEMPTS = Counter("webhook_attempts_total", "Outbound webhook attempts", ["event", "result"])
 STRIPE_EVENTS = Counter("stripe_events_total", "Stripe webhook events", ["type", "outcome"])
 
 

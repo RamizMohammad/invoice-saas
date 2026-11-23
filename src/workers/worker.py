@@ -7,7 +7,6 @@ an HTTP request.
 
 Tasks:
     extract_document(tenant_id, document_id)   one extraction, any document type
-    deliver_webhook(tenant_id, delivery_id)    one webhook delivery attempt
     ping()                                     queue smoke test
     retention (cron, daily 02:30 UTC)          RETENTION__DELETE_SOURCE_AFTER_DAYS
 """
@@ -30,7 +29,6 @@ from src.common.resources import Resources  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
 from src.documents.services.retention import apply_retention  # noqa: E402
 from src.extraction.api.routes import build_extraction_service  # noqa: E402
-from src.webhooks.api.routes import build_webhook_service  # noqa: E402
 
 load_document_types()
 
@@ -81,15 +79,6 @@ async def extract_document(
     return await service.run(tenant_id, document_id)
 
 
-async def deliver_webhook(
-    ctx: dict[str, Any], tenant_id: str, delivery_id: str, trace_id: str | None = None
-) -> str | None:
-    RequestContext.set_trace_id(trace_id)
-    RequestContext.set_tenant_id(tenant_id)
-    RequestContext.set_function_type("WEBHOOK-DELIVERY")
-    return await build_webhook_service(ctx["resources"]).deliver(tenant_id, delivery_id)
-
-
 async def retention(ctx: dict[str, Any]) -> int:
     RequestContext.set_function_type("RETENTION")
     resources: Resources = ctx["resources"]
@@ -103,7 +92,7 @@ async def ping(ctx: dict[str, Any]) -> str:
 
 
 class WorkerSettings:
-    functions: ClassVar[list[Any]] = [extract_document, deliver_webhook, ping]
+    functions: ClassVar[list[Any]] = [extract_document, ping]
     cron_jobs: ClassVar[list[Any]] = [cron(retention, hour=2, minute=30, run_at_startup=False, unique=True)]
     on_startup = startup
     on_shutdown = shutdown

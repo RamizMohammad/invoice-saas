@@ -156,20 +156,6 @@ class ExtractionSettings(BaseModel):
     loadtest_delay_seconds: float = 0.5
 
 
-class WebhookSettings(BaseModel):
-    """Outbound webhooks to tenants' own endpoints (phase 5)."""
-
-    timeout_seconds: float = 10.0
-    # Delay before each retry; one attempt plus one retry per entry.
-    retry_schedule_seconds: list[int] = Field(default_factory=lambda: [10, 60, 300, 1800, 7200, 21600])
-    max_endpoints_per_tenant: int = 10
-    # Refuse endpoints on private, loopback and link-local addresses (SSRF guard).
-    # Only development and tests turn this off.
-    allow_private_targets: bool = False
-    # Plain http:// endpoints are refused in production.
-    allow_http: bool = True
-
-
 class PublicApiSettings(BaseModel):
     # Stored Idempotency-Key responses are replayed for this long.
     idempotency_ttl_hours: int = 24
@@ -296,7 +282,6 @@ class Settings(BaseSettings):
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
     inhouse: InHouseEngineSettings = Field(default_factory=InHouseEngineSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
-    webhooks: WebhookSettings = Field(default_factory=WebhookSettings)
     public_api: PublicApiSettings = Field(default_factory=PublicApiSettings)
     billing: BillingSettings = Field(default_factory=BillingSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
@@ -313,11 +298,6 @@ class Settings(BaseSettings):
                 secret = value.get_secret_value()
                 if secret == _DEV_SECRET or len(secret) < 32:
                     raise ValueError(f"{name} must be set to a random value of at least 32 characters")
-        if self.app.is_production and (self.webhooks.allow_private_targets or self.webhooks.allow_http):
-            # Fail closed: production webhooks only go to public https endpoints.
-            object.__setattr__(
-                self, "webhooks", self.webhooks.model_copy(update={"allow_private_targets": False, "allow_http": False})
-            )
         return self
 
 

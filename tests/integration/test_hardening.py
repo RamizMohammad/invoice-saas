@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from pathlib import Path
 
 import httpx2
@@ -24,7 +23,7 @@ def _security() -> SecuritySettings:
     return SecuritySettings(encryption_keys={"k1": SecretStr(generate_key())}, active_key_id="k1")
 
 
-def test_files_and_webhook_secrets_encrypted_at_rest(make_api, tmp_path):
+def test_files_encrypted_at_rest(make_api, tmp_path):
     api = make_api(security=_security())
     tokens = signup(api, "enc@example.com")
     pdf = make_pdf("Tax Invoice", "Confidential")
@@ -37,12 +36,6 @@ def test_files_and_webhook_secrets_encrypted_at_rest(make_api, tmp_path):
     with engines(FakeEngine("gemini")):
         api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
         assert _run_worker(api, _tenant(api, tokens), doc_id) == "SUCCESS"  # the worker reads it back
-
-    hook = api.post("/api/webhooks", json={"url": "https://hooks.example.com/x"}, headers=auth(tokens)).json()
-    record = api.portal.call(api.app.state.resources.mongo.database.webhook_endpoints.find_one, {"_id": hook["id"]})
-    assert hook["secret"].startswith("whsec_") and record["secret"].startswith("enc:v1:")
-    assert hook["secret"] not in json.dumps(record, default=str)
-    assert hook["secret_hint"] == "…" + hook["secret"][-4:]
 
 
 def test_metrics_endpoint(make_api):

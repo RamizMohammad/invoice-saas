@@ -48,16 +48,10 @@ Extract structured data from invoices and other business documents.
 **Flow**
 
 1. `POST /extractions` with the file. The response (202) carries the extraction `id`.
-2. Either poll `GET /extractions/{id}` until `status` is `completed` or `failed`,
-   or register a webhook in the dashboard and receive `extraction.completed` /
-   `extraction.failed`.
+2. Poll `GET /extractions/{id}` until `status` is `completed` or `failed`.
 
 Every field comes with a `confidence` between 0 and 1 and its `source`
 (model, qr, checksum, derived, user).
-
-**Webhooks** are signed: `X-Webhook-Signature: t=<unix time>,v1=<hex>` where the hex is
-HMAC-SHA256 of `"<t>.<raw body>"` with your endpoint's secret. Reject timestamps older
-than five minutes. `X-Webhook-Id` is the event id; use it to ignore repeats.
 
 **Errors** use one shape: `{"error": {"code", "message", "request_id"}}`.
 """

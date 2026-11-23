@@ -1,27 +1,19 @@
 """
-Webhook signatures, in the same scheme Stripe uses, so receivers can reuse
-familiar verification code:
+Stripe webhook signatures:
 
-    X-Webhook-Signature: t=1731571200,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
+    Stripe-Signature: t=1731571200,v1=<hex HMAC-SHA256(secret, "<t>.<raw body>")>
 
-The timestamp is signed with the body, so a receiver that rejects old
-timestamps (verify_signature's tolerance) is safe from replays.
+The timestamp is signed with the body, so rejecting old timestamps
+(verify_signature's tolerance) is safe from replays.
 """
 
 from __future__ import annotations
 
 import hashlib
 import hmac
-import secrets
 import time
 
-SECRET_PREFIX = "whsec_"
-SIGNATURE_HEADER = "X-Webhook-Signature"
 DEFAULT_TOLERANCE_SECONDS = 300
-
-
-def new_signing_secret() -> str:
-    return SECRET_PREFIX + secrets.token_urlsafe(32)
 
 
 def compute_signature(secret: str, timestamp: int, body: bytes) -> str:
@@ -37,7 +29,7 @@ def signature_header(secret: str, body: bytes, timestamp: int | None = None) -> 
 def verify_signature(
     secret: str, body: bytes, header: str, *, tolerance: int = DEFAULT_TOLERANCE_SECONDS, now: int | None = None
 ) -> bool:
-    """Receiver-side check; also used by the tests and documented for clients."""
+    """Checks a Stripe-Signature header against the raw body."""
     try:
         parts = dict(item.split("=", 1) for item in header.split(","))
         timestamp = int(parts["t"])

@@ -1,13 +1,7 @@
-"""Phase 5 done-when: an API-key client completes the loop by polling and by webhook."""
+"""Phase 5 done-when: an API-key client completes the loop by polling."""
 
 from __future__ import annotations
 
-import json
-
-import httpx2
-
-from src.webhooks.api.routes import build_webhook_service
-from src.webhooks.signing import verify_signature
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FakeEngine
 from tests.integration.conftest import auth, signup
@@ -28,27 +22,6 @@ def _post(api, key, data: bytes, **headers):
         files={"file": ("bill.pdf", data, "application/pdf")},
         data={"doc_type": "invoice"},
     )
-
-
-class Receiver:
-    """A webhook endpoint: records what it was sent, answers with the queued status codes."""
-
-    def __init__(self, *codes: int) -> None:
-        self.codes = list(codes) or [200]
-        self.requests: list[httpx2.Request] = []
-
-    def __call__(self, request: httpx2.Request) -> httpx2.Response:
-        self.requests.append(request)
-        return httpx2.Response(self.codes.pop(0) if len(self.codes) > 1 else self.codes[0])
-
-
-def _deliver_all(api, tenant: str) -> list[str]:
-    resources = api.app.state.resources
-    service = build_webhook_service(resources)
-    pending = api.portal.call(
-        lambda: resources.mongo.database.webhook_deliveries.find({"tenant_id": tenant, "status": "pending"}).to_list()
-    )
-    return [api.portal.call(service.deliver, tenant, d["_id"]) for d in pending]
 
 
 def test_poll_loop_with_api_key(api):
@@ -82,61 +55,18 @@ def test_poll_loop_with_api_key(api):
     assert again.status_code == 200 and again.json()["id"] == extraction_id
 
 
-def test_webhook_loop_signed_and_retried(api):
-    tokens = signup(api, "dev-hook@example.com")
-    key = _api_key(api, tokens)
-    tenant = _tenant(api, tokens)
-    receiver = Receiver(500, 200)
-    api.app.state.resources.http_transport = httpx2.MockTransport(receiver)
-
-    hook = api.post("/api/webhooks", json={"url": "https://hooks.example.com/ocr"}, headers=auth(tokens))
-    assert hook.status_code == 201, hook.text
-    secret = hook.json()["secret"]
-    assert secret.startswith("whsec_")
-    assert "secret" not in api.get("/api/webhooks", headers=auth(tokens)).json()["items"][0]
-
-    with engines(FakeEngine("gemini")):
-        extraction_id = _post(api, key, make_pdf("Tax Invoice")).json()["id"]
-        _run_worker(api, tenant, extraction_id)
-
-    # First attempt gets a 500 and is scheduled again; the retry succeeds.
-    assert _deliver_all(api, tenant) == ["pending"]
-    assert _deliver_all(api, tenant) == ["succeeded"]
-    first, second = receiver.requests
-    assert first.content == second.content
-    assert second.headers["X-Webhook-Event"] == "extraction.completed"
-    assert verify_signature(secret, second.content, second.headers["X-Webhook-Signature"])
-    event = json.loads(second.content)
-    assert event["data"]["extraction"]["id"] == extraction_id
-    assert event["data"]["extraction"]["status"] == "completed"
-
-    deliveries = api.get(f"/api/webhooks/{hook.json()['id']}/deliveries", headers=auth(tokens)).json()["items"]
-    assert deliveries[0]["status"] == "succeeded"
-    assert [a["status_code"] for a in deliveries[0]["attempts"]] == [500, 200]
-
-
-def test_failed_extraction_sends_failed_event(api):
+def test_failed_extraction_polls_as_failed(api):
     from src.extraction.engines.base import EngineError
 
     tokens = signup(api, "dev-fail@example.com")
     key = _api_key(api, tokens)
     tenant = _tenant(api, tokens)
-    receiver = Receiver(204)
-    api.app.state.resources.http_transport = httpx2.MockTransport(receiver)
-    api.post(
-        "/api/webhooks",
-        json={"url": "https://hooks.example.com/f", "events": ["extraction.failed"]},
-        headers=auth(tokens),
-    )
     with engines(FakeEngine("gemini", raises=EngineError("gemini_quota_exceeded", "quota"))):
         extraction_id = _post(api, key, make_pdf("Tax Invoice", "F")).json()["id"]
         _run_worker(api, tenant, extraction_id)
-    assert _deliver_all(api, tenant) == ["succeeded"]
-    payload = json.loads(receiver.requests[0].content)
-    assert payload["type"] == "extraction.failed"
-    assert payload["data"]["extraction"]["error"]["code"] == "gemini_quota_exceeded"
     polled = api.get(f"{BASE}/extractions/{extraction_id}", headers=key).json()
     assert polled["status"] == "failed" and polled["result"] is None
+    assert polled["error"]["code"] == "gemini_quota_exceeded"
 
 
 def test_idempotency_key(api):
@@ -180,17 +110,3 @@ def test_versioned_openapi(api):
     assert spec["info"]["version"] == "v1"
     assert set(spec["paths"]) == {"/extractions", "/extractions/{extraction_id}", "/extractions/{extraction_id}/export"}
     assert api.get(f"{BASE}/docs").status_code == 200
-
-
-def test_webhook_admin_routes(api):
-    tokens = signup(api, "dev-admin@example.com")
-    hook = api.post("/api/webhooks", json={"url": "https://hooks.example.com/a"}, headers=auth(tokens)).json()
-    rotated = api.post(f"/api/webhooks/{hook['id']}/rotate-secret", headers=auth(tokens)).json()
-    assert rotated["secret"] != hook["secret"]
-    patched = api.patch(f"/api/webhooks/{hook['id']}", json={"active": False}, headers=auth(tokens)).json()
-    assert patched["active"] is False
-    assert (
-        api.post("/api/webhooks", json={"url": "https://h.example.com", "events": []}, headers=auth(tokens)).status_code
-        == 422
-    )
-    assert api.delete(f"/api/webhooks/{hook['id']}", headers=auth(tokens)).status_code == 204

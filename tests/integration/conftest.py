@@ -33,7 +33,6 @@ from src.common.config.settings import (
     Settings,
     StorageSettings,
     UploadSettings,
-    WebhookSettings,
 )
 from src.main import create_app
 
@@ -81,8 +80,6 @@ def _settings(
         mongo=MongoSettings(uri=SecretStr(MONGO_URI), database=f"test_{uuid.uuid4().hex[:12]}"),
         redis=RedisSettings(url=SecretStr(REDIS_URL)),
         storage=StorageSettings(local_root=str(tmp_path / "storage")),
-        # Webhook receivers in tests are httpx2.MockTransport handlers on made-up hosts.
-        webhooks=WebhookSettings(allow_private_targets=True),
         rate_limit=RateLimitSettings(
             requests_per_minute=requests_per_minute, auth_requests_per_minute=auth_requests_per_minute
         ),

@@ -40,9 +40,6 @@ logger = logging.getLogger(__name__)
 
 EXTRACT_TASK = "extract_document"
 
-# Called once a run has finished, with the document in its final status and
-# the extraction record (webhooks). A failure here never fails the run.
-FinishedNotifier = Callable[[str, Document, Document], Awaitable[None]]
 # (tenant_id, doc_type, document_id): raises when the plan has no room for the document (billing).
 QuotaCheck = Callable[[str, str, str], Awaitable[None]]
 
@@ -62,7 +59,6 @@ class ExtractionService:
         queue: JobQueue,
         templates: TemplateService,
         extractor_for: Callable[[str], Extractor],
-        notify_finished: FinishedNotifier | None = None,
         check_quota: QuotaCheck | None = None,
     ) -> None:
         self._documents = documents
@@ -72,7 +68,6 @@ class ExtractionService:
         self._queue = queue
         self._templates = templates
         self._extractor_for = extractor_for
-        self._notify_finished = notify_finished
         self._check_quota = check_quota
 
     # ------------------------------------------------------------------
@@ -209,13 +204,12 @@ class ExtractionService:
             file_bytes = await self._storage.get(document["storage_key"])
         except ObjectNotFoundError:
             logger.error("Source file missing | document=%s | key=%s", document_id, document["storage_key"])
-            final = await self._documents.transition(
+            await self._documents.transition(
                 tenant_id,
                 document_id,
                 DocumentStatus.FAILED,
                 {"error": {"code": "source_missing", "message": "The uploaded file is no longer available."}},
             )
-            await self._notify(tenant_id, final, {})
             return ExtractionStatus.ERROR
 
         logger.info(
@@ -252,14 +246,14 @@ class ExtractionService:
         )
 
         if outcome.status is ExtractionStatus.ERROR:
-            final = await self._documents.transition(
+            await self._documents.transition(
                 tenant_id,
                 document_id,
                 DocumentStatus.FAILED,
                 {"error": {"code": outcome.error_code or "unknown_error", "message": outcome.error_message or ""}},
             )
         else:
-            final = await self._documents.transition(
+            await self._documents.transition(
                 tenant_id, document_id, DocumentStatus.EXTRACTED, {"latest_extraction_id": record["_id"]}
             )
 
@@ -271,16 +265,7 @@ class ExtractionService:
             outcome.engine,
             outcome.error_code,
         )
-        await self._notify(tenant_id, final, record)
         return outcome.status
-
-    async def _notify(self, tenant_id: str, document: Document | None, record: Document) -> None:
-        if document is None or self._notify_finished is None:
-            return
-        try:
-            await self._notify_finished(tenant_id, document, record)
-        except Exception:
-            logger.error("Finished-notification failed | document=%s", document["_id"], exc_info=True)
 
     async def _record_usage(
         self, tenant_id: str, document: Document, extraction_id: str, outcome: ExtractionOutcome
