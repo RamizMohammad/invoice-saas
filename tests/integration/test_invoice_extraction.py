@@ -4,12 +4,12 @@ from contextlib import contextmanager
 
 import pytest
 
-from src.extraction.api.routes import build_extraction_service
-from src.extraction.engines.base import EngineError
-from src.extraction.engines.router import EngineRouter, EngineSlot
-from src.extraction.registry import override_extractor
-from src.invoice.extraction.pipeline import InvoiceExtractor
-from src.invoice.qr.file_processor import FileProcessor
+from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
+from src.document_types.invoice.qr.file_processor import FileProcessor
+from src.engine.extraction.api.routes import build_extraction_service
+from src.engine.extraction.engines.base import EngineError
+from src.engine.extraction.engines.router import EngineRouter, EngineSlot
+from src.engine.extraction.registry import override_extractor
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FakeEngine
 from tests.integration.conftest import auth, signup

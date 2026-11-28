@@ -8,7 +8,7 @@ and Resources. Module-level `app` is what uvicorn serves.
 from __future__ import annotations
 
 # Configure central logging first, before any other import logs anything.
-from src.logging_config import setup_logging
+from src.common.logging_config import setup_logging
 
 setup_logging()
 
@@ -19,8 +19,6 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.account.api.routes import account_router, auth_router  # noqa: E402
-from src.billing.api.routes import billing_router, stripe_webhook_router, usage_router  # noqa: E402
 from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.db.indexes import ensure_indexes  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
@@ -28,11 +26,13 @@ from src.common.middleware.request_context import RequestContextMiddleware  # no
 from src.common.resources import Resources  # noqa: E402
 from src.db_indexes import ALL_INDEXES  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
-from src.extraction.api.doc_type_routes import router as doc_type_router  # noqa: E402
-from src.extraction.api.routes import build_type_router  # noqa: E402
-from src.extraction.registry import document_types  # noqa: E402
-from src.public_api.api.health_routes import router as health_router  # noqa: E402
-from src.public_api.api.v1 import build_public_v1_app  # noqa: E402
+from src.engine.extraction.api.doc_type_routes import router as doc_type_router  # noqa: E402
+from src.engine.extraction.api.routes import build_type_router  # noqa: E402
+from src.engine.extraction.registry import document_types  # noqa: E402
+from src.platform.account.api.routes import account_router, auth_router  # noqa: E402
+from src.platform.billing.api.routes import billing_router, stripe_webhook_router, usage_router  # noqa: E402
+from src.platform.public_api.api.health_routes import router as health_router  # noqa: E402
+from src.platform.public_api.api.v1 import build_public_v1_app  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

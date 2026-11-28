@@ -6,11 +6,11 @@ import pytest
 
 from src.common.config.settings import Environment, GeminiSettings
 from src.common.llm.gemini import CostCalculator, GeminiCallResult
-from src.extraction.engines.router import EngineRouter, EngineSlot
-from src.extraction.models.outcome import ExtractionStatus, FieldSource
-from src.invoice.extraction.gemini_engine import GeminiInvoiceEngine
-from src.invoice.extraction.pipeline import InvoiceExtractor
-from src.invoice.qr.file_processor import FileProcessor
+from src.document_types.invoice.extraction.gemini_engine import GeminiInvoiceEngine
+from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
+from src.document_types.invoice.qr.file_processor import FileProcessor
+from src.engine.extraction.engines.router import EngineRouter, EngineSlot
+from src.engine.extraction.models.outcome import ExtractionStatus, FieldSource
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FS_BLOCK, INVOICE_BLOCK, ITEMS_BLOCK, FakeEngine, blocks, request
 

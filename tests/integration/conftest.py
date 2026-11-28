@@ -21,7 +21,6 @@ from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from src.account.dependencies import CurrentApiKey
 from src.common.auth.principal import Principal
 from src.common.config.settings import (
     AppSettings,
@@ -35,6 +34,7 @@ from src.common.config.settings import (
     UploadSettings,
 )
 from src.main import create_app
+from src.platform.account.dependencies import CurrentApiKey
 
 MONGO_URI = os.getenv("TEST_MONGO_URI", "mongodb://localhost:27017")
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")

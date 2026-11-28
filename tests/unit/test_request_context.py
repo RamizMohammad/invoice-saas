@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 
 from src.common.context.request_context import RequestContext
-from src.logging_config import ContextFilter
+from src.common.logging_config import ContextFilter
 
 
 def test_response_carries_generated_request_id(make_client):
@@ -48,7 +48,7 @@ def test_mutation_is_visible_across_the_store_and_cleared_after_end():
 
 
 def test_log_records_carry_request_tenant_and_function():
-    record = logging.LogRecord("src.invoice.services.x", logging.INFO, __file__, 1, "hello", None, None)
+    record = logging.LogRecord("src.document_types.invoice.services.x", logging.INFO, __file__, 1, "hello", None, None)
     token = RequestContext.start("abcdef1234567890")
     try:
         RequestContext.set_tenant_id("t_42")

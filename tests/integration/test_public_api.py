@@ -56,7 +56,7 @@ def test_poll_loop_with_api_key(api):
 
 
 def test_failed_extraction_polls_as_failed(api):
-    from src.extraction.engines.base import EngineError
+    from src.engine.extraction.engines.base import EngineError
 
     tokens = signup(api, "dev-fail@example.com")
     key = _api_key(api, tokens)

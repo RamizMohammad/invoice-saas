@@ -1,7 +1,7 @@
 """
 Job queue on Redis, via arq.
 
-The API only enqueues; workers (src/workers) consume. Heavy work such as
+The API only enqueues; the worker (src/worker.py) consumes. Heavy work such as
 OCR and model calls never runs inside the API process.
 """
 

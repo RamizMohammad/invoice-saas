@@ -38,12 +38,12 @@ services:
 
   worker:
     build: { context: ., dockerfile: docker/Dockerfile }
-    command: arq src.workers.worker.WorkerSettings
+    command: arq src.worker.WorkerSettings
     environment: *app-env
     depends_on: *app-depends
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.workers.worker.WorkerSettings"]
+      test: ["CMD", "arq", "--check", "src.worker.WorkerSettings"]
       interval: 30s
       timeout: 5s
 

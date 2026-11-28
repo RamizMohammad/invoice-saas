@@ -7,7 +7,7 @@ import pytest
 from src.common.india.dates import normalize_date
 from src.common.india.gstin import calculate_gstin_checksum, fix_gstin_checksum, is_valid_gstin
 from src.common.llm.json_cleaner import safe_json_loads
-from src.invoice.utils.signature import name_matches_supplier, normalise_company_name
+from src.document_types.invoice.utils.signature import name_matches_supplier, normalise_company_name
 
 VALID = "27AAPFU0939F1ZV"
 

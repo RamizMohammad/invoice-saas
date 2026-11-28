@@ -7,10 +7,16 @@ from contextlib import contextmanager
 
 from pydantic import BaseModel
 
-from src.bank_statement.checks import check_balances
-from src.extraction.engines.router import EngineRouter, EngineSlot
-from src.extraction.generic.extractor import SchemaExtractor
-from src.extraction.registry import _TYPES, DocumentTypeSpec, ResultSchema, override_extractor, register_document_type
+from src.document_types.bank_statement.checks import check_balances
+from src.engine.extraction.engines.router import EngineRouter, EngineSlot
+from src.engine.extraction.generic.extractor import SchemaExtractor
+from src.engine.extraction.registry import (
+    _TYPES,
+    DocumentTypeSpec,
+    ResultSchema,
+    override_extractor,
+    register_document_type,
+)
 from tests.factories import STATEMENT_ROWS, make_pdf, make_xlsx
 from tests.fakes import FakeEngine
 from tests.integration.conftest import auth, signup
@@ -22,7 +28,7 @@ XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 @contextmanager
 def statement_engine():
-    from src.bank_statement.models import BankStatementExtraction
+    from src.document_types.bank_statement.models import BankStatementExtraction
 
     extractor = SchemaExtractor(
         doc_type="bank_statement",
