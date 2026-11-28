@@ -9,10 +9,6 @@ from src.documents.models.document import DocumentStatus
 from src.extraction.models.outcome import ExtractionStatus, FieldValue
 
 
-class ExtractRequest(BaseModel):
-    template_id: str | None = Field(default=None, description="Template to apply; the tenant default when omitted")
-
-
 class ExtractAcceptedResponse(BaseModel):
     document_id: str
     status: DocumentStatus

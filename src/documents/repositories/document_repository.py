@@ -118,7 +118,6 @@ class DocumentRepository(TenantScopedRepository):
                     "status": DocumentStatus.QUEUED,
                     "error": None,
                     "extraction_options": options,
-                    "template_id": options.get("template_id"),
                     "updated_at": utcnow(),
                 },
                 "$inc": {"extraction_attempts": 1},

@@ -80,7 +80,7 @@ def test_bank_statement_from_excel(api):
     assert refused.status_code == 415 and "Excel" not in refused.json()["error"]["message"]
 
 
-def test_doc_types_route_and_templates(api):
+def test_doc_types_route(api):
     tokens = signup(api, "types@example.com")
     items = {t["name"]: t for t in api.get("/api/doc-types", headers=auth(tokens)).json()["items"]}
     assert set(items) == {"invoice", "bank_statement", "payment_advice"}
@@ -88,15 +88,6 @@ def test_doc_types_route_and_templates(api):
     assert items["bank_statement"]["line_items_key"] == "transactions"
     assert "closing_balance" in items["bank_statement"]["fields"]
     assert "payee.gstin" in items["payment_advice"]["fields"]
-
-    tpl = api.post(
-        "/api/templates",
-        json={"name": "Bank", "doc_type": "bank_statement", "fields": ["account.account_number", "closing_balance"]},
-        headers=auth(tokens),
-    )
-    assert tpl.status_code == 201, tpl.text
-    bad = api.post("/api/templates", json={"name": "X", "doc_type": "nope"}, headers=auth(tokens))
-    assert bad.status_code == 400
 
 
 def test_public_api_takes_any_registered_type(api):

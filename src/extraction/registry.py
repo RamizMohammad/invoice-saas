@@ -8,10 +8,10 @@ the platform needs:
     name            "invoice", stored on every document
     slug            URL segment: /api/<slug>/upload, /api/<slug>/{id}/fields, ...
     extractor       factory(settings) -> Extractor
-    result_schema   result and line-item models (templates, corrections, export)
+    result_schema   result and line-item models (corrections, export)
     mime_types      file formats it accepts
 
-Routes, the public API, templates, the worker and GET /api/doc-types all
+Routes, the public API, the worker and GET /api/doc-types all
 read the registry, so a new type needs no edits outside its own package.
 Extractors are built once per process and settings object, because building
 one opens the Gemini client. Tests replace one with `override_extractor`.
@@ -72,9 +72,8 @@ def override_extractor(doc_type: str, extractor: Extractor) -> Iterator[None]:
 
 
 # --------------------------------------------------------------------------
-# Result schemas: which fields a document type's extraction has. Templates
-# validate their field lists against it, corrections validate new values
-# against it, and export orders columns by it.
+# Result schemas: which fields a document type's extraction has. Corrections
+# validate new values against it, and export orders columns by it.
 # --------------------------------------------------------------------------
 
 

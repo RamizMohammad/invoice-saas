@@ -32,7 +32,6 @@ from src.extraction.registry import Extractor, get_result_schema
 from src.extraction.repositories.extraction_repository import ExtractionRepository, UsageRepository
 from src.extraction.services.corrections import CorrectionRequest, apply_corrections
 from src.extraction.services.export import MEDIA_TYPES, Exporter, ExportFormat, export_filename
-from src.templates.services.template_service import TemplateService
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +54,6 @@ class ExtractionService:
         usage: UsageRepository,
         storage: StorageBackend,
         queue: JobQueue,
-        templates: TemplateService,
         extractor_for: Callable[[str], Extractor],
         check_quota: QuotaCheck | None = None,
     ) -> None:
@@ -64,7 +62,6 @@ class ExtractionService:
         self._usage = usage
         self._storage = storage
         self._queue = queue
-        self._templates = templates
         self._extractor_for = extractor_for
         self._check_quota = check_quota
 
@@ -72,10 +69,8 @@ class ExtractionService:
     # API side
     # ------------------------------------------------------------------
 
-    async def request(
-        self, principal: Principal, doc_type: str, document_id: str, template_id: str | None = None
-    ) -> tuple[Document, str, bool]:
-        """Returns (document, job_id, already_queued). Applies the named or default template."""
+    async def request(self, principal: Principal, doc_type: str, document_id: str) -> tuple[Document, str, bool]:
+        """Returns (document, job_id, already_queued)."""
         RequestContext.set_function_type(f"{doc_type.upper()}-EXTRACT")
         if not self._extractor_for(doc_type).engine_names:
             raise ServiceUnavailableError("No extraction engine is configured.")
@@ -83,10 +78,7 @@ class ExtractionService:
         tenant_id = principal.tenant_id
         if self._check_quota is not None:
             await self._check_quota(tenant_id, doc_type, document_id)
-        used_template, template = await self._templates.resolve(tenant_id, doc_type, template_id)
-        # Engine options are a snapshot: editing the template later does not change a queued run.
-        options = {"template_id": used_template, "excluded_pans": template.excluded_pans}
-        record = await self._documents.queue_for_extraction(tenant_id, doc_type, document_id, options)
+        record = await self._documents.queue_for_extraction(tenant_id, doc_type, document_id, {})
         if record is None:
             existing = await self._documents.get(tenant_id, doc_type, document_id)
             if existing is None:
@@ -174,12 +166,7 @@ class ExtractionService:
         document = await self._documents.get(principal.tenant_id, doc_type, document_id)
         if document is None:
             raise NotFoundError(f"{_label(doc_type)} not found.")
-        template_id = (record.get("options") or {}).get("template_id")
-        try:
-            _, template = await self._templates.resolve(principal.tenant_id, doc_type, template_id)
-        except NotFoundError:  # the template was deleted since; fall back to the current default
-            _, template = await self._templates.resolve(principal.tenant_id, doc_type, None)
-        content = Exporter(document, record, template, get_result_schema(doc_type)).render(fmt)
+        content = Exporter(document, record, get_result_schema(doc_type)).render(fmt)
         return content, MEDIA_TYPES[fmt], export_filename(document["filename"], fmt)
 
     # ------------------------------------------------------------------

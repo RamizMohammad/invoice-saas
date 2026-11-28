@@ -22,7 +22,6 @@ class DocumentResponse(BaseModel):
     page_count: int
     status: DocumentStatus
     source: DocumentSource
-    template_id: str | None = None
     latest_extraction_id: str | None = None
     error: DocumentError | None = None
     created_at: datetime
@@ -39,7 +38,6 @@ class DocumentResponse(BaseModel):
             page_count=record["page_count"],
             status=record["status"],
             source=record["source"],
-            template_id=record.get("template_id"),
             latest_extraction_id=record.get("latest_extraction_id"),
             error=DocumentError(**record["error"]) if record.get("error") else None,
             created_at=record["created_at"],

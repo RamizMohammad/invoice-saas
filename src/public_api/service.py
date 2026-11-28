@@ -46,7 +46,7 @@ class PublicExtractionService:
         return doc_type
 
     async def create(
-        self, principal: Principal, doc_type: str, data: bytes, filename: str | None, template_id: str | None
+        self, principal: Principal, doc_type: str, data: bytes, filename: str | None
     ) -> tuple[PublicExtraction, bool]:
         """Returns (resource, started). started is False for a duplicate already queued or extracted."""
         document, duplicate = await self._documents.upload_bytes(
@@ -54,7 +54,7 @@ class PublicExtractionService:
         )
         started = not duplicate or document["status"] in _START_FROM
         if started:
-            document, _, already = await self._extractions.request(principal, doc_type, document["_id"], template_id)
+            document, _, already = await self._extractions.request(principal, doc_type, document["_id"])
             started = not already
         logger.info("Public extraction | document=%s | duplicate=%s | started=%s", document["_id"], duplicate, started)
         return await self._resource(principal, document), started

@@ -2,7 +2,7 @@
 
 A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
 
-**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, templates, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, trace ids, retention, load tests and CI (8). Validation is the next product and plugs into the document-type registry.
+**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, trace ids, retention, load tests and CI (8). Validation is the next product and plugs into the document-type registry.
 
 ## Routes
 
@@ -17,12 +17,10 @@ A multi-tenant document extraction API built with FastAPI, plus its web frontend
 | `POST /api/invoices/upload` | user JWT; 201, or 200 with `is_duplicate` for the same file |
 | `GET /api/invoices` | user JWT; newest first, `?cursor=&limit=&status=&created_from=&created_to=` |
 | `GET /api/invoices/{id}`, `DELETE /api/invoices/{id}` | user JWT |
-| `POST /api/invoices/{id}/extract` | user JWT; 202, body `{"template_id"?}` |
+| `POST /api/invoices/{id}/extract` | user JWT; 202 |
 | `GET /api/invoices/{id}/fields` | user JWT; 409 until extracted |
 | `PATCH /api/invoices/{id}/fields` | user JWT; corrections |
 | `GET /api/invoices/{id}/export?format=json\|csv\|xlsx` | user JWT |
-| `GET /api/templates`, `GET /api/templates/{id}` | user JWT |
-| `POST`, `PATCH /api/templates/{id}`, `DELETE /api/templates/{id}` | user JWT, owner or admin |
 | `GET /api/doc-types` | user JWT; types, their paths, formats and fields |
 | `/api/bankdoc/...`, `/api/payment-advices/...` | user JWT; the same upload, list, detail, delete, extract, fields and export routes as invoices |
 | `POST /api/public/v1/extractions` | API key; upload and extract in one call, `Idempotency-Key` |
@@ -71,18 +69,9 @@ upload ──► uploaded ──POST extract──► queued ──worker──�
 
 These scores rank fields for review. They are not calibrated probabilities. `source` is one of `model`, `qr`, `checksum`, `derived` or `user`.
 
-**Templates** (per tenant and document type) hold:
-
-- `excluded_pans`: PANs or GSTINs that must never be read as the supplier, such as the tenant itself or its logistics partner. This replaces the base's hard-coded exclusion.
-- `fields` and `line_item_fields`: the export columns and their order.
-- `labels`: the export headings.
-- `review_threshold`: the confidence below which a field is flagged.
-
-One template can be the default. Extract applies the template named in the body, or else the default, and stores a snapshot on the run.
-
 **Corrections.** `PATCH /fields` takes `{"fields": {path: value}, "line_items": [{"index", "values"} | {"index", "remove": true} | {"values"}], "revision"}`. Values are re-validated against the result model (422 on a wrong type). The engine's value is kept in `original`, the source becomes `user` with confidence 1.0, an audit entry is appended, and the document moves to `reviewed`. A stale `revision` gets 409.
 
-**Export** follows the template:
+**Export** has every field of the type in schema order, headed by its field path. Fields below 0.8 confidence are flagged:
 
 - JSON: values, confidence, line items and `needs_review`.
 - CSV: one row per line item with the header fields repeated.
@@ -123,7 +112,7 @@ A document type is **one package under `src/` with a `doc_type.py`** that calls 
 
 - the routes at `/api/<slug>`
 - support in the public API's `doc_type`
-- templates, corrections and export
+- corrections and export
 - an entry in `GET /api/doc-types`
 
 | Type | Path | Formats | Result |
@@ -197,7 +186,7 @@ arq src.workers.worker.WorkerSettings
 - **Base URL.** `VITE_API_URL`, default `http://localhost:8000` (`frontend/.env.example`).
 - **Auth.** `/login` signs up (`POST /api/auth/signup`) or logs in (`POST /api/auth/login`). Tokens are kept in `localStorage` and sent as `Authorization: Bearer`. A 401 triggers one `POST /api/auth/refresh` and a retry; a failed refresh sends the user back to `/login`.
 - **Errors.** The `{"error": {"code", "message", "details"?, "request_id"}}` envelope is raised as `ApiError` and shown as a toast.
-- **Extraction (`/extract`).** Each file is uploaded (`POST /api/invoices/upload`), extracted (`POST .../{id}/extract`), polled (`GET .../{id}`) until `extracted` or `failed`, then read (`GET .../{id}/fields`). Edited values are sent as corrections (`PATCH .../{id}/fields` with `revision`). CSV and Excel use `GET .../{id}/export`. "Save as template" creates a template (`POST /api/templates`) with the selected field paths. The header shows the user and remaining requests from `GET /api/me`.
+- **Extraction (`/extract`).** Each file is uploaded (`POST /api/invoices/upload`), extracted (`POST .../{id}/extract`), polled (`GET .../{id}`) until `extracted` or `failed`, then read (`GET .../{id}/fields`). Edited values are sent as corrections (`PATCH .../{id}/fields` with `revision`). CSV and Excel use `GET .../{id}/export`. The header shows the user and remaining requests from `GET /api/me`.
 - **CORS.** The dev server runs on `:8080`; `APP__CORS_ORIGINS` in `.env.example` and `docker-compose.yml` allows it.
 
 ```bash
@@ -267,7 +256,6 @@ src/
   invoice/             invoices: doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
   bank_statement/      doc_type.py, models, balance checks           -> /api/bankdoc
   payment_advice/      doc_type.py, models, total checks             -> /api/payment-advices
-  templates/           per-tenant templates: CRUD and resolution
   billing/             plans, Stripe client, Checkout/portal, Stripe webhook, usage and quota
   document_types.py    discovers src/<package>/doc_type.py
   public_api/          GET /api/public/health; v1 sub-app (/api/public/v1), idempotency
@@ -288,7 +276,7 @@ tests/unit/, tests/integration/
 - **Staging and production refuse to start with development secrets** (`AUTH__JWT_SECRET`, `AUTH__API_KEY_PEPPER`).
 - **`/health` never returns error details.** Failures are logged; the response shows only `ok` or `down` with latency.
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
-- **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/bank_statement/`). Routes, API, templates, export and the worker pick it up.
+- **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/bank_statement/`). Routes, API, export and the worker pick it up.
 - **Outbound calls** (Stripe) never follow redirects, have timeouts, and log no secrets.
 
 ## Changes from the base extraction code
@@ -296,7 +284,7 @@ tests/unit/, tests/integration/
 The port keeps the stage order, prompts, call settings and status semantics. These are the deliberate differences:
 
 - **Removed as validation:** the PO lookup and item mapping, and the `provided_gstin` match.
-- **Made a tenant setting:** the hard-coded logistics-company GSTIN exclusion is now the template's `excluded_pans`.
+- **Removed:** the hard-coded logistics-company GSTIN exclusion. No party is excluded when picking the supplier GSTIN.
 - **Item prompt:** it keeps the base's Step 1, Step 1B and column rules, without the DB matching. It adds `serial_no`, `amount` and `item_code` (the printed MSN or item ID).
 - **Fixed in the base `json_cleaner`:** truncation recovery closed an item list with `}]` and left the root object open. It now closes every open bracket in order.
 - **Fixed in the base `fix_gstin_checksum`:** a fix of position 14 alone was reported as no change, so it was thrown away. It is now kept.

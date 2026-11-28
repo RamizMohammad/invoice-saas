@@ -75,7 +75,6 @@ class PublicExtraction(BaseModel):
     object: str = "extraction"
     doc_type: str
     status: PublicStatus
-    template_id: str | None = None
     file: PublicFile
     created_at: datetime
     updated_at: datetime
@@ -104,7 +103,6 @@ class PublicExtraction(BaseModel):
             id=document["_id"],
             doc_type=document["doc_type"],
             status=status,
-            template_id=document.get("template_id"),
             file=PublicFile(
                 filename=document["filename"],
                 content_type=document["content_type"],

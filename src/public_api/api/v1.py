@@ -88,27 +88,24 @@ async def create_extraction(
     documents: Annotated[DocumentService, Depends(get_document_service)],
     file: Annotated[UploadFile, File(description="PDF, JPEG, PNG, GIF, WebP, BMP or TIFF")],
     doc_type: Annotated[str, Form(description="Document type")] = "invoice",
-    template_id: Annotated[str | None, Form(description="Template to apply; your default when omitted")] = None,
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> Response:
     service.check_doc_type(doc_type)
     data = await documents.read_capped(file)
 
     if idempotency_key is None:
-        resource, started = await service.create(principal, doc_type, data, file.filename, template_id)
+        resource, started = await service.create(principal, doc_type, data, file.filename)
         return _json(resource, started)
 
     key = check_key(idempotency_key)
-    fingerprint = hashlib.sha256(
-        f"{doc_type}\n{template_id or ''}\n".encode() + hashlib.sha256(data).digest()
-    ).hexdigest()
+    fingerprint = hashlib.sha256(f"{doc_type}\n\n".encode() + hashlib.sha256(data).digest()).hexdigest()
     keys = IdempotencyRepository(resources.mongo.database)
     ttl = timedelta(hours=resources.settings.public_api.idempotency_ttl_hours)
     stored = await keys.reserve(principal.tenant_id, key, fingerprint, ttl)
     if stored is not None:
         return JSONResponse(stored["body"], status_code=stored["status_code"], headers={"Idempotent-Replayed": "true"})
     try:
-        resource, started = await service.create(principal, doc_type, data, file.filename, template_id)
+        resource, started = await service.create(principal, doc_type, data, file.filename)
     except BaseException:
         await keys.release(principal.tenant_id, key)
         raise

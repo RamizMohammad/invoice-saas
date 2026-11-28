@@ -1,9 +1,8 @@
 """
 Export of an extraction as JSON, CSV or XLSX (GET /{id}/export?format=...).
 
-Columns come from the template used for the extraction: its field lists and
-order, its labels as headings, and its review threshold for flagging fields.
-Without a template every field is exported in schema order.
+Every field is exported in schema order, headed by its field path. Fields
+below REVIEW_THRESHOLD confidence are flagged for review.
 
   json  values by field path, confidence by field path, line items, and the
         list of paths below the review threshold
@@ -27,7 +26,8 @@ from enum import StrEnum
 from typing import Any
 
 from src.extraction.registry import ResultSchema
-from src.templates.models.template_models import TemplateSettings
+
+REVIEW_THRESHOLD = 0.8
 
 
 class ExportFormat(StrEnum):
@@ -67,28 +67,25 @@ def export_filename(original: str, fmt: ExportFormat) -> str:
 
 
 class Exporter:
-    def __init__(
-        self, document: dict[str, Any], record: dict[str, Any], template: TemplateSettings, schema: ResultSchema
-    ):
+    def __init__(self, document: dict[str, Any], record: dict[str, Any], schema: ResultSchema):
         self._document = document
         self._record = record
-        self._template = template
         self._fields: dict[str, dict[str, Any]] = record.get("fields") or {}
         self._items: list[dict[str, dict[str, Any]]] = record.get("line_items") or []
-        self.header_paths = template.fields or schema.field_paths()
-        self.item_names = template.line_item_fields or schema.line_item_fields()
+        self.header_paths = schema.field_paths()
+        self.item_names = schema.line_item_fields()
 
     def label(self, path: str) -> str:
-        return self._template.labels.get(path) or path
+        return path
 
     def item_label(self, name: str) -> str:
-        return self._template.labels.get(f"line_items.{name}") or f"line_items.{name}"
+        return f"line_items.{name}"
 
     def _field(self, path: str) -> dict[str, Any]:
         return self._fields.get(path) or {"value": None, "confidence": 0.0, "source": None}
 
     def _needs_review(self, cell: dict[str, Any]) -> bool:
-        return cell.get("value") not in (None, "") and cell.get("confidence", 0.0) < self._template.review_threshold
+        return cell.get("value") not in (None, "") and cell.get("confidence", 0.0) < REVIEW_THRESHOLD
 
     def render(self, fmt: ExportFormat) -> bytes:
         return {ExportFormat.JSON: self.json, ExportFormat.CSV: self.csv, ExportFormat.XLSX: self.xlsx}[fmt]()

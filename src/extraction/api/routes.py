@@ -14,21 +14,19 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Depends, Query, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 
 from src.account.dependencies import CurrentUser, ResourcesDep
 from src.common.resources import Resources
 from src.documents.api.router_factory import build_document_router, register_delete_hook
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.upload_validation import _LABELS as FORMAT_LABELS
-from src.extraction.models.response_models import ExtractAcceptedResponse, ExtractionFieldsResponse, ExtractRequest
+from src.extraction.models.response_models import ExtractAcceptedResponse, ExtractionFieldsResponse
 from src.extraction.registry import DocumentTypeSpec, get_extractor
 from src.extraction.repositories.extraction_repository import ExtractionRepository, UsageRepository
 from src.extraction.services.corrections import CorrectionRequest
 from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService
-from src.templates.repositories.template_repository import TemplateRepository
-from src.templates.services.template_service import TemplateService
 
 
 def build_extraction_service(resources: Resources) -> ExtractionService:
@@ -39,7 +37,6 @@ def build_extraction_service(resources: Resources) -> ExtractionService:
         usage=UsageRepository(database),
         storage=resources.storage,
         queue=resources.queue,
-        templates=TemplateService(TemplateRepository(database)),
         extractor_for=lambda doc_type: get_extractor(doc_type, resources.settings),
         check_quota=_quota_check(resources),
     )
@@ -88,10 +85,8 @@ def add_extraction_routes(router: APIRouter, doc_type: str, label: str | None = 
         document_id: str,
         principal: CurrentUser,
         service: ExtractionServiceDep,
-        body: Annotated[ExtractRequest | None, Body()] = None,
     ) -> ExtractAcceptedResponse:
-        template_id = body.template_id if body else None
-        record, job_id, already = await service.request(principal, doc_type, document_id, template_id)
+        record, job_id, already = await service.request(principal, doc_type, document_id)
         return ExtractAcceptedResponse(
             document_id=record["_id"], status=record["status"], job_id=job_id, already_queued=already
         )

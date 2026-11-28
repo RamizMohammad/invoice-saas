@@ -1,7 +1,7 @@
 """
 FastAPI dependencies that authenticate a request and fix its tenant.
 
-Every other module (invoices, templates, public API) imports these; the
+Every other module (invoices, public API) imports these; the
 account module owns identity.
 
     CurrentUser    dashboard routes: `Authorization: Bearer <JWT>`
