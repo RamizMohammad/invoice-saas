@@ -1,4 +1,4 @@
-"""Invoices (India, GST): the first document type. Routes at /api/invoices."""
+"""Invoices (India, GST): doc_type "invoice"."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from src.extraction.registry import DocumentTypeSpec, ResultSchema, register_doc
 register_document_type(
     DocumentTypeSpec(
         name="invoice",
-        slug="invoices",
         label="Invoice",
         description="Tax invoices and e-invoices: header, parties, GST, signature, QR/IRN and line items.",
         extractor=build_invoice_extractor,

@@ -1,5 +1,5 @@
 """
-The extraction as the public API shows it.
+The extraction resource the /v1 API returns.
 
 One resource per document, addressed by the document id:
 
@@ -38,6 +38,11 @@ _STATUS = {
     DocumentStatus.REVIEWED: PublicStatus.COMPLETED,
     DocumentStatus.FAILED: PublicStatus.FAILED,
 }
+
+
+def document_statuses(status: PublicStatus) -> list[DocumentStatus]:
+    """The stored document statuses one public status stands for (completed is extracted or reviewed)."""
+    return [stored for stored, public in _STATUS.items() if public is status]
 
 
 class PublicFile(BaseModel):

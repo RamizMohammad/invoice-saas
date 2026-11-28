@@ -2,11 +2,11 @@
 arq worker entry point:  arq src.worker.WorkerSettings
 
 The worker opens the same Resources as the API. Each job runs inside its own
-RequestContext, so log lines from a job carry req=/tenant=/fn= exactly like
+RequestContext, so log lines from a job carry req=/fn= exactly like
 an HTTP request.
 
 Tasks:
-    extract_document(tenant_id, document_id)   one extraction, any document type
+    extract_document(document_id)   one extraction, any document type
     ping()                                     queue smoke test
     retention (cron, daily 02:30 UTC)          RETENTION__DELETE_SOURCE_AFTER_DAYS
 """
@@ -28,7 +28,7 @@ from src.common.queue.redis_queue import arq_redis_settings  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
 from src.documents.services.retention import apply_retention  # noqa: E402
-from src.extraction.api.routes import build_extraction_service  # noqa: E402
+from src.extraction.services.factory import build_extraction_service  # noqa: E402
 
 load_document_types()
 
@@ -66,13 +66,9 @@ async def on_job_end(ctx: dict[str, Any]) -> None:
         RequestContext.end(token)
 
 
-async def extract_document(
-    ctx: dict[str, Any], tenant_id: str, document_id: str, trace_id: str | None = None
-) -> str | None:
+async def extract_document(ctx: dict[str, Any], document_id: str, trace_id: str | None = None) -> str | None:
     RequestContext.set_trace_id(trace_id)
-    RequestContext.set_tenant_id(tenant_id)
-    service = build_extraction_service(ctx["resources"])
-    return await service.run(tenant_id, document_id)
+    return await build_extraction_service(ctx["resources"]).run(document_id)
 
 
 async def retention(ctx: dict[str, Any]) -> int:

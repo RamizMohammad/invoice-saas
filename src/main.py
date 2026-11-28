@@ -16,9 +16,13 @@ import logging  # noqa: E402
 from collections.abc import AsyncIterator  # noqa: E402
 from contextlib import asynccontextmanager  # noqa: E402
 
-from fastapi import FastAPI  # noqa: E402
+from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
+from src.api.deps import require_api_key  # noqa: E402
+from src.api.doc_types import router as doc_types_router  # noqa: E402
+from src.api.extractions import router as extractions_router  # noqa: E402
+from src.api.health import router as health_router  # noqa: E402
 from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.db.indexes import ensure_indexes  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
@@ -26,13 +30,18 @@ from src.common.middleware.request_context import RequestContextMiddleware  # no
 from src.common.resources import Resources  # noqa: E402
 from src.db_indexes import ALL_INDEXES  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
-from src.extraction.api.doc_type_routes import router as doc_type_router  # noqa: E402
-from src.extraction.api.routes import build_type_router  # noqa: E402
-from src.extraction.registry import document_types  # noqa: E402
-from src.platform.account.api.routes import account_router, auth_router  # noqa: E402
-from src.platform.billing.api.routes import billing_router, stripe_webhook_router, usage_router  # noqa: E402
-from src.platform.public_api.api.health_routes import router as health_router  # noqa: E402
-from src.platform.public_api.api.v1 import build_public_v1_app  # noqa: E402
+
+API_DESCRIPTION = """
+Extract structured data from invoices, bank statements and payment advice.
+
+1. `POST /v1/extractions` with the file and `doc_type`. The response (202) carries the extraction `id`.
+2. Poll `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
+
+Every field comes with a `confidence` between 0 and 1 and its `source`
+(model, qr, checksum, derived, user). Send `X-API-Key` when the service has a key set.
+
+**Errors** use one shape: `{"error": {"code", "message", "request_id"}}`.
+"""
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +70,10 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     app = FastAPI(
         title=settings.app.name,
         version=settings.app.version,
+        description=API_DESCRIPTION,
         lifespan=lifespan,
-        docs_url=None if settings.app.is_production else "/docs",
-        redoc_url=None if settings.app.is_production else "/redoc",
+        docs_url="/docs",
+        redoc_url=None,
     )
     # Also set here so routes work when a test client skips the lifespan.
     app.state.resources = resources
@@ -82,19 +92,10 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
 
     register_exception_handlers(app)
 
-    app.include_router(health_router, prefix="/api/public", tags=["Public"])
-    app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
-    app.include_router(account_router, prefix="/api", tags=["Account"])
-    app.include_router(doc_type_router, prefix="/api", tags=["Document types"])
-    # One router per registered document type: /api/invoices, /api/bankdoc, ...
-    for spec in document_types():
-        app.include_router(build_type_router(spec), prefix=f"/api/{spec.slug}", tags=[spec.label])
-    app.include_router(billing_router, prefix="/api/billing", tags=["Billing"])
-    app.include_router(usage_router, prefix="/api", tags=["Billing"])
-    app.include_router(stripe_webhook_router, prefix="/api/public/webhooks", tags=["Public"])
-
-    # The developer API is its own app: its own versioned OpenAPI document and docs.
-    app.mount("/api/public/v1", build_public_v1_app(settings, resources))
+    app.include_router(health_router, tags=["Health"])
+    protected = [Depends(require_api_key)]
+    app.include_router(extractions_router, prefix="/v1", tags=["Extractions"], dependencies=protected)
+    app.include_router(doc_types_router, prefix="/v1", tags=["Document types"], dependencies=protected)
 
     return app
 

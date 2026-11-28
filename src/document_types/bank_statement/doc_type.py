@@ -1,4 +1,4 @@
-"""Bank statements (PDF, scans, Excel or CSV exports). Routes at /api/bankdoc."""
+"""Bank statements (PDF, scans, Excel or CSV exports): doc_type "bank_statement"."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ The document is a bank account statement from an Indian bank.
 register_document_type(
     DocumentTypeSpec(
         name="bank_statement",
-        slug="bankdoc",
         label="Bank statement",
         description="Account details, period, opening and closing balances, and every transaction, "
         "with running-balance checks.",

@@ -1,4 +1,4 @@
-"""GET /api/doc-types: the document types this platform extracts, their routes, formats and fields."""
+"""GET /v1/doc-types: the document types this service extracts, their formats and fields."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 
 from src.extraction.registry import document_types
-from src.platform.account.dependencies import CurrentUser
 
 router = APIRouter()
 
@@ -15,7 +14,6 @@ class DocTypeInfo(BaseModel):
     name: str
     label: str
     description: str
-    path: str
     mime_types: list[str]
     fields: list[str]
     line_items_key: str
@@ -27,14 +25,13 @@ class DocTypeListResponse(BaseModel):
 
 
 @router.get("/doc-types", response_model=DocTypeListResponse, summary="Supported document types and their fields")
-async def list_doc_types(principal: CurrentUser) -> DocTypeListResponse:
+async def list_doc_types() -> DocTypeListResponse:
     return DocTypeListResponse(
         items=[
             DocTypeInfo(
                 name=spec.name,
                 label=spec.label,
                 description=spec.description,
-                path=f"/api/{spec.slug}",
                 mime_types=list(spec.mime_types),
                 fields=spec.result_schema.field_paths(),
                 line_items_key=spec.result_schema.line_items_key,

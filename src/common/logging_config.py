@@ -6,19 +6,19 @@ logging.getLogger(__name__). Importing this module does it automatically.
 
 What this gives you over a bare basicConfig:
 
-  * Every line carries the request id, tenant and function type of the
+  * Every line carries the request id and function type of the
     request (or worker job) that produced it, so concurrent work can be
     untangled:
 
         06:50:44.311 | INFO  | invoice |
-            req=6a3f21c8 tenant=t_91c2 fn=INVOICE-EXTRACT | Processing file ...
+            req=6a3f21c8 fn=INVOICE-EXTRACT | Processing file ...
 
-    Filter by `req=6a3f21c8` to replay one request, `tenant=` for one tenant.
+    Filter by `req=6a3f21c8` to replay one request.
 
   * Uvicorn's own logs go through the same formatter, so access lines and
     application lines line up instead of using two different layouts.
 
-  * A short component column (invoice, extraction, billing, common, worker, ...)
+  * A short component column (invoice, extraction, documents, common, worker, ...)
     instead of the full dotted module path, and no file:line column — both cost
     width on every row. file and line are still on the record, so LOG_FORMAT=json
     carries them for when you do need to locate a call site.
@@ -26,7 +26,7 @@ What this gives you over a bare basicConfig:
   * Colour on a TTY for live tailing; WARNING and ERROR stand out.
 
   * LOG_FORMAT=json emits one JSON object per line for log aggregators, with
-    request_id / tenant_id / function_type as real fields.
+    request_id / function_type as real fields.
 
 Environment variables
 ---------------------
@@ -102,13 +102,12 @@ def _component(name: str) -> str:
     Collapse a dotted logger name to the flow it belongs to.
 
     src.document_types.invoice.extraction.pipeline -> invoice
-    src.extraction.engines.router           -> extraction
-    src.platform.billing.service                   -> billing
+    src.extraction.engines.router                  -> extraction
     src.common.db.mongo                            -> common
     uvicorn.access                                 -> uvicorn
     """
     parts = name.split(".")
-    if parts[0] == "src" and len(parts) > 2 and parts[1] in ("document_types", "engine", "platform"):
+    if parts[0] == "src" and len(parts) > 2 and parts[1] == "document_types":
         return parts[2]
     if parts[0] == "src" and len(parts) > 1:
         return parts[1]
@@ -132,14 +131,12 @@ class ContextFilter(logging.Filter):
 
         request_id = None
         trace_id = None
-        tenant_id = None
         function_type = None
         try:
             from src.common.context.request_context import RequestContext
 
             request_id = RequestContext.get_request_id()
             trace_id = RequestContext.get_trace_id()
-            tenant_id = RequestContext.get_tenant_id()
             function_type = RequestContext.get_function_type()
         except Exception:
             pass
@@ -148,7 +145,6 @@ class ContextFilter(logging.Filter):
         record.request_id = request_id or ""
         record.request_ref = (request_id or "")[:8]
         record.trace_id = trace_id if trace_id and trace_id != request_id else ""
-        record.tenant_id = tenant_id or ""
         record.function_type = function_type or ""
 
         bits = []
@@ -157,8 +153,6 @@ class ContextFilter(logging.Filter):
         if record.trace_id:
             # A worker job: grep the API request's id to see both sides.
             bits.append(f"trace={record.trace_id[:8]}")
-        if record.tenant_id:
-            bits.append(f"tenant={record.tenant_id}")
         if record.function_type:
             bits.append(f"fn={record.function_type}")
         record.context = " ".join(bits)
@@ -237,9 +231,6 @@ class JsonFormatter(logging.Formatter):
         trace_id = getattr(record, "trace_id", "")
         if trace_id:
             payload["trace_id"] = trace_id
-        tenant_id = getattr(record, "tenant_id", "")
-        if tenant_id:
-            payload["tenant_id"] = tenant_id
         function_type = getattr(record, "function_type", "")
         if function_type:
             payload["function_type"] = function_type

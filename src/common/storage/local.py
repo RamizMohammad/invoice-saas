@@ -51,7 +51,7 @@ class LocalStorage(StorageBackend):
 
 
 def _require_folder_prefix(prefix: str) -> None:
-    if not prefix.endswith("/") or prefix.count("/") < 3:
+    if not prefix.endswith("/") or prefix.count("/") < 2:  # at least documents/<id>/
         raise ValueError(f"Refusing to delete a broad prefix: {prefix!r}")
 
 

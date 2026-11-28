@@ -9,7 +9,6 @@ same rule the base README documents for `set_function_type()`.
 
 Fields:
     request_id     correlation id, also returned as the X-Request-ID header
-    tenant_id      the tenant the request acts for (set by auth, phase 1)
     function_type  which service function is running (e.g. INVOICE-EXTRACT)
 """
 
@@ -33,7 +32,6 @@ class RequestContext:
             "request_id": rid,
             # The API request a worker job started from; equal to request_id in the API itself.
             "trace_id": rid,
-            "tenant_id": None,
             "function_type": None,
         }
         return _STORE.set(store)
@@ -71,16 +69,6 @@ class RequestContext:
     def set_trace_id(cls, trace_id: str | None) -> None:
         if trace_id:
             cls._set("trace_id", trace_id)
-
-    # -- tenant -------------------------------------------------------------
-
-    @classmethod
-    def set_tenant_id(cls, tenant_id: str | None) -> None:
-        cls._set("tenant_id", tenant_id)
-
-    @classmethod
-    def get_tenant_id(cls) -> str | None:
-        return cls._get("tenant_id")
 
     # -- function type ------------------------------------------------------
 

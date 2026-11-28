@@ -1,4 +1,4 @@
-"""Payment advice / remittance advice. Routes at /api/payment-advices."""
+"""Payment advice / remittance advice: doc_type "payment_advice"."""
 
 from __future__ import annotations
 
@@ -58,7 +58,6 @@ def check_totals(data: dict[str, Any]) -> PostProcess:
 register_document_type(
     DocumentTypeSpec(
         name="payment_advice",
-        slug="payment-advices",
         label="Payment advice",
         description="Payer, payee, payment reference and the invoices settled, with TDS and deductions.",
         extractor=build_schema_extractor_factory(

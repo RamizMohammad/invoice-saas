@@ -7,7 +7,7 @@ from src.common.health.service import HealthService, HealthStatus
 
 def test_health_ok_when_all_dependencies_respond(make_client):
     with make_client() as client:
-        response = client.get("/api/public/health")
+        response = client.get("/health")
 
     assert response.status_code == 200
     body = response.json()
@@ -18,7 +18,7 @@ def test_health_ok_when_all_dependencies_respond(make_client):
 
 def test_health_503_and_no_error_detail_when_a_dependency_fails(make_client):
     with make_client(mongo="fail") as client:
-        response = client.get("/api/public/health")
+        response = client.get("/health")
 
     assert response.status_code == 503
     body = response.json()

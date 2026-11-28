@@ -53,7 +53,7 @@ class S3Storage(StorageBackend):
         await asyncio.to_thread(self._client.delete_object, Bucket=self._bucket, Key=key)
 
     async def delete_prefix(self, prefix: str) -> int:
-        if not prefix.endswith("/") or prefix.count("/") < 3:
+        if not prefix.endswith("/") or prefix.count("/") < 2:  # at least documents/<id>/
             raise ValueError(f"Refusing to delete a broad prefix: {prefix!r}")
         return await asyncio.to_thread(self._delete_prefix_sync, prefix)
 

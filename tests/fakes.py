@@ -109,7 +109,6 @@ class FakeEngine:
 
 def request(file_bytes: bytes = b"%PDF-1.4 fake", mime_type: str = "application/pdf", **options: Any) -> EngineRequest:
     return EngineRequest(
-        tenant_id="ten_test",
         document_id="doc_test",
         doc_type="invoice",
         file_bytes=file_bytes,

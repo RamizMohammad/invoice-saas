@@ -14,27 +14,28 @@ import os
 import socket
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from urllib.parse import urlparse
 
 import pytest
-from fastapi import APIRouter
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from src.common.auth.principal import Principal
 from src.common.config.settings import (
     AppSettings,
-    BillingSettings,
     Environment,
     MongoSettings,
-    RateLimitSettings,
     RedisSettings,
     Settings,
     StorageSettings,
-    UploadSettings,
 )
+from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
+from src.document_types.invoice.qr.file_processor import FileProcessor
+from src.extraction.engines.router import EngineRouter, EngineSlot
+from src.extraction.registry import override_extractor
+from src.extraction.services.factory import build_extraction_service
 from src.main import create_app
-from src.platform.account.dependencies import CurrentApiKey
+from tests.fakes import FakeEngine
 
 MONGO_URI = os.getenv("TEST_MONGO_URI", "mongodb://localhost:27017")
 REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
@@ -49,70 +50,37 @@ def _reachable(url: str, default_port: int) -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(
-    not (_reachable(MONGO_URI, 27017) and _reachable(REDIS_URL, 6379)),
-    reason="integration tests need MongoDB and Redis (docker compose up -d mongo redis)",
-)
-
-# A probe route for API-key auth; real API-key routes arrive with the public API.
-probe_router = APIRouter()
+_SERVICES_UP = _reachable(MONGO_URI, 27017) and _reachable(REDIS_URL, 6379)
 
 
-@probe_router.get("/whoami")
-async def whoami(principal: CurrentApiKey) -> dict[str, str | None]:
-    return {"tenant_id": principal.tenant_id, "api_key_id": principal.api_key_id}
-
-
-def _settings(
-    tmp_path,
-    *,
-    requests_per_minute: int,
-    auth_requests_per_minute: int,
-    upload: UploadSettings | None,
-    billing: BillingSettings | None = None,
-    **extra,
-) -> Settings:
-    return Settings(
-        **extra,
-        upload=upload or UploadSettings(),
-        billing=billing or BillingSettings(),
-        app=AppSettings(environment=Environment.TEST),
-        mongo=MongoSettings(uri=SecretStr(MONGO_URI), database=f"test_{uuid.uuid4().hex[:12]}"),
-        redis=RedisSettings(url=SecretStr(REDIS_URL)),
-        storage=StorageSettings(local_root=str(tmp_path / "storage")),
-        rate_limit=RateLimitSettings(
-            requests_per_minute=requests_per_minute, auth_requests_per_minute=auth_requests_per_minute
-        ),
-    )
+def pytest_collection_modifyitems(config, items) -> None:
+    if _SERVICES_UP:
+        return
+    skip = pytest.mark.skip(reason="integration tests need MongoDB and Redis (docker compose up -d mongo redis)")
+    for item in items:
+        if "tests/integration/" in str(item.fspath).replace("\\", "/"):
+            item.add_marker(skip)
 
 
 @pytest.fixture
 def make_api(tmp_path) -> Iterator[Callable[..., TestClient]]:
     clients: list[TestClient] = []
 
-    def _make(
-        *,
-        requests_per_minute: int = 1000,
-        auth_requests_per_minute: int = 1000,
-        upload: UploadSettings | None = None,
-        billing: BillingSettings | None = None,
-        **extra,
-    ) -> TestClient:
-        app = create_app(
-            settings=_settings(
-                tmp_path,
-                requests_per_minute=requests_per_minute,
-                auth_requests_per_minute=auth_requests_per_minute,
-                upload=upload,
-                billing=billing,
-                **extra,
-            )
+    def _make(**overrides) -> TestClient:
+        settings = Settings(
+            _env_file=None,
+            **{
+                "app": AppSettings(environment=Environment.TEST),
+                "mongo": MongoSettings(uri=SecretStr(MONGO_URI), database=f"test_{uuid.uuid4().hex[:12]}"),
+                "redis": RedisSettings(url=SecretStr(REDIS_URL)),
+                "storage": StorageSettings(local_root=str(tmp_path / "storage")),
+                **overrides,
+            },
         )
-        app.include_router(probe_router, prefix="/test")
+        app = create_app(settings=settings)
         client = TestClient(app)
         client.__enter__()
         clients.append(client)
-        # Fresh rate-limit counters for every test.
         client.portal.call(app.state.resources.queue.pool.flushdb)
         return client
 
@@ -129,17 +97,38 @@ def api(make_api) -> TestClient:
     return make_api()
 
 
-def signup(client: TestClient, email: str, org: str = "Acme Traders") -> dict:
-    response = client.post(
-        "/api/auth/signup",
-        json={"email": email, "password": "correct-horse-battery", "name": "Test User", "organization_name": org},
+# --------------------------------------------------------------------------
+# Helpers shared by the integration tests
+# --------------------------------------------------------------------------
+
+
+@contextmanager
+def engines(*fakes: FakeEngine):
+    """Run invoices through these fake engines, in fallback order."""
+    extractor = InvoiceExtractor(
+        EngineRouter([EngineSlot(fake, 5) for fake in fakes]), FileProcessor(pdf_dpi=100), default_confidence=0.85
     )
-    assert response.status_code == 201, response.text
-    return response.json()
+    with override_extractor("invoice", extractor):
+        yield
 
 
-def auth(tokens: dict) -> dict[str, str]:
-    return {"Authorization": f"Bearer {tokens['access_token']}"}
+def create(api, data: bytes, filename: str = "invoice.pdf", content_type: str = "application/pdf", **kwargs):
+    """POST /v1/extractions with one file."""
+    headers = kwargs.pop("headers", {})
+    doc_type = kwargs.pop("doc_type", "invoice")
+    return api.post(
+        "/v1/extractions",
+        headers=headers,
+        files={"file": (filename, data, content_type)},
+        data={"doc_type": doc_type},
+    )
 
 
-__all__ = ["Principal", "auth", "signup"]
+def run_worker(api, document_id: str):
+    """What the arq task does, without a worker process."""
+    service = build_extraction_service(api.app.state.resources)
+    return api.portal.call(service.run, document_id)
+
+
+def db(api):
+    return api.app.state.resources.mongo.database

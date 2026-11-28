@@ -14,8 +14,8 @@ What is kept as it was:
 
 What changed:
   * settings come from GeminiSettings, not module-level env reads
-  * labels carry the platform name and the tenant, so GCP billing can be
-    split per tenant; nothing names a client company
+  * labels carry the platform name, environment and document type;
+    nothing names a client company
   * calls are synchronous like the base and are run with asyncio.to_thread
     by the engine, which keeps the three calls truly parallel
 """
@@ -101,15 +101,12 @@ def _sanitize_label(value: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "", cleaned)[:63]
 
 
-def gcp_labels(*, application: str, environment: Environment, caller_app: str, tenant_id: str | None) -> dict:
-    labels = {
+def gcp_labels(*, application: str, environment: Environment, caller_app: str) -> dict:
+    return {
         "application": _sanitize_label(application),
         "environment": _sanitize_label(environment.value),
         "caller_app": _sanitize_label(caller_app),
     }
-    if tenant_id:
-        labels["tenant"] = _sanitize_label(tenant_id)
-    return labels
 
 
 # --------------------------------------------------------------------------

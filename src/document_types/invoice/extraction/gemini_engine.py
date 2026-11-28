@@ -77,7 +77,6 @@ class GeminiInvoiceEngine:
             application=self._application,
             environment=self._environment,
             caller_app="invoice",
-            tenant_id=request.tenant_id,
         )
         return await asyncio.to_thread(
             self._client.generate_json,

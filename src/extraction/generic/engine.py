@@ -46,7 +46,6 @@ class GeminiSchemaEngine:
             application=self._application,
             environment=self._environment,
             caller_app=self._doc_type,
-            tenant_id=request.tenant_id,
         )
         result = await asyncio.to_thread(
             self._client.generate_json,

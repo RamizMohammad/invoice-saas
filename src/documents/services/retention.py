@@ -3,9 +3,9 @@ Document retention: the placeholder policy from phase 2, now applied.
 
 RETENTION__DELETE_SOURCE_AFTER_DAYS=N removes the stored original of every
 document older than N days, once a day (worker cron, 02:30 UTC). The
-document record, its extraction results and usage stay; GET /fields keeps
-working, a re-extract answers source_missing. Unset (the default) keeps
-files until the user deletes them. Whether to keep files at all is still a
+document record and its extraction results stay, so the result can still
+be read; a re-extract answers source_missing. Unset (the default) keeps
+files until they are deleted through the API. Whether to keep files at all is still a
 product decision; this only enforces whichever number is chosen.
 """
 
@@ -35,16 +35,14 @@ async def apply_retention(database: AsyncDatabase, storage: StorageBackend, sett
     while True:
         batch = await database.documents.find(
             {"created_at": {"$lt": cutoff}, "source_deleted_at": None, "active": True},
-            projection={"_id": 1, "tenant_id": 1},
+            projection={"_id": 1},
             limit=BATCH,
         ).to_list()
         if not batch:
             break
         for doc in batch:
-            await storage.delete_prefix(document_prefix(doc["tenant_id"], doc["_id"]))
-            await database.documents.update_one(
-                {"_id": doc["_id"], "tenant_id": doc["tenant_id"]}, {"$set": {"source_deleted_at": utcnow()}}
-            )
+            await storage.delete_prefix(document_prefix(doc["_id"]))
+            await database.documents.update_one({"_id": doc["_id"]}, {"$set": {"source_deleted_at": utcnow()}})
             removed += 1
         if len(batch) < BATCH:
             break

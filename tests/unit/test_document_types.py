@@ -22,11 +22,7 @@ from tests.statement_fixtures import ADVICE_BLOCK, STATEMENT_BLOCK
 
 def test_types_are_discovered_from_packages():
     load_document_types()
-    assert {t.name: t.slug for t in document_types()} == {
-        "bank_statement": "bankdoc",
-        "invoice": "invoices",
-        "payment_advice": "payment-advices",
-    }
+    assert {t.name for t in document_types()} == {"bank_statement", "invoice", "payment_advice"}
     assert XLSX in get_document_type("bank_statement").mime_types
     assert XLSX not in get_document_type("invoice").mime_types
 

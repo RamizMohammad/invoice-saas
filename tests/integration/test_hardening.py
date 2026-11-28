@@ -1,4 +1,4 @@
-"""Phase 8: encryption at rest, retention, trace ids, and tenant isolation under load."""
+"""Encryption at rest, retention, and concurrent load."""
 
 from __future__ import annotations
 
@@ -6,119 +6,78 @@ import asyncio
 from pathlib import Path
 
 import httpx2
-from arq.jobs import Job
 from pydantic import SecretStr
 
 from src.common.config.settings import RetentionSettings, SecuritySettings
 from src.common.security.crypto import generate_key
-from src.extraction.api.routes import build_extraction_service
+from src.extraction.services.factory import build_extraction_service
 from src.worker import retention
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
-from tests.integration.conftest import auth, signup
-from tests.integration.test_invoice_extraction import _run_worker, _tenant, _upload, engines
+from tests.integration.conftest import create, engines, run_worker
 
 
 def _security() -> SecuritySettings:
     return SecuritySettings(encryption_keys={"k1": SecretStr(generate_key())}, active_key_id="k1")
 
 
-def test_files_encrypted_at_rest(make_api, tmp_path):
+def test_files_encrypted_at_rest(make_api):
     api = make_api(security=_security())
-    tokens = signup(api, "enc@example.com")
     pdf = make_pdf("Tax Invoice", "Confidential")
-    doc_id = _upload(api, tokens, pdf)
-
-    (stored,) = [p for p in Path(api.app.state.resources.settings.storage.local_root).rglob("*") if p.is_file()]
-    raw = stored.read_bytes()
-    assert raw.startswith(b"EPX1") and b"%PDF" not in raw and b"Confidential" not in raw
-
     with engines(FakeEngine("gemini")):
-        api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
-        assert _run_worker(api, _tenant(api, tokens), doc_id) == "SUCCESS"  # the worker reads it back
+        doc_id = create(api, pdf).json()["id"]
+
+        (stored,) = [p for p in Path(api.app.state.resources.settings.storage.local_root).rglob("*") if p.is_file()]
+        raw = stored.read_bytes()
+        assert raw.startswith(b"EPX1") and b"%PDF" not in raw and b"Confidential" not in raw
+
+        assert run_worker(api, doc_id) == "SUCCESS"  # the worker reads it back
 
 
 def test_retention_removes_old_sources(make_api):
     api = make_api(retention=RetentionSettings(delete_source_after_days=0))
-    tokens = signup(api, "retention@example.com")
-    doc_id = _upload(api, tokens, make_pdf("Tax Invoice"))
-    with engines(FakeEngine("gemini")):
-        api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
-        _run_worker(api, _tenant(api, tokens), doc_id)
+    data = make_pdf("Tax Invoice")
+    with engines(FakeEngine("gemini", raises=TimeoutError())):
+        doc_id = create(api, data).json()["id"]
+        run_worker(api, doc_id)  # fails, so the same upload re-queues it below
 
     resources = api.app.state.resources
     assert api.portal.call(retention, {"resources": resources}) == 1
     assert api.portal.call(retention, {"resources": resources}) == 0  # done once
-    # Results survive; the original is gone, so a re-extract fails cleanly.
-    assert api.get(f"/api/invoices/{doc_id}/fields", headers=auth(tokens)).status_code == 200
+    # The document stays; its original is gone, so a re-extract fails cleanly.
     with engines(FakeEngine("gemini")):
-        api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
-        _run_worker(api, _tenant(api, tokens), doc_id)
-    assert api.get(f"/api/invoices/{doc_id}", headers=auth(tokens)).json()["error"]["code"] == "source_missing"
+        assert create(api, data).json()["id"] == doc_id
+        run_worker(api, doc_id)
+    assert api.get(f"/v1/extractions/{doc_id}").json()["error"]["code"] == "source_missing"
 
 
-def test_job_carries_the_request_trace_id(api):
-    tokens = signup(api, "trace@example.com")
-    doc_id = _upload(api, tokens, make_pdf("Tax Invoice"))
-    with engines(FakeEngine("gemini")):
-        response = api.post(
-            f"/api/invoices/{doc_id}/extract", headers={**auth(tokens), "X-Request-ID": "trace-test-0001"}
-        )
-    job = Job(response.json()["job_id"], api.app.state.resources.queue.pool)
-    info = api.portal.call(job.info)
-    assert info.kwargs == {"trace_id": "trace-test-0001"}
-
-
-def test_tenant_isolation_under_concurrent_load(api):
-    tenants = [signup(api, f"load{n}@example.com", org=f"Org {n}") for n in range(8)]
+def test_concurrent_uploads_and_runs(api):
     app = api.app
 
-    async def scenario() -> list[tuple[dict, list[str]]]:
+    async def upload_all() -> list[str]:
         transport = httpx2.ASGITransport(app=app)
         async with httpx2.AsyncClient(transport=transport, base_url="http://test") as client:
 
-            async def upload(tokens: dict, n: int) -> str:
+            async def upload(n: int) -> str:
                 response = await client.post(
-                    "/api/invoices/upload",
-                    headers=auth(tokens),
-                    files={"file": (f"{n}.pdf", make_pdf(f"Invoice {id(tokens)}-{n}"), "application/pdf")},
+                    "/v1/extractions",
+                    files={"file": (f"{n}.pdf", make_pdf(f"Invoice {n}"), "application/pdf")},
+                    data={"doc_type": "invoice"},
                 )
-                assert response.status_code == 201, response.text
+                assert response.status_code == 202, response.text
                 return response.json()["id"]
 
-            ids = await asyncio.gather(*(upload(t, n) for t in tenants for n in range(6)))
-            owned = [ids[i * 6 : (i + 1) * 6] for i in range(len(tenants))]
+            return await asyncio.gather(*(upload(n) for n in range(24)))
 
-            async def probe(i: int) -> None:
-                tokens = tenants[i]
-                listing = (await client.get("/api/invoices?limit=100", headers=auth(tokens))).json()["items"]
-                assert sorted(d["id"] for d in listing) == sorted(owned[i])
-                other = owned[(i + 1) % len(tenants)]
-                for doc_id in other:
-                    assert (await client.get(f"/api/invoices/{doc_id}", headers=auth(tokens))).status_code == 404
-                    assert (await client.delete(f"/api/invoices/{doc_id}", headers=auth(tokens))).status_code == 404
-
-            await asyncio.gather(*(probe(i) for i in range(len(tenants))))
-            return list(zip(tenants, owned, strict=True))
-
-    pairs = api.portal.call(scenario)
-
-    # Concurrent worker runs: every record lands in its own tenant.
-    service = build_extraction_service(api.app.state.resources)
-    tenant_ids = [_tenant(api, tokens) for tokens, _ in pairs]
     with engines(FakeEngine("gemini", delay=0.01)):
-        for (tokens, owned), _ in zip(pairs, tenant_ids, strict=True):
-            for doc_id in owned[:2]:
-                api.post(f"/api/invoices/{doc_id}/extract", headers=auth(tokens))
+        ids = api.portal.call(upload_all)
+        assert len(set(ids)) == 24
+        service = build_extraction_service(app.state.resources)
 
         async def run_all() -> list:
-            return await asyncio.gather(
-                *(service.run(tid, doc) for (_, owned), tid in zip(pairs, tenant_ids, strict=True) for doc in owned[:2])
-            )
+            return await asyncio.gather(*(service.run(doc_id) for doc_id in ids))
 
         assert set(api.portal.call(run_all)) == {"SUCCESS"}
 
-    database = api.app.state.resources.mongo.database
-    for (_, owned), tid in zip(pairs, tenant_ids, strict=True):
-        records = api.portal.call(lambda o=owned: database.extractions.find({"document_id": {"$in": o}}).to_list())
-        assert len(records) == 2 and {r["tenant_id"] for r in records} == {tid}
+    listing = api.get("/v1/extractions?limit=100&status=completed").json()["items"]
+    assert sorted(item["id"] for item in listing) == sorted(ids)

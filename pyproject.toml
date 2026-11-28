@@ -1,7 +1,7 @@
 [project]
 name = "extraction-platform"
 version = "0.1.0"
-description = "Multi-tenant document extraction SaaS"
+description = "Document extraction service: invoices, bank statements and payment advice"
 requires-python = ">=3.12"
 
 [tool.ruff]

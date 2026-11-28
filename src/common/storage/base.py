@@ -1,10 +1,9 @@
 """
 Object storage interface.
 
-Documents and page images are stored under tenant-scoped keys built by
-`object_key()`, so one tenant's objects can never be addressed with another
-tenant's id. Retention (how long objects are kept) is a policy decision that
-is still open; it will plug in on top of `delete()`.
+Documents and page images are stored under keys built by `object_key()`,
+e.g. `documents/<document_id>/original.pdf`. Every segment is validated, so a
+crafted id cannot point outside its own folder.
 """
 
 from __future__ import annotations
@@ -19,20 +18,14 @@ class ObjectNotFoundError(LookupError):
     """Raised when a key does not exist in storage."""
 
 
-def object_key(tenant_id: str, *parts: str) -> str:
-    """
-    Build a storage key: `tenants/<tenant_id>/<part>/<part>...`.
-
-    Every segment is validated, so a crafted id such as "../other" cannot
-    escape the tenant's prefix.
-    """
-    segments = (tenant_id, *parts)
-    if not parts:
-        raise ValueError("object_key needs at least one part after the tenant id")
-    for segment in segments:
+def object_key(*parts: str) -> str:
+    """Build a storage key from validated segments: `documents/<id>/original.pdf`."""
+    if len(parts) < 2:
+        raise ValueError("object_key needs at least two segments")
+    for segment in parts:
         if not segment or segment in {".", ".."} or not _SAFE_SEGMENT.match(segment):
             raise ValueError(f"Unsafe storage key segment: {segment!r}")
-    return "/".join(("tenants", *segments))
+    return "/".join(parts)
 
 
 class StorageBackend(ABC):

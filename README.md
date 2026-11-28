@@ -1,51 +1,45 @@
-# Extraction Platform
+# Extraction Service
 
-A multi-tenant document extraction API built with FastAPI, plus its web frontend in `frontend/` (TanStack Start, React, Vite). The frontend talks to the API over HTTP only; see [Frontend](#frontend).
+A document extraction API built with FastAPI: upload an invoice, bank statement or payment advice, and get back structured fields with a confidence score for each. A worker does the extraction (in-house OCR model first, Gemini as fallback); the API stores the file, queues the job and serves the result.
 
-**Status: all roadmap phases (0 to 8) are built.** Foundation, accounts and API keys, document intake, the extraction pipeline ported from the base project's `supplier_invoice` bulk flow, corrections and export (phases 0 to 4); the public developer API (5); Stripe billing, usage and quotas (6); more document types, discovered from their packages, with bank statements and payment advice (7); and hardening: PII redaction, encryption at rest, trace ids, retention, load tests and CI (8). Validation is the next product and plugs into the document-type registry.
+The service is the same for every caller: there are no users, accounts or tenants in it. Login, users and billing are a separate service to be built on top later (see [Adding users later](#adding-users-later)). The earlier multi-tenant version is kept on the `saas-full` branch.
 
-## Routes
+## API
 
-| Route | Auth |
+| Route | What it does |
 | --- | --- |
-| `GET /api/public/health` | none |
-| `POST /api/auth/signup` | none; creates a tenant and its owner |
-| `POST /api/auth/login`, `/refresh`, `/logout` | none; rate limited per IP |
-| `GET /api/me` | user JWT |
-| `GET /api/api-keys` | user JWT |
-| `POST /api/api-keys`, `DELETE /api/api-keys/{id}` | user JWT, owner or admin |
-| `POST /api/invoices/upload` | user JWT; 201, or 200 with `is_duplicate` for the same file |
-| `GET /api/invoices` | user JWT; newest first, `?cursor=&limit=&status=&created_from=&created_to=` |
-| `GET /api/invoices/{id}`, `DELETE /api/invoices/{id}` | user JWT |
-| `POST /api/invoices/{id}/extract` | user JWT; 202 |
-| `GET /api/invoices/{id}/fields` | user JWT; 409 until extracted |
-| `PATCH /api/invoices/{id}/fields` | user JWT; corrections |
-| `GET /api/invoices/{id}/export?format=json\|csv\|xlsx` | user JWT |
-| `GET /api/doc-types` | user JWT; types, their paths, formats and fields |
-| `/api/bankdoc/...`, `/api/payment-advices/...` | user JWT; the same upload, list, detail, delete, extract, fields and export routes as invoices |
-| `POST /api/public/v1/extractions` | API key; upload and extract in one call, `Idempotency-Key` |
-| `GET /api/public/v1/extractions`, `GET /api/public/v1/extractions/{id}`, `GET .../{id}/export` | API key |
-| `GET /api/public/v1/docs`, `/api/public/v1/openapi.json` | none; versioned developer docs, also in production |
-| `GET /api/billing/plans` | user JWT |
-| `POST /api/billing/checkout`, `POST /api/billing/portal` | user JWT, owner or admin |
-| `GET /api/usage?start=&end=` | user JWT; current period and a per day, engine and type breakdown |
-| `POST /api/public/webhooks/stripe` | Stripe signature |
+| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `Idempotency-Key` header) and start extracting it; 202, or 200 for a file already uploaded |
+| `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=` |
+| `GET /v1/extractions/{id}` | status, then the result |
+| `PATCH /v1/extractions/{id}/fields` | correct fields |
+| `GET /v1/extractions/{id}/export?format=json\|csv\|xlsx` | download the result |
+| `DELETE /v1/extractions/{id}` | delete the document, its file and its results |
+| `GET /v1/doc-types` | supported types, their formats and fields |
+| `GET /health` | dependency health, no key needed |
+| `GET /docs`, `GET /openapi.json` | interactive docs and the OpenAPI document |
 
-**Dashboard auth.** Send `Authorization: Bearer <access_token>` (a 15-minute JWT). When it expires, call `/api/auth/refresh` with the refresh token. Refresh tokens rotate on every use, and replaying an old one revokes all of that user's sessions.
+```bash
+curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
+     -H "Idempotency-Key: order-1042" http://localhost:8000/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
+curl -H "X-API-Key: $API_KEY" http://localhost:8000/v1/extractions/doc_...     # poll until completed or failed
+```
 
-**Developer auth.** Send `X-API-Key: ep_...`. Keys are shown once at creation. The server stores only an HMAC with a server-side pepper.
+- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
+- **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
+- **Results are polled.** Clients call `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
+- **API key.** One static key in `API__KEY`, sent as `X-API-Key`. See [Security and operations](#security-and-operations).
 
 ## Extraction
 
 ```
-upload ──► uploaded ──POST extract──► queued ──worker──► processing ──► extracted ──PATCH fields──► reviewed
-                                         ▲                    │
-                                         └──── failed ◄───────┘   (re-extract from failed, extracted or reviewed)
+POST /v1/extractions ──► queued ──worker──► processing ──► completed ──PATCH fields──► completed (reviewed)
+                           ▲                     │
+                           └────── failed ◄──────┘   (uploading the same file again re-queues a failed one)
 ```
 
-**Upload** sniffs the type from the bytes (the extension is ignored), counts pages, and dedups per tenant by SHA-256. Limits match the base: 30 MB, PDF and common image types, 100 pages.
+**Upload** sniffs the type from the bytes (the extension is ignored), counts pages, and dedups by SHA-256 per document type. Limits match the base: 30 MB, PDF and common image types, 100 pages. The file is stored at `documents/<id>/original.<ext>`.
 
-**Extract** queues one arq job per attempt (`extract-<doc>-<n>`). Asking again while a job is queued or running returns that job (`already_queued: true`). The worker runs the base pipeline:
+**Extract** starts right after upload: one arq job per attempt (`extract-<doc>-<n>`). The worker runs the base pipeline:
 
 1. The engine (below) and the QR scan run in parallel. The QR scan is the base `UltimateQRDecoder`: pyzbar, then OpenCV, over raw, CLAHE, sharpened, binarized and upscaled renders at 300 DPI.
 2. The PDF digital-signature check (`/FT /Sig`).
@@ -54,11 +48,11 @@ upload ──► uploaded ──POST extract──► queued ──worker──�
 5. Date normalisation, charges, transport and line items.
 6. Status: `SUCCESS`, `PARTIAL_SUCCESS` (items or FS failed, listed in `warnings`) or `ERROR` (the document is `failed` with `error.code`).
 
-**Engines** are tried in `EXTRACTION__ENGINE_ORDER`. The in-house model goes first when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, extract returns 503.
+**Engines** are tried in `EXTRACTION__ENGINE_ORDER`. The in-house model goes first when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
 
 **Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
 
-**Output.** `GET /fields` returns `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `result` (the same values, nested), `warnings`, `engine`, `model_version`, `revision` and `corrections`. The field names map from the base keys as listed in `src/document_types/invoice/extraction/models.py`. Missing text is `null`, not `""`.
+**Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in MongoDB. The field names map from the base keys as listed in `src/document_types/invoice/extraction/models.py`. Missing text is `null`, not `""`.
 
 **Confidence.** The in-house model reports a confidence per field; Gemini reports none. The rules are in `src/document_types/invoice/extraction/confidence.py`:
 
@@ -69,7 +63,7 @@ upload ──► uploaded ──POST extract──► queued ──worker──�
 
 These scores rank fields for review. They are not calibrated probabilities. `source` is one of `model`, `qr`, `checksum`, `derived` or `user`.
 
-**Corrections.** `PATCH /fields` takes `{"fields": {path: value}, "line_items": [{"index", "values"} | {"index", "remove": true} | {"values"}], "revision"}`. Values are re-validated against the result model (422 on a wrong type). The engine's value is kept in `original`, the source becomes `user` with confidence 1.0, an audit entry is appended, and the document moves to `reviewed`. A stale `revision` gets 409.
+**Corrections.** `PATCH /v1/extractions/{id}/fields` takes `{"fields": {path: value}, "line_items": [{"index", "values"} | {"index", "remove": true} | {"values"}], "revision"}`. Values are re-validated against the result model (422 on a wrong type). The engine's value is kept in `original`, the source becomes `user` with confidence 1.0, an audit entry is appended, and `reviewed` becomes true. A stale `revision` gets 409.
 
 **Export** has every field of the type in schema order, headed by its field path. Fields below 0.8 confidence are flagged:
 
@@ -79,47 +73,17 @@ These scores rank fields for review. They are not calibrated probabilities. `sou
 
 Values a spreadsheet would run as formulas are escaped.
 
-**Usage.** Each run that reached an engine writes a `usage_events` row (pages, engine, tokens, cost, `billable`). Deleting a document removes its file and its extraction records but keeps usage.
+**Cost.** Each extraction record carries its `usage`: pages, engine calls, tokens and cost in USD. Deleting a document removes its file and its extraction records.
 
-## Public developer API (phase 5)
+## Document types
 
-```bash
-curl -H "X-API-Key: ep_..." -F file=@bill.pdf -F doc_type=invoice \
-     -H "Idempotency-Key: order-1042" https://host/api/public/v1/extractions        # 202 {"id": "doc_...", "status": "queued"}
-curl -H "X-API-Key: ep_..." https://host/api/public/v1/extractions/doc_...         # poll until completed or failed
-```
+A document type is **one package under `src/document_types/` with a `doc_type.py`** that calls `register_document_type(DocumentTypeSpec(...))`. `src/document_types/__init__.py` discovers every such package at startup. The API then accepts it as `doc_type`, with corrections, export and an entry in `GET /v1/doc-types`, and no edits elsewhere.
 
-- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction (fields with confidence, line items, warnings, engine) and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
-- **No double work.** The same file again returns the existing extraction (200) without re-extracting or billing. An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
-- **Results are polled.** There are no outbound webhooks: clients call `GET /extractions/{id}` until `status` is `completed` or `failed`.
-
-## Billing and usage (phase 6)
-
-- **Plans** come from config (`BILLING__PLANS`, a JSON map of name to `display_name`, `monthly_requests` and an optional `stripe_price_id`). The defaults (free 50, starter 1,000, growth 10,000 requests) are placeholders until pricing is decided.
-- **Checkout and portal.** `POST /api/billing/checkout {"plan"}` creates the Stripe customer once and returns a Checkout URL. `POST /api/billing/portal` returns the customer-portal URL, where plan changes and cancellations happen.
-- **Stripe is the source of truth.** `POST /api/public/webhooks/stripe` verifies `Stripe-Signature` and applies `checkout.session.completed` and `customer.subscription.created|updated|deleted` to the tenant's `plan` and `billing.*`.
-  - **Once only.** Each event id is processed once.
-  - **No going back.** An older event never overwrites newer state.
-  - **Plan mapping.** An ended subscription returns the tenant to the default plan.
-  - **No SDK.** The client is about 100 lines over Stripe's REST API (`src/platform/billing/stripe_client.py`).
-- **Billing is per request, not per page.** One extraction run that produced data (`SUCCESS` or `PARTIAL_SUCCESS`) is one request, whatever its page count. A failed run, or the same file uploaded again, costs nothing; a re-extract is a new request. Pages are still recorded, for reporting only.
-- **Quota.** Extract (dashboard and public API) answers 402 `quota_exceeded` when requests used this period, plus extractions queued or running now, plus this one would pass the plan's `monthly_requests`. The period is the subscription period, or the calendar month (UTC) without one. A run already queued is never stopped.
-- **Usage.** `GET /api/me` shows the plan and the current period's requests used, in progress, limit and remaining, plus documents and pages for information. `GET /api/usage` adds a per-day breakdown by engine and document type (runs, pages, tokens, cost).
-
-## Document types (phase 7)
-
-A document type is **one package under `src/document_types/` with a `doc_type.py`** that calls `register_document_type(DocumentTypeSpec(...))`. `src/document_types/__init__.py` discovers every such package at startup. For each spec the platform then builds the following, with no edits elsewhere:
-
-- the routes at `/api/<slug>`
-- support in the public API's `doc_type`
-- corrections and export
-- an entry in `GET /api/doc-types`
-
-| Type | Path | Formats | Result |
-| --- | --- | --- | --- |
-| `invoice` | `/api/invoices` | PDF, images | the ported invoice pipeline (QR, signature, three Gemini calls) |
-| `bank_statement` | `/api/bankdoc` | PDF, images, Excel, CSV | account, period, balances, every transaction |
-| `payment_advice` | `/api/payment-advices` | PDF, images, Excel, CSV | payer, payee, UTR, settled invoices with TDS and deductions |
+| `doc_type` | Formats | Result |
+| --- | --- | --- |
+| `invoice` | PDF, images | the ported invoice pipeline (QR, signature, three Gemini calls) |
+| `bank_statement` | PDF, images, Excel, CSV | account, period, balances, every transaction |
+| `payment_advice` | PDF, images, Excel, CSV | payer, payee, UTR, settled invoices with TDS and deductions |
 
 - **Schema-driven extraction.** Types other than invoices are described by a pydantic result model, a short prompt and an optional check hook. `src/extraction/generic/` does the rest:
   - **Format layer.** Excel sheets and CSV become tab-separated text for the engine.
@@ -133,19 +97,19 @@ A document type is **one package under `src/document_types/` with a `doc_type.py
   - **On failure** the check adds a warning and caps the confidence of the fields involved at 0.5.
 - **In-house engine.** It serves every type: the block in its response is named after `doc_type` (for example `"bank_statement"`). Spreadsheets reach it as text, like Gemini.
 
-## Hardening (phase 8)
+## Security and operations
 
+- **API key.** Set `API__KEY` and every `/v1` call needs `X-API-Key` with that value (compared in constant time). Unset, no key is checked, which is for local development only: staging and production refuse to start without a key of at least 32 characters. `/health` and `/docs` stay open.
 - **PII redaction in logs** (`LOG_REDACT_PII=1`, the default). GSTIN, PAN, Aadhaar, e-mail, phone and long account numbers are masked in every message and traceback before it is written. Platform ids and amounts are left alone.
 - **Encryption at rest** (AES-256-GCM, `src/common/security/crypto.py`).
   - **What is covered.** With `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID` set, every stored file is encrypted.
-  - **Tenant binding.** The storage key is the associated data, so an object moved under another tenant's prefix fails to decrypt.
+  - **Key binding.** The storage key is the associated data, so an object copied under another key fails to decrypt.
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
   - **Older data.** Files stored before encryption was turned on still read.
   - **What it does not cover.** MongoDB data relies on the database's own encryption at rest (Atlas or WiredTiger), set in the deployment.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
-- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results and usage stay, and a re-extract answers `source_missing`.
-- **Tenant isolation under load.** A test runs 8 tenants × 6 uploads concurrently with cross-tenant reads and deletes, then concurrent worker runs, and checks every row stays in its tenant.
-- **Load test.** `scripts/loadtest.py` drives a running stack through the public API: tenants, concurrent extractions, polling, an isolation probe, and latency percentiles. Set `EXTRACTION__ENGINE_ORDER='["loadtest"]'` to use the canned engine (refused in production) so no model is called.
+- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`.
+- **Load test.** `scripts/loadtest.py` drives a running stack through `/v1/extractions`: concurrent uploads, polling and latency percentiles. Set `EXTRACTION__ENGINE_ORDER='["loadtest"]'` to use the canned engine (refused in production) so no model is called.
   - **Measured here.** One worker (10 concurrent jobs) with encryption on did 32 extractions in 19.6 s. Create took 188 ms at p50 and 230 ms at p95.
   - **Bottleneck.** The 300 DPI QR scan, not the API, so scale workers on CPU.
 - **CI and deploy.**
@@ -156,7 +120,7 @@ A document type is **one package under `src/document_types/` with a `doc_type.py
 
 ```bash
 docker compose up --build
-curl localhost:8000/api/public/health
+curl localhost:8000/health
 ```
 
 The stack has six services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
@@ -166,8 +130,6 @@ The stack has six services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker comp
 - `mongo` and `redis` back the data and the queue.
 - `s3` is local S3-compatible storage on :8333.
 - `s3-init` creates the bucket and exits.
-
-API docs are at `/docs` (turned off in production); developer API docs at `/api/public/v1/docs` (always on).
 
 Without Docker:
 
@@ -181,23 +143,7 @@ arq src.worker.WorkerSettings
 
 ## Frontend
 
-`frontend/` is the FieldIQ web app. It calls the dashboard API (user JWT) through one client, `frontend/src/lib/api.ts`:
-
-- **Base URL.** `VITE_API_URL`, default `http://localhost:8000` (`frontend/.env.example`).
-- **Auth.** `/login` signs up (`POST /api/auth/signup`) or logs in (`POST /api/auth/login`). Tokens are kept in `localStorage` and sent as `Authorization: Bearer`. A 401 triggers one `POST /api/auth/refresh` and a retry; a failed refresh sends the user back to `/login`.
-- **Errors.** The `{"error": {"code", "message", "details"?, "request_id"}}` envelope is raised as `ApiError` and shown as a toast.
-- **Extraction (`/extract`).** Each file is uploaded (`POST /api/invoices/upload`), extracted (`POST .../{id}/extract`), polled (`GET .../{id}`) until `extracted` or `failed`, then read (`GET .../{id}/fields`). Edited values are sent as corrections (`PATCH .../{id}/fields` with `revision`). CSV and Excel use `GET .../{id}/export`. The header shows the user and remaining requests from `GET /api/me`.
-- **CORS.** The dev server runs on `:8080`; `APP__CORS_ORIGINS` in `.env.example` and `docker-compose.yml` allows it.
-
-```bash
-cd frontend
-cp .env.example .env    # optional; the default points at localhost:8000
-npm install
-npm run dev             # http://localhost:8080
-npm run build && npm test && npm run lint
-```
-
-`docker compose up` also starts the frontend dev server on :8080.
+`frontend/` is the FieldIQ web app. It was built for the earlier multi-tenant API (login, `/api/invoices/...`, billing pages) and has not been moved to `/v1` yet, so its login and dashboard pages do not work against this backend. `docker compose up` still starts its dev server on :8080.
 
 ## Tests and lint
 
@@ -207,12 +153,12 @@ pytest                             # unit tests always; integration tests skip i
 ruff check . && ruff format --check .
 ```
 
-Integration tests create a throwaway database per test and use Redis DB 15. They include the cross-tenant isolation checks. Outbound HTTP (Stripe) is an `httpx2.MockTransport` set on `Resources.http_transport`.
+Integration tests create a throwaway database per test and use Redis DB 15.
 
 Load test against a running stack:
 
 ```bash
-python scripts/loadtest.py --base-url http://localhost:8000 --tenants 10 --docs 20 --concurrency 50
+python scripts/loadtest.py --base-url http://localhost:8000 --docs 200 --concurrency 50
 ```
 
 ## Layout
@@ -222,41 +168,33 @@ src/
   main.py              API entry point: middleware, error handlers, routers, lifespan
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_indexes.py        every MongoDB index, collected from the modules below
+  api/                 the /v1 routes, the API key check, idempotency, /health
   document_types/      one package per document type, discovered at startup (__init__.py)
     invoice/           doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
-    bank_statement/    doc_type.py, models, balance checks           -> /api/bankdoc
-    payment_advice/    doc_type.py, models, total checks             -> /api/payment-advices
-  engine/              the extraction core, shared by every document type
-    documents/         intake: upload, list, detail, delete, status machine, dedup, delete hooks
-    extraction/
-      engines/         ExtractionEngine contract, in-house HTTP engine, fallback router, canned load-test engine
-      generic/         schema-driven types: format layer (Excel/CSV), Gemini schema from the model, extractor
-      registry.py      DocumentTypeSpec registry: slug, extractor, result schema, formats
-      models/public.py the extraction as the public API shows it
-      services/        extraction lifecycle (queue, run, fields), corrections, export
-      api/             per-type routers (build_type_router), GET /api/doc-types
-  platform/            the SaaS side
-    account/           tenants, users, roles, auth, API keys
-      dependencies.py  CurrentUser, CurrentApiKey, require_roles: used by every module
-    billing/           plans, usage and quota, Stripe client, Checkout/portal, Stripe webhook
-    public_api/        GET /api/public/health; v1 sub-app (/api/public/v1), idempotency
+    bank_statement/    doc_type.py, models, balance checks
+    payment_advice/    doc_type.py, models, total checks
+  documents/           intake: upload, list, read, delete, status machine, dedup, retention
+  extraction/
+    engines/           ExtractionEngine contract, in-house HTTP engine, fallback router, canned load-test engine
+    generic/           schema-driven types: format layer (Excel/CSV), Gemini schema from the model, extractor
+    registry.py        DocumentTypeSpec registry: name, extractor, result schema, formats
+    models/public.py   the extraction resource the API returns
+    services/          extraction lifecycle (queue, run), corrections, export, service factory
   common/
     config/            typed settings (env vars, nested with __, e.g. MONGO__URI)
-    context/           RequestContext: request_id, tenant_id, function_type
+    context/           RequestContext: request_id, trace_id, function_type
     middleware/        pure ASGI middleware that opens the context, sets X-Request-ID
     errors/            AppError types, one JSON error envelope, base error catalogue
-    db/                MongoDB (PyMongo async client); repository.py scopes every query to a tenant
+    db/                MongoDB (PyMongo async client), repository base
     queue/             arq job queue (API enqueues, worker consumes)
-    storage/           StorageBackend: local or S3, tenant-scoped keys
+    storage/           StorageBackend: local or S3, validated keys
     health/            concurrent, time-bounded dependency checks
-    auth/              password hashing (Argon2id), JWT, API key format, Principal
     llm/               Gemini client, JSON cleaner and repair, cost calculator
     india/             GSTIN checksum and date normalisation, shared by every type
     security/          PII redaction for logs, AES-GCM encryption at rest
-    logging_config.py  ported from the base project; adds tenant= to req= / fn=
-    ratelimit.py       per-tenant and per-IP fixed-window limits on Redis
-    resources.py       owns every connection (and the cipher, outbound HTTP transport)
-scripts/loadtest.py    load test through the public API
+    logging_config.py  ported from the base project
+    resources.py       owns every connection (and the cipher)
+scripts/loadtest.py    load test through the /v1 API
 .github/workflows/     CI
 tests/unit/, tests/integration/
 ```
@@ -264,16 +202,23 @@ tests/unit/, tests/integration/
 ## Conventions
 
 - **The API never does heavy work.** It stores the file, enqueues a job and returns. OCR and model calls run in the worker.
-- **Every log line carries `req=`, `tenant=` and `fn=`**, in HTTP requests and worker jobs alike: `grep 'tenant=t_42'`. The variables match the base project (`LOG_LEVEL`, `LOG_FORMAT=json`, `LOG_DEBUG_MODULES`, ...).
+- **Every log line carries `req=` and `fn=`**, in HTTP requests and worker jobs alike, and worker jobs add `trace=` with the request that queued them. The variables match the base project (`LOG_LEVEL`, `LOG_FORMAT=json`, `LOG_DEBUG_MODULES`, ...).
 - **Context is mutated, never rebound**, as in the base `RequestContext`, so values set inside a route are visible to middleware and logging.
-- **Every error response uses one envelope:** `{"error": {"code", "message", "request_id"}}`. Extraction results keep the base semantics (HTTP 200 with `SUCCESS` / `PARTIAL_SUCCESS` / `ERROR`).
-- **Storage keys are tenant-scoped** (`tenants/<tenant_id>/...`) and validated, so one tenant's id can never address another tenant's objects.
-- **Tenant isolation lives in the repository layer.** Every query goes through `TenantScopedRepository._scope()`. The only unscoped lookups are the ones that establish the tenant: login by email, API key by prefix, and refresh token by hash. Another tenant's resource returns 404, never 403.
-- **Staging and production refuse to start with development secrets** (`AUTH__JWT_SECRET`, `AUTH__API_KEY_PEPPER`).
+- **Every error response uses one envelope:** `{"error": {"code", "message", "request_id"}}`. Extraction results keep the base semantics (`SUCCESS` / `PARTIAL_SUCCESS` / `ERROR`).
+- **Storage keys are validated** segment by segment (`documents/<id>/original.pdf`), so a crafted id cannot point outside its own folder.
 - **`/health` never returns error details.** Failures are logged; the response shows only `ok` or `down` with latency.
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
-- **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/document_types/bank_statement/`). Routes, API, export and the worker pick it up.
-- **Outbound calls** (Stripe) never follow redirects, have timeouts, and log no secrets.
+- **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/document_types/bank_statement/`). The API, export and the worker pick it up.
+
+## Adding users later
+
+Users, tenants and billing are meant to be a separate service in front of this one. If they ever need to live inside it, there are three places to change:
+
+- **Who is calling.** `src/api/deps.py` `require_api_key` becomes a check that returns the caller (a user or a key) instead of `None`.
+- **Who owns a document.** Documents get an owner field when they are created (`src/documents/services/document_service.py`), and the repositories in `src/documents/` and `src/extraction/` filter by it, from the one `Repository` base in `src/common/db/repository.py`.
+- **Billing.** A quota check goes right before a job is queued, in `ExtractionService.request()`.
+
+The `saas-full` branch has working code for all three (accounts, API keys, roles, plans, Stripe) to copy from.
 
 ## Changes from the base extraction code
 

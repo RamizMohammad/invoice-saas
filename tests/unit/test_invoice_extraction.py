@@ -53,7 +53,7 @@ async def test_gemini_engine_runs_three_calls_like_the_base():
     assert by_context["bulk_invoice_items"]["max_output_tokens"] == 65535
     assert by_context["bulk_invoice_items"]["repair"] is True
     assert by_context["bulk_invoice_data"]["repair"] is False
-    assert by_context["bulk_invoice_data"]["labels"]["tenant"] == "ten_test"
+    assert by_context["bulk_invoice_data"]["labels"]["caller_app"] == "invoice"
     # 3M input at $0.30/M + 0.3M output at $2.50/M
     assert output.cost_usd == pytest.approx(0.9 + 0.75)
 

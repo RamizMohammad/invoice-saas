@@ -45,21 +45,17 @@ def test_redaction_filter_covers_args_and_exceptions():
 def test_cipher_round_trip_rotation_and_binding():
     k1, k2 = generate_key(), generate_key()
     old = Cipher({"k1": k1}, "k1")
-    blob = old.encrypt(b"%PDF-1.4 secret", b"tenants/t1/doc")
+    blob = old.encrypt(b"%PDF-1.4 secret", b"documents/d1/original.pdf")
     assert blob.startswith(b"EPX1") and b"secret" not in blob
 
     rotated = Cipher({"k1": k1, "k2": k2}, "k2")
-    assert rotated.decrypt(blob, b"tenants/t1/doc") == b"%PDF-1.4 secret"  # old key still reads
+    assert rotated.decrypt(blob, b"documents/d1/original.pdf") == b"%PDF-1.4 secret"  # old key still reads
     assert rotated.encrypt(b"x")[5:7] == b"k2"
     with pytest.raises(DecryptionError):
-        rotated.decrypt(blob, b"tenants/t2/doc")  # moved to another key
+        rotated.decrypt(blob, b"documents/d2/original.pdf")  # moved to another key
     with pytest.raises(DecryptionError):
-        Cipher({"k2": k2}, "k2").decrypt(blob, b"tenants/t1/doc")  # key removed
+        Cipher({"k2": k2}, "k2").decrypt(blob, b"documents/d1/original.pdf")  # key removed
     assert rotated.decrypt(b"plain legacy bytes") == b"plain legacy bytes"
-
-    text = rotated.encrypt_text("whsec_abc", "ten_1")
-    assert text.startswith("enc:v1:") and rotated.decrypt_text(text, "ten_1") == "whsec_abc"
-    assert Cipher({}, None).encrypt_text("whsec_abc") == "whsec_abc"
 
 
 def test_cipher_rejects_bad_config():
@@ -72,7 +68,7 @@ def test_cipher_rejects_bad_config():
 async def test_encrypted_storage(tmp_path):
     inner = LocalStorage(tmp_path)
     storage = EncryptedStorage(inner, Cipher({"k1": generate_key()}, "k1"))
-    await storage.put("tenants/t1/documents/d1/original.pdf", b"%PDF-1.4 body", "application/pdf")
-    assert (await inner.get("tenants/t1/documents/d1/original.pdf")).startswith(b"EPX1")
-    assert await storage.get("tenants/t1/documents/d1/original.pdf") == b"%PDF-1.4 body"
-    assert await storage.delete_prefix("tenants/t1/documents/d1/") == 1
+    await storage.put("documents/d1/original.pdf", b"%PDF-1.4 body", "application/pdf")
+    assert (await inner.get("documents/d1/original.pdf")).startswith(b"EPX1")
+    assert await storage.get("documents/d1/original.pdf") == b"%PDF-1.4 body"
+    assert await storage.delete_prefix("documents/d1/") == 1

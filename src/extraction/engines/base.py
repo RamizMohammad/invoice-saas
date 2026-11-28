@@ -19,7 +19,6 @@ from typing import Any, Protocol
 
 @dataclass(frozen=True)
 class EngineRequest:
-    tenant_id: str
     document_id: str
     doc_type: str
     file_bytes: bytes = field(repr=False)

@@ -3,7 +3,6 @@ Application-level encryption at rest (AES-256-GCM).
 
 What is encrypted
     stored files      every object written through EncryptedStorage (originals, page images)
-    secrets in Mongo  encrypt_text / decrypt_text, for any secret stored in a document
 
 Extraction results and logs in MongoDB rely on the database's own
 encryption at rest (Atlas, or WiredTiger encrypted storage), which is a
@@ -20,7 +19,7 @@ encryption was turned on keeps reading as plaintext.
 
 Blob layout: b"EPX1" | len(kid) | kid | 12-byte nonce | ciphertext+tag.
 The storage key is the associated data, so an object copied under another
-tenant's key fails to decrypt.
+key fails to decrypt.
 """
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from src.common.storage.base import StorageBackend
 
 MAGIC = b"EPX1"
-TEXT_PREFIX = "enc:v1:"
 
 
 class DecryptionError(Exception):
@@ -82,16 +80,6 @@ class Cipher:
             raise DecryptionError(f"unknown encryption key id {exc}") from None
         except Exception as exc:
             raise DecryptionError("ciphertext is corrupt or was moved") from exc
-
-    def encrypt_text(self, value: str, aad: str = "") -> str:
-        if self._active is None:
-            return value
-        return TEXT_PREFIX + base64.b64encode(self.encrypt(value.encode(), aad.encode())).decode()
-
-    def decrypt_text(self, value: str, aad: str = "") -> str:
-        if not value.startswith(TEXT_PREFIX):
-            return value
-        return self.decrypt(base64.b64decode(value[len(TEXT_PREFIX) :]), aad.encode()).decode()
 
 
 class EncryptedStorage(StorageBackend):

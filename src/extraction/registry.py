@@ -1,18 +1,16 @@
 """
 The document type registry.
 
-A document type is one package under src/ with a `doc_type.py` that calls
-`register_document_type(DocumentTypeSpec(...))`. The spec says everything
-the platform needs:
+A document type is one package under src/document_types/ with a
+`doc_type.py` that calls `register_document_type(DocumentTypeSpec(...))`.
+The spec says everything the service needs:
 
     name            "invoice", stored on every document
-    slug            URL segment: /api/<slug>/upload, /api/<slug>/{id}/fields, ...
     extractor       factory(settings) -> Extractor
     result_schema   result and line-item models (corrections, export)
     mime_types      file formats it accepts
 
-Routes, the public API, the worker and GET /api/doc-types all
-read the registry, so a new type needs no edits outside its own package.
+The API, the worker and GET /v1/doc-types all read the registry, so a new type needs no edits outside its own package.
 Extractors are built once per process and settings object, because building
 one opens the Gemini client. Tests replace one with `override_extractor`.
 """
@@ -150,23 +148,17 @@ SPREADSHEETS = ("application/vnd.openxmlformats-officedocument.spreadsheetml.she
 @dataclass(frozen=True)
 class DocumentTypeSpec:
     name: str
-    slug: str
     label: str
     description: str
     extractor: ExtractorFactory
     result_schema: ResultSchema
     mime_types: tuple[str, ...] = PDF_AND_IMAGES
-    # Optional extra routes for this type only: called with the type's router.
-    extra_routes: Callable[[Any], None] | None = None
 
 
 _TYPES: dict[str, DocumentTypeSpec] = {}
 
 
 def register_document_type(spec: DocumentTypeSpec) -> None:
-    existing = next((t for t in _TYPES.values() if t.slug == spec.slug and t.name != spec.name), None)
-    if existing is not None:
-        raise ValueError(f"slug '{spec.slug}' is already used by '{existing.name}'")
     _TYPES[spec.name] = spec
     register_extractor(spec.name, spec.extractor)
     register_result_schema(spec.name, spec.result_schema)

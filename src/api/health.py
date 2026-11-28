@@ -1,4 +1,4 @@
-"""GET /api/public/health — unauthenticated service health."""
+"""GET /health: unauthenticated service health."""
 
 from __future__ import annotations
 

@@ -10,9 +10,8 @@ through the `get_resources` dependency, and tests swap in fakes by building
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
 
 from fastapi import Request
 
@@ -32,8 +31,6 @@ class Resources:
     mongo: MongoManager
     queue: JobQueue
     storage: StorageBackend
-    # Outbound HTTP (Stripe). None uses the network; tests set an httpx2.MockTransport.
-    http_transport: Any = field(default=None)
 
     @classmethod
     def from_settings(cls, settings: Settings) -> Resources:

@@ -1,5 +1,5 @@
 """
-Idempotency-Key support for POST requests on the public API.
+Idempotency-Key support for POST /v1/extractions.
 
 The first request with a key reserves it (state in_progress), runs, and
 stores its status code and body. A retry with the same key and the same
@@ -9,7 +9,7 @@ request gets the stored response back, marked `Idempotent-Replayed: true`.
     same key, first still running  409 idempotency_in_progress
     first request errored          the key is released, so a retry runs again
 
-Keys are per tenant and kept for PUBLIC_API__IDEMPOTENCY_TTL_HOURS (24 h).
+Keys are kept for API__IDEMPOTENCY_TTL_HOURS (24 h).
 """
 
 from __future__ import annotations
@@ -20,12 +20,12 @@ from typing import Any
 from pymongo import ASCENDING, IndexModel
 from pymongo.errors import DuplicateKeyError
 
-from src.common.db.repository import Document, TenantScopedRepository, new_id, utcnow
+from src.common.db.repository import Document, Repository, new_id, utcnow
 from src.common.errors.exceptions import AppError, BadRequestError, ConflictError
 
 IDEMPOTENCY_INDEXES: dict[str, list[IndexModel]] = {
     "idempotency_keys": [
-        IndexModel([("tenant_id", ASCENDING), ("key", ASCENDING)], unique=True, name="tenant_key_unique"),
+        IndexModel([("key", ASCENDING)], unique=True, name="key_unique"),
         IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_ttl"),
     ],
 }
@@ -50,18 +50,17 @@ def check_key(key: str) -> str:
     return key
 
 
-class IdempotencyRepository(TenantScopedRepository):
+class IdempotencyRepository(Repository):
     collection_name = "idempotency_keys"
 
-    async def reserve(self, tenant_id: str, key: str, fingerprint: str, ttl: timedelta) -> Document | None:
+    async def reserve(self, key: str, fingerprint: str, ttl: timedelta) -> Document | None:
         """
         Reserve the key. Returns None when this request owns it now, or the
         stored record of an earlier completed request to replay.
         """
         for _ in range(2):  # a second try covers a record that expired between insert and read
             try:
-                await self._insert(
-                    tenant_id,
+                await self.collection.insert_one(
                     {
                         "_id": new_id("idem"),
                         "key": key,
@@ -73,7 +72,7 @@ class IdempotencyRepository(TenantScopedRepository):
                 )
                 return None
             except DuplicateKeyError:
-                existing = await self._find_one(tenant_id, {"key": key})
+                existing = await self.collection.find_one({"key": key})
                 if existing is None:
                     continue
                 if existing["fingerprint"] != fingerprint:
@@ -83,12 +82,11 @@ class IdempotencyRepository(TenantScopedRepository):
                 return existing
         raise IdempotencyInProgressError()
 
-    async def complete(self, tenant_id: str, key: str, status_code: int, body: Any) -> None:
-        await self._update_one(
-            tenant_id,
+    async def complete(self, key: str, status_code: int, body: Any) -> None:
+        await self.collection.update_one(
             {"key": key},
             {"$set": {"state": "completed", "status_code": status_code, "body": body, "completed_at": utcnow()}},
         )
 
-    async def release(self, tenant_id: str, key: str) -> None:
-        await self.collection.delete_one(self._scope(tenant_id, {"key": key, "state": "in_progress"}))
+    async def release(self, key: str) -> None:
+        await self.collection.delete_one({"key": key, "state": "in_progress"})

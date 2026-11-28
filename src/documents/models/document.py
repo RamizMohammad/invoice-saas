@@ -28,11 +28,6 @@ class DocumentStatus(StrEnum):
     REVIEWED = "reviewed"
 
 
-class DocumentSource(StrEnum):
-    DASHBOARD = "dashboard"
-    API = "api"
-
-
 _TRANSITIONS: dict[DocumentStatus, frozenset[DocumentStatus]] = {
     DocumentStatus.UPLOADED: frozenset({DocumentStatus.QUEUED}),
     DocumentStatus.QUEUED: frozenset({DocumentStatus.PROCESSING, DocumentStatus.FAILED}),

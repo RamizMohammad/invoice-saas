@@ -7,7 +7,7 @@ instead of calling `os.getenv` at import time, so tests can build a Settings
 object directly and nothing reads the environment behind their back.
 
 Groups mirror the infrastructure they configure. Nothing here is specific to
-one client: per-tenant configuration lives in the database, not in env vars.
+one client.
 """
 
 from __future__ import annotations
@@ -156,63 +156,12 @@ class ExtractionSettings(BaseModel):
     loadtest_delay_seconds: float = 0.5
 
 
-class PublicApiSettings(BaseModel):
+class ApiSettings(BaseModel):
+    # Static API key callers send as `X-API-Key`. Unset: no key is checked (local development only;
+    # staging and production refuse to start without one).
+    key: SecretStr | None = None
     # Stored Idempotency-Key responses are replayed for this long.
     idempotency_ttl_hours: int = 24
-
-
-class PlanSettings(BaseModel):
-    """
-    One plan. Names, prices and limits are product decisions: they live in
-    config (BILLING__PLANS as JSON), never in code.
-    """
-
-    display_name: str
-    # Extraction requests per billing period (one billable extraction run = one request). None is unlimited.
-    monthly_requests: int | None = None
-    # The Stripe Price a subscription to this plan uses. None: not sold through Checkout (free, enterprise).
-    stripe_price_id: str | None = None
-
-
-def _default_plans() -> dict[str, PlanSettings]:
-    # Placeholders until pricing is decided.
-    return {
-        "free": PlanSettings(display_name="Free", monthly_requests=50),
-        "starter": PlanSettings(display_name="Starter", monthly_requests=1000),
-        "growth": PlanSettings(display_name="Growth", monthly_requests=10000),
-    }
-
-
-class BillingSettings(BaseModel):
-    """Stripe billing and usage quotas (phase 6)."""
-
-    stripe_secret_key: SecretStr | None = None
-    stripe_webhook_secret: SecretStr | None = None
-    stripe_api_base: str = "https://api.stripe.com"
-    # Where Stripe sends the user back. {CHECKOUT_SESSION_ID} is filled in by Stripe.
-    checkout_success_url: str = "http://localhost:3000/billing/success?session_id={CHECKOUT_SESSION_ID}"
-    checkout_cancel_url: str = "http://localhost:3000/billing"
-    portal_return_url: str = "http://localhost:3000/billing"
-    plans: dict[str, PlanSettings] = Field(default_factory=_default_plans)
-    default_plan: str = "free"
-    # Refuse new extractions once a tenant's requests for the period would exceed the plan.
-    enforce_quotas: bool = True
-
-    @property
-    def enabled(self) -> bool:
-        return self.stripe_secret_key is not None
-
-    def plan(self, name: str) -> PlanSettings:
-        return self.plans.get(name) or self.plans[self.default_plan]
-
-    def plan_for_price(self, price_id: str) -> str | None:
-        return next((name for name, plan in self.plans.items() if plan.stripe_price_id == price_id), None)
-
-    @model_validator(mode="after")
-    def _default_exists(self) -> BillingSettings:
-        if self.default_plan not in self.plans:
-            raise ValueError(f"BILLING__DEFAULT_PLAN '{self.default_plan}' is not in BILLING__PLANS")
-        return self
 
 
 class SecuritySettings(BaseModel):
@@ -221,28 +170,6 @@ class SecuritySettings(BaseModel):
 
     encryption_keys: dict[str, SecretStr] = Field(default_factory=dict)
     active_key_id: str | None = None
-
-
-_DEV_SECRET = "dev-only-change-me-dev-only-change-me"
-
-
-class AuthSettings(BaseModel):
-    # HS256 signing key for access tokens. Must be overridden outside development.
-    jwt_secret: SecretStr = SecretStr(_DEV_SECRET)
-    jwt_issuer: str = "extraction-platform"
-    access_token_ttl_seconds: int = 15 * 60
-    refresh_token_ttl_seconds: int = 30 * 24 * 3600
-    # Server-side pepper mixed into API-key hashes (HMAC-SHA256).
-    api_key_pepper: SecretStr = SecretStr(_DEV_SECRET)
-    password_min_length: int = 10
-
-
-class RateLimitSettings(BaseModel):
-    enabled: bool = True
-    # Fixed one-minute window per tenant, across dashboard and API-key calls.
-    requests_per_minute: int = 600
-    # Stricter window per client IP on login and signup, against password guessing.
-    auth_requests_per_minute: int = 20
 
 
 class Settings(BaseSettings):
@@ -261,27 +188,20 @@ class Settings(BaseSettings):
     redis: RedisSettings = Field(default_factory=RedisSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
-    auth: AuthSettings = Field(default_factory=AuthSettings)
     upload: UploadSettings = Field(default_factory=UploadSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
-    rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
     inhouse: InHouseEngineSettings = Field(default_factory=InHouseEngineSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
-    public_api: PublicApiSettings = Field(default_factory=PublicApiSettings)
-    billing: BillingSettings = Field(default_factory=BillingSettings)
+    api: ApiSettings = Field(default_factory=ApiSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
 
     @model_validator(mode="after")
-    def _reject_dev_secrets_outside_development(self) -> Settings:
+    def _require_api_key_outside_development(self) -> Settings:
         if self.app.environment in (Environment.STAGING, Environment.PRODUCTION):
-            for name, value in (
-                ("AUTH__JWT_SECRET", self.auth.jwt_secret),
-                ("AUTH__API_KEY_PEPPER", self.auth.api_key_pepper),
-            ):
-                secret = value.get_secret_value()
-                if secret == _DEV_SECRET or len(secret) < 32:
-                    raise ValueError(f"{name} must be set to a random value of at least 32 characters")
+            key = self.api.key.get_secret_value() if self.api.key else ""
+            if len(key) < 32:
+                raise ValueError("API__KEY must be set to a random value of at least 32 characters")
         return self
 
 
