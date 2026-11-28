@@ -47,8 +47,10 @@ def test_production_refuses_the_development_secret():
 
 
 def test_settings_read_their_own_prefix(monkeypatch):
-    monkeypatch.setenv("MONGO__DATABASE", "extraction_db")
-    monkeypatch.setenv("ACCOUNTS_MONGO__URI", "mongodb://accounts-host:27017")
+    monkeypatch.setenv("DATABASE__NAME", "extraction_db")
+    monkeypatch.setenv("ACCOUNTS_DATABASE__HOST", "accounts-host")
+    monkeypatch.setenv("ACCOUNTS_DATABASE__PASSWORD", "accounts-pass")
     settings = AccountsSettings(_env_file=None)
-    assert settings.mongo.uri.get_secret_value() == "mongodb://accounts-host:27017"
-    assert settings.mongo.database == "accounts"
+    assert settings.database.host == "accounts-host"
+    assert settings.database.password.get_secret_value() == "accounts-pass"
+    assert settings.database.name == "accounts"

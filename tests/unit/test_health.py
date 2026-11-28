@@ -12,18 +12,18 @@ def test_health_ok_when_all_dependencies_respond(make_client):
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "ok"
-    assert set(body["checks"]) == {"mongo", "queue", "storage"}
+    assert set(body["checks"]) == {"database", "queue", "storage"}
     assert all(check["status"] == "ok" for check in body["checks"].values())
 
 
 def test_health_503_and_no_error_detail_when_a_dependency_fails(make_client):
-    with make_client(mongo="fail") as client:
+    with make_client(database="fail") as client:
         response = client.get("/health")
 
     assert response.status_code == 503
     body = response.json()
     assert body["status"] == "down"
-    assert body["checks"]["mongo"]["status"] == "down"
+    assert body["checks"]["database"]["status"] == "down"
     assert body["checks"]["queue"]["status"] == "ok"
     # Connection errors can name internal hosts; they go to logs, not the response.
     assert "secret-host" not in response.text

@@ -13,8 +13,6 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from pymongo.errors import DuplicateKeyError
-
 from src.accounts.models.requests import AddMemberRequest, ChangeRoleRequest
 from src.accounts.models.responses import AccountInfo, MeResponse, UserInfo
 from src.accounts.models.roles import Role
@@ -24,7 +22,7 @@ from src.accounts.repositories.user_repository import UserRepository
 from src.accounts.security.passwords import hash_password
 from src.accounts.services.auth_service import EMAIL_TAKEN, check_password_length
 from src.accounts.settings import AuthSettings
-from src.common.db.repository import Document
+from src.common.db.repository import Document, DuplicateError
 from src.common.errors.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -45,7 +43,7 @@ class Caller:
 
     @property
     def account_id(self) -> str:
-        return self.account["_id"]
+        return self.account["id"]
 
 
 class MemberService:
@@ -66,7 +64,7 @@ class MemberService:
         account = caller.account
         return MeResponse(
             user=UserInfo.of(caller.user),
-            account=AccountInfo(id=account["_id"], name=account["name"], status=account["status"]),
+            account=AccountInfo(id=account["id"], name=account["name"], status=account["status"]),
         )
 
     async def list(self, caller: Caller) -> list[UserInfo]:
@@ -88,9 +86,9 @@ class MemberService:
                 password_hash=await hash_password(request.password),
                 role=request.role,
             )
-        except DuplicateKeyError as exc:
+        except DuplicateError as exc:
             raise ConflictError(EMAIL_TAKEN) from exc
-        logger.info("Member added | account=%s user=%s role=%s", caller.account_id, user["_id"], request.role)
+        logger.info("Member added | account=%s user=%s role=%s", caller.account_id, user["id"], request.role)
         return UserInfo.of(user)
 
     async def change_role(self, caller: Caller, user_id: str, request: ChangeRoleRequest) -> UserInfo:

@@ -93,7 +93,7 @@ def test_logs_and_responses_never_echo_password(accounts, caplog):
     assert PASSWORD not in caplog.text
 
 
-def test_health_checks_mongo_and_redis(accounts):
+def test_health_checks_database_and_redis(accounts):
     body = accounts.get("/health").json()
     assert body["status"] == "ok"
-    assert set(body["checks"]) == {"mongo", "redis"}
+    assert set(body["checks"]) == {"database", "redis"}

@@ -4,20 +4,27 @@ from src.common.config.settings import Settings, StorageBackendKind
 
 
 def test_nested_settings_read_from_environment(monkeypatch):
-    monkeypatch.setenv("MONGO__DATABASE", "tenant_test_db")
+    monkeypatch.setenv("DATABASE__NAME", "extraction_test")
+    monkeypatch.setenv("DATABASE__PASSWORD", "s3cret/with@chars")
+    monkeypatch.setenv("REDIS__HOST", "cache.internal")
+    monkeypatch.setenv("REDIS__PASSWORD", "redis-pass")
     monkeypatch.setenv("STORAGE__BACKEND", "s3")
     monkeypatch.setenv("APP__CORS_ORIGINS", '["https://app.example.com"]')
 
     settings = Settings(_env_file=None)
 
-    assert settings.mongo.database == "tenant_test_db"
+    assert settings.database.name == "extraction_test"
+    url = settings.database.url()
+    assert (url.database, url.password) == ("extraction_test", "s3cret/with@chars")
+    assert settings.redis.url == "redis://:redis-pass@cache.internal:6379/0"
     assert settings.storage.backend is StorageBackendKind.S3
     assert settings.app.cors_origins == ["https://app.example.com"]
 
 
 def test_secrets_are_not_printed():
     settings = Settings(_env_file=None)
-    assert "mongodb://" not in repr(settings.mongo)
+    assert "postgres" not in repr(settings.database.password)
+    assert "***" in repr(settings.database.url())
 
 
 def test_production_needs_an_api_key():

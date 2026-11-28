@@ -24,11 +24,9 @@ from src.api.doc_types import router as doc_types_router  # noqa: E402
 from src.api.extractions import router as extractions_router  # noqa: E402
 from src.api.health import router as health_router  # noqa: E402
 from src.common.config.settings import Settings, get_settings  # noqa: E402
-from src.common.db.indexes import ensure_indexes  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
 from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
-from src.db_indexes import ALL_INDEXES  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
 
 API_DESCRIPTION = """
@@ -56,11 +54,6 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         logger.info("Starting %s %s | env=%s", settings.app.name, settings.app.version, settings.app.environment.value)
         await resources.open()
         app.state.resources = resources
-        try:
-            await ensure_indexes(resources.mongo.database, ALL_INDEXES)
-        except Exception:
-            # Keep serving: /health reports Mongo as down, and the next boot retries.
-            logger.exception("Could not ensure MongoDB indexes")
         try:
             yield
         finally:

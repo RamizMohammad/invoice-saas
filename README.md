@@ -52,7 +52,7 @@ POST /v1/extractions ──► queued ──worker──► processing ──►
 
 **Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
 
-**Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in MongoDB. The field names map from the base keys as listed in `src/document_types/invoice/extraction/models.py`. Missing text is `null`, not `""`.
+**Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in Postgres. The field names map from the base keys as listed in `src/document_types/invoice/extraction/models.py`. Missing text is `null`, not `""`.
 
 **Confidence.** The in-house model reports a confidence per field; Gemini reports none. The rules are in `src/document_types/invoice/extraction/confidence.py`:
 
@@ -106,29 +106,60 @@ A document type is **one package under `src/document_types/` with a `doc_type.py
   - **Key binding.** The storage key is the associated data, so an object copied under another key fails to decrypt.
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
   - **Older data.** Files stored before encryption was turned on still read.
-  - **What it does not cover.** MongoDB data relies on the database's own encryption at rest (Atlas or WiredTiger), set in the deployment.
+  - **What it does not cover.** Postgres data relies on the database's own encryption at rest (on by default in RDS, Cloud SQL and most managed Postgres), set in the deployment.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
-- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`.
+- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`. Expired Idempotency-Key records are purged by another daily cron (03:00 UTC).
 - **Load test.** `scripts/loadtest.py` drives a running stack through `/v1/extractions`: concurrent uploads, polling and latency percentiles. Set `EXTRACTION__ENGINE_ORDER='["loadtest"]'` to use the canned engine (refused in production) so no model is called.
   - **Measured here.** One worker (10 concurrent jobs) with encryption on did 32 extractions in 19.6 s. Create took 188 ms at p50 and 230 ms at p95.
   - **Bottleneck.** The 300 DPI QR scan, not the API, so scale workers on CPU.
 - **CI and deploy.**
-  - **CI.** `.github/workflows/ci.yml` runs ruff, the tests against MongoDB and Redis services, and an image build.
+  - **CI.** `.github/workflows/ci.yml` runs ruff, the tests against Postgres and Redis services, and an image build.
   - **Container.** The image has a health check; in Docker Compose the worker is checked with `arq --check`.
+
+## Configuration
+
+Everything is read from environment variables (or `.env`; copy `.env.example`). Every credential has its own variable, and nothing secret has a default outside development:
+
+| What | Extraction service | Accounts app |
+| --- | --- | --- |
+| Postgres | `DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` | `ACCOUNTS_DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` |
+| Redis | `REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` | `ACCOUNTS_REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` |
+| Object storage (S3) | `STORAGE__ACCESS_KEY_ID`, `STORAGE__SECRET_ACCESS_KEY`, `STORAGE__BUCKET`, `STORAGE__ENDPOINT_URL` | |
+| API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
+| Engines | `INHOUSE__URL`, `INHOUSE__API_KEY`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
+| Encryption at rest | `SECURITY__ENCRYPTION_KEYS`, `SECURITY__ACTIVE_KEY_ID` | |
+
+The two apps use separate variables even when they share a server, so each can get its own database user. Staging and production refuse to start without `API__KEY` and `ACCOUNTS_AUTH__JWT_SECRET`.
+
+## Database
+
+Both apps use PostgreSQL through SQLAlchemy's async engine on asyncpg. Each has its own database and its own Alembic history:
+
+```bash
+alembic -n extraction upgrade head     # documents, extractions, idempotency_keys
+alembic -n accounts upgrade head       # accounts, users, refresh_tokens
+```
+
+The apps never create tables on startup; run the migrations first (Compose does it in its `migrate` service). Tables are declared next to their repository (for example `src/documents/repositories/document_repository.py`). After changing one, generate a migration with `alembic -n extraction revision --autogenerate -m "..."`, review it, and commit it. A test fails if the tables in code and the migrations drift apart.
+
+Repositories return plain dicts, so services never see SQL. Ids are prefixed and time-ordered (`doc_019ac…`), and list endpoints page by id. Results, fields and corrections are `JSONB` columns.
 
 ## Run it
 
 ```bash
+cp .env.example .env
 docker compose up --build
 curl localhost:8000/health
+curl localhost:8001/health
 ```
 
-The stack has seven services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
+The stack has nine services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
 
 - `api` serves the extraction service on :8000.
 - `accounts` serves the accounts app on :8001.
 - `worker` is the arq worker that consumes the job queue.
-- `mongo` and `redis` back the data and the queue.
+- `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
+- `migrate` applies both apps' migrations and exits.
 - `s3` is local S3-compatible storage on :8333.
 - `s3-init` creates the bucket and exits.
 
@@ -137,7 +168,9 @@ Without Docker:
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env            # STORAGE__BACKEND=local needs no S3
+cp .env.example .env            # STORAGE__BACKEND=local needs no S3; point DATABASE__* at a Postgres
+createdb extraction && createdb accounts
+alembic -n extraction upgrade head && alembic -n accounts upgrade head
 uvicorn src.main:app --reload
 uvicorn src.accounts.main:app --reload --port 8001
 arq src.worker.WorkerSettings
@@ -150,12 +183,12 @@ arq src.worker.WorkerSettings
 ## Tests and lint
 
 ```bash
-docker compose up -d mongo redis   # integration tests use real MongoDB and Redis
+docker compose up -d postgres redis   # integration tests use real Postgres and Redis
 pytest                             # unit tests always; integration tests skip if those are down
 ruff check . && ruff format --check .
 ```
 
-Integration tests create a throwaway database per test and use Redis DB 15.
+Integration tests run each app's migrations once into a template database, copy it for every test, and use Redis DB 15. Point them at another server with `TEST_POSTGRES_HOST`, `TEST_POSTGRES_PORT`, `TEST_POSTGRES_USER`, `TEST_POSTGRES_PASSWORD` and `TEST_REDIS_HOST`.
 
 Load test against a running stack:
 
@@ -169,7 +202,7 @@ python scripts/loadtest.py --base-url http://localhost:8000 --docs 200 --concurr
 src/
   main.py              API entry point: middleware, error handlers, routers, lifespan
   worker.py            worker entry point (arq): extract_document, retention cron, ping
-  db_indexes.py        every MongoDB index, collected from the modules below
+  db_tables.py         every table of the extraction service, for migrations
   api/                 the /v1 routes, the API key check, idempotency, /health
   accounts/            the accounts app, run on its own (main.py): signup, login, members and roles
   document_types/      one package per document type, discovered at startup (__init__.py)
@@ -184,11 +217,11 @@ src/
     models/public.py   the extraction resource the API returns
     services/          extraction lifecycle (queue, run), corrections, export, service factory
   common/
-    config/            typed settings (env vars, nested with __, e.g. MONGO__URI)
+    config/            typed settings (env vars, nested with __, e.g. DATABASE__HOST)
     context/           RequestContext: request_id, trace_id, function_type
     middleware/        pure ASGI middleware that opens the context, sets X-Request-ID
     errors/            AppError types, one JSON error envelope, base error catalogue
-    db/                MongoDB (PyMongo async client), repository base
+    db/                Postgres engine (SQLAlchemy async, asyncpg), repository base, Alembic runner
     queue/             arq job queue (API enqueues, worker consumes)
     storage/           StorageBackend: local or S3, validated keys
     health/            concurrent, time-bounded dependency checks
@@ -197,6 +230,8 @@ src/
     security/          PII redaction for logs, AES-GCM encryption at rest
     logging_config.py  ported from the base project
     resources.py       owns every connection (and the cipher)
+migrations/extraction/  Alembic history of the extraction database
+migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
 scripts/loadtest.py    load test through the /v1 API
 .github/workflows/     CI
 tests/unit/, tests/integration/
@@ -215,7 +250,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_MONGO__URI`), its own database (`accounts` by default) and never imports the extraction code. Docs are at `/docs`.
+`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |

@@ -8,7 +8,7 @@ Worker     run(): queued -> processing, read the file, run the type's
            extractor, store the extraction record, then
            processing -> extracted (SUCCESS / PARTIAL_SUCCESS) or failed (ERROR).
            A document error is a stored result, not an exception; only
-           infrastructure failures (Mongo, storage) raise, so arq retries them.
+           infrastructure failures (database, storage) raise, so arq retries them.
 Read side  latest(): the latest successful extraction of a document.
 """
 
@@ -59,7 +59,7 @@ class ExtractionService:
 
     async def request(self, document: Document) -> tuple[Document, str, bool]:
         """Queue an extraction of `document`. Returns (document, job_id, already_queued)."""
-        doc_type, document_id = document["doc_type"], document["_id"]
+        doc_type, document_id = document["doc_type"], document["id"]
         RequestContext.set_function_type(f"{doc_type.upper()}-EXTRACT")
         if not self._extractor_for(doc_type).engine_names:
             raise ServiceUnavailableError("No extraction engine is configured.")
@@ -111,7 +111,7 @@ class ExtractionService:
 
     async def correct(self, document: Document, request: CorrectionRequest) -> Document:
         """Apply field corrections to the latest extraction and mark the document reviewed."""
-        doc_type, document_id = document["doc_type"], document["_id"]
+        doc_type, document_id = document["doc_type"], document["id"]
         RequestContext.set_function_type(f"{doc_type.upper()}-REVIEW")
         record = await self._require_latest(document)
         revision = record.get("revision") or 0
@@ -123,7 +123,7 @@ class ExtractionService:
 
         result, fields, line_items, changes = apply_corrections(record, request, get_result_schema(doc_type))
         updated = await self._extractions.apply_correction(
-            record["_id"],
+            record["id"],
             revision=revision,
             values={"result": result, "fields": fields, "line_items": line_items},
             audit={"at": utcnow(), "changes": changes},
@@ -197,13 +197,13 @@ class ExtractionService:
             )
         else:
             await self._documents.transition(
-                document_id, DocumentStatus.EXTRACTED, {"latest_extraction_id": record["_id"]}
+                document_id, DocumentStatus.EXTRACTED, {"latest_extraction_id": record["id"]}
             )
 
         logger.info(
             "Extraction finished | document=%s | extraction=%s | status=%s | engine=%s | error_code=%s",
             document_id,
-            record["_id"],
+            record["id"],
             outcome.status,
             outcome.engine,
             outcome.error_code,
@@ -216,13 +216,13 @@ class ExtractionService:
 
 
 def _job_id(document: Document) -> str:
-    return f"extract-{document['_id']}-{document.get('extraction_attempts', 1)}"
+    return f"extract-{document['id']}-{document.get('extraction_attempts', 1)}"
 
 
 def _record(document: Document, outcome: ExtractionOutcome, started_at: Any) -> dict[str, Any]:
     usage = outcome.usage
     return {
-        "document_id": document["_id"],
+        "document_id": document["id"],
         "doc_type": document["doc_type"],
         "attempt": document.get("extraction_attempts", 1),
         "options": document.get("extraction_options") or {},

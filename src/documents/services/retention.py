@@ -14,11 +14,10 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from pymongo.asynchronous.database import AsyncDatabase
-
 from src.common.config.settings import RetentionSettings
 from src.common.db.repository import utcnow
 from src.common.storage.base import StorageBackend
+from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.document_service import document_prefix
 
 logger = logging.getLogger(__name__)
@@ -26,23 +25,17 @@ logger = logging.getLogger(__name__)
 BATCH = 500
 
 
-async def apply_retention(database: AsyncDatabase, storage: StorageBackend, settings: RetentionSettings) -> int:
+async def apply_retention(documents: DocumentRepository, storage: StorageBackend, settings: RetentionSettings) -> int:
     days = settings.delete_source_after_days
     if days is None:
         return 0
     cutoff = utcnow() - timedelta(days=days)
     removed = 0
     while True:
-        batch = await database.documents.find(
-            {"created_at": {"$lt": cutoff}, "source_deleted_at": None, "active": True},
-            projection={"_id": 1},
-            limit=BATCH,
-        ).to_list()
-        if not batch:
-            break
-        for doc in batch:
-            await storage.delete_prefix(document_prefix(doc["_id"]))
-            await database.documents.update_one({"_id": doc["_id"]}, {"$set": {"source_deleted_at": utcnow()}})
+        batch = await documents.with_source_older_than(cutoff, BATCH)
+        for document_id in batch:
+            await storage.delete_prefix(document_prefix(document_id))
+            await documents.mark_source_deleted(document_id)
             removed += 1
         if len(batch) < BATCH:
             break

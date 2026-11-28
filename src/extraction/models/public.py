@@ -92,7 +92,7 @@ class PublicExtraction(BaseModel):
         result = None
         if record is not None and record.get("status") != ExtractionStatus.ERROR:
             result = PublicResult(
-                extraction_id=record["_id"],
+                extraction_id=record["id"],
                 status=record["status"],
                 engine=record.get("engine"),
                 model_version=record.get("model_version"),
@@ -105,7 +105,7 @@ class PublicExtraction(BaseModel):
             )
         error = document.get("error") if status is PublicStatus.FAILED else None
         return cls(
-            id=document["_id"],
+            id=document["id"],
             doc_type=document["doc_type"],
             status=status,
             file=PublicFile(

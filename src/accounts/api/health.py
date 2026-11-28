@@ -1,4 +1,4 @@
-"""GET /health for the accounts app: MongoDB and Redis."""
+"""GET /health for the accounts app: Postgres and Redis."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ router = APIRouter()
 @router.get("/health", response_model=HealthResponse, summary="Service health")
 async def health(response: Response, resources: ResourcesDep) -> HealthResponse:
     service = HealthService(
-        checks={"mongo": resources.mongo.ping, "redis": resources.redis_ping},
+        checks={"database": resources.database.ping, "redis": resources.redis_ping},
         timeout_seconds=resources.settings.app.health_check_timeout,
     )
     report = await service.run()

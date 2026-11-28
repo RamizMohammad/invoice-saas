@@ -14,9 +14,11 @@ from __future__ import annotations
 
 from enum import StrEnum
 from functools import lru_cache
+from urllib.parse import quote
 
-from pydantic import BaseModel, Field, SecretStr, model_validator
+from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
 
 
 class Environment(StrEnum):
@@ -44,18 +46,53 @@ class AppSettings(BaseModel):
         return self.environment is Environment.PRODUCTION
 
 
-class MongoSettings(BaseModel):
-    uri: SecretStr = SecretStr("mongodb://localhost:27017")
-    database: str = "extraction_platform"
-    server_selection_timeout_ms: int = 5000
-    connect_timeout_ms: int = 5000
-    max_pool_size: int = 50
+class DatabaseSettings(BaseModel):
+    """PostgreSQL. Each part is its own variable, e.g. DATABASE__HOST, DATABASE__PASSWORD."""
+
+    host: str = "localhost"
+    port: int = 5432
+    user: str = "postgres"
+    password: SecretStr = SecretStr("postgres")
+    name: str = "extraction"
+    # libpq-style SSL mode for managed databases, e.g. "require". Unset: no SSL.
+    ssl_mode: str | None = None
+    pool_size: int = 10
+    max_overflow: int = 10
+    pool_timeout_seconds: float = 30.0
+    connect_timeout_seconds: float = 5.0
+
+    def url(self, *, database: str | None = None) -> URL:
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.user,
+            password=self.password.get_secret_value(),
+            host=self.host,
+            port=self.port,
+            database=database or self.name,
+            query={"ssl": self.ssl_mode} if self.ssl_mode else {},
+        )
 
 
 class RedisSettings(BaseModel):
-    url: SecretStr = SecretStr("redis://localhost:6379/0")
+    """Redis, for the job queue (and rate limits in the accounts app). REDIS__HOST, REDIS__PASSWORD, ..."""
+
+    host: str = "localhost"
+    port: int = 6379
+    username: str | None = None
+    password: SecretStr | None = None
+    db: int = 0
+    ssl: bool = False
     # arq queue the API publishes extraction jobs to and workers consume from.
     queue_name: str = "extraction:queue"
+
+    @property
+    def url(self) -> str:
+        scheme = "rediss" if self.ssl else "redis"
+        auth = ""
+        if self.password is not None and self.password.get_secret_value():
+            user = quote(self.username or "", safe="")
+            auth = f"{user}:{quote(self.password.get_secret_value(), safe='')}@"
+        return f"{scheme}://{auth}{self.host}:{self.port}/{self.db}"
 
 
 class StorageSettings(BaseModel):
@@ -157,9 +194,15 @@ class ExtractionSettings(BaseModel):
 
 
 class ApiSettings(BaseModel):
-    # Static API key callers send as `X-API-Key`. Unset: no key is checked (local development only;
-    # staging and production refuse to start without one).
+    # Static API key callers send as `X-API-Key`. Unset or empty: no key is checked (local development
+    # only; staging and production refuse to start without one).
     key: SecretStr | None = None
+
+    @field_validator("key", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
     # Stored Idempotency-Key responses are replayed for this long.
     idempotency_ttl_hours: int = 24
 
@@ -173,7 +216,7 @@ class SecuritySettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    """Root settings. Nested groups are set with a double underscore, e.g. MONGO__URI."""
+    """Root settings. Nested groups are set with a double underscore, e.g. DATABASE__HOST."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -184,7 +227,7 @@ class Settings(BaseSettings):
     )
 
     app: AppSettings = Field(default_factory=AppSettings)
-    mongo: MongoSettings = Field(default_factory=MongoSettings)
+    database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)

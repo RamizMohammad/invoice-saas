@@ -25,7 +25,7 @@ class UserInfo(BaseModel):
     @classmethod
     def of(cls, user: Document) -> UserInfo:
         return cls(
-            id=user["_id"],
+            id=user["id"],
             email=user["email"],
             name=user["name"],
             role=user["role"],

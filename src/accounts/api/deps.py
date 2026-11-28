@@ -30,7 +30,7 @@ ResourcesDep = Annotated[AccountsResources, Depends(get_accounts_resources)]
 
 
 def get_auth_service(resources: ResourcesDep) -> AuthService:
-    database = resources.mongo.database
+    database = resources.database
     return AuthService(
         settings=resources.settings.auth,
         tokens=TokenService(resources.settings.auth),
@@ -41,7 +41,7 @@ def get_auth_service(resources: ResourcesDep) -> AuthService:
 
 
 def get_member_service(resources: ResourcesDep) -> MemberService:
-    database = resources.mongo.database
+    database = resources.database
     return MemberService(
         settings=resources.settings.auth,
         accounts=AccountRepository(database),
@@ -58,7 +58,7 @@ async def get_caller(
         raise UnauthorizedError(headers={"WWW-Authenticate": "Bearer"})
     user_id = TokenService(resources.settings.auth).decode_access_token(credentials.credentials)
 
-    database = resources.mongo.database
+    database = resources.database
     user = await UserRepository(database).get(user_id)
     if user is None:
         raise UnauthorizedError("This user no longer exists.")

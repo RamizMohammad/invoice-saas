@@ -1,7 +1,7 @@
 """
 A canned engine for load tests: answers after a fixed delay with a fixed,
 valid result and no model call, so a load test measures the platform (API,
-queue, worker, Mongo, storage) without spending on Gemini.
+queue, worker, database, storage) without spending on Gemini.
 
 Enabled with EXTRACTION__ENGINE_ORDER=["loadtest"]; refused in production.
 """

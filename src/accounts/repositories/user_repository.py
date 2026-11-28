@@ -4,49 +4,48 @@ from __future__ import annotations
 
 from typing import Any
 
-from pymongo import ReturnDocument
+from sqlalchemy import delete, exists, insert, select, update
 
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.accounts.repositories.tables import users
+from src.common.db.repository import Document, Repository, new_id, only, utcnow
+
+_c = users.c
+_UPDATABLE = {"name", "password_hash", "role", "last_login_at"}
 
 
 class UserRepository(Repository):
-    collection_name = "users"
-
     async def create(self, account_id: str, *, email: str, name: str, password_hash: str, role: str) -> Document:
-        document = {
-            "_id": new_id("usr"),
+        values = {
+            "id": new_id("usr"),
             "account_id": account_id,
             "email": email,
             "name": name,
             "password_hash": password_hash,
             "role": role,
             "created_at": utcnow(),
-            "last_login_at": None,
         }
-        await self.collection.insert_one(document)
-        return document
+        return await self._insert(insert(users).values(**values).returning(users))
 
     async def get(self, user_id: str) -> Document | None:
-        return await self.collection.find_one({"_id": user_id})
+        return await self._one(select(users).where(_c.id == user_id))
 
     async def get_member(self, account_id: str, user_id: str) -> Document | None:
-        return await self.collection.find_one({"_id": user_id, "account_id": account_id})
+        return await self._one(select(users).where(_c.id == user_id, _c.account_id == account_id))
 
     async def find_by_email(self, email: str) -> Document | None:
-        return await self.collection.find_one({"email": email})
+        return await self._one(select(users).where(_c.email == email))
 
     async def email_exists(self, email: str) -> bool:
-        return await self.collection.count_documents({"email": email}, limit=1) > 0
+        row = await self._one(select(exists().where(_c.email == email).label("found")))
+        return bool(row and row["found"])
 
     async def list_members(self, account_id: str) -> list[Document]:
-        cursor = self.collection.find({"account_id": account_id}).sort("created_at", 1)
-        return await cursor.to_list()
+        return await self._all(select(users).where(_c.account_id == account_id).order_by(_c.created_at, _c.id))
 
     async def update(self, user_id: str, fields: dict[str, Any]) -> Document | None:
-        return await self.collection.find_one_and_update(
-            {"_id": user_id}, {"$set": fields}, return_document=ReturnDocument.AFTER
+        return await self._one(
+            update(users).where(_c.id == user_id).values(**only(fields, _UPDATABLE)).returning(users)
         )
 
     async def delete_member(self, account_id: str, user_id: str) -> bool:
-        result = await self.collection.delete_one({"_id": user_id, "account_id": account_id})
-        return result.deleted_count == 1
+        return await self._run(delete(users).where(_c.id == user_id, _c.account_id == account_id)) == 1

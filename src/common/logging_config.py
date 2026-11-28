@@ -52,7 +52,8 @@ import sys
 # Raised to LOG_NOISY_LEVEL so they cannot bury the application's own lines.
 # ----------------------------------------------------------------------
 NOISY_LOGGERS = (
-    "pymongo",
+    "sqlalchemy",
+    "asyncpg",
     "motor",
     "botocore",
     "boto3",
@@ -103,7 +104,7 @@ def _component(name: str) -> str:
 
     src.document_types.invoice.extraction.pipeline -> invoice
     src.extraction.engines.router                  -> extraction
-    src.common.db.mongo                            -> common
+    src.common.db.database                         -> common
     uvicorn.access                                 -> uvicorn
     """
     parts = name.split(".")

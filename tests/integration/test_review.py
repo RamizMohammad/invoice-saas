@@ -12,7 +12,7 @@ from openpyxl import load_workbook
 from src.extraction.registry import get_result_schema
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, blocks
-from tests.integration.conftest import create, db, engines, run_worker
+from tests.integration.conftest import create, engines, row, run_worker
 
 
 def _extracted(api, engine: FakeEngine | None = None, expect: str = "SUCCESS") -> str:
@@ -23,7 +23,7 @@ def _extracted(api, engine: FakeEngine | None = None, expect: str = "SUCCESS") -
 
 
 def _record(api, doc_id: str) -> dict:
-    return api.portal.call(db(api).extractions.find_one, {"document_id": doc_id})
+    return row(api, "extractions", document_id=doc_id)
 
 
 def test_correct_fields_keeps_original_and_audit_trail(api):
@@ -62,7 +62,7 @@ def test_correct_fields_keeps_original_and_audit_trail(api):
     assert record["result"]["invoice"]["invoice_number"] == "SE/25-26/1742"
     changes = record["corrections"][0]["changes"]
     assert {c["path"] for c in changes} >= {"invoice.invoice_number", "line_items.1", "line_items.0.quantity"}
-    assert api.portal.call(db(api).documents.find_one, {"_id": doc_id})["status"] == "reviewed"
+    assert row(api, "documents", id=doc_id)["status"] == "reviewed"
 
     # A second correction keeps the engine's value as the original, not the first correction.
     again = api.patch(f"/v1/extractions/{doc_id}/fields", json={"fields": {"invoice.invoice_number": "X-1"}})

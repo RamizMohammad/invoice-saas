@@ -1,32 +1,50 @@
-# Local stack: API, accounts app, worker, MongoDB, Redis, S3-compatible storage and the frontend.
+# Local stack: API, accounts app, worker, PostgreSQL, Redis, S3-compatible storage and the frontend.
+#   cp .env.example .env
 #   docker compose up --build
-#   curl localhost:8000/health
+#   curl localhost:8000/health          (extraction service)
+#   curl localhost:8001/health          (accounts app)
 #   open http://localhost:8080          (frontend dev server, frontend/)
+#
+# Credentials come from .env. Compose only points the apps at the containers'
+# host names.
 
 x-app-env: &app-env
   APP__ENVIRONMENT: development
   # The browser calls the API from the frontend's origin.
   APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
-  MONGO__URI: mongodb://mongo:27017
-  REDIS__URL: redis://redis:6379/0
+  DATABASE__HOST: postgres
+  REDIS__HOST: redis
   STORAGE__BACKEND: s3
-  STORAGE__BUCKET: extraction-documents
   STORAGE__ENDPOINT_URL: http://s3:8333
-  STORAGE__ACCESS_KEY_ID: local
-  STORAGE__SECRET_ACCESS_KEY: local
   LOG_LEVEL: INFO
   # Load testing without Gemini: EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up
   EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["inhouse","gemini"]}
 
+x-env-file: &env-file
+  - path: .env
+    required: false
+
 x-app-depends: &app-depends
-  mongo: { condition: service_healthy }
+  migrate: { condition: service_completed_successfully }
   redis: { condition: service_healthy }
   s3-init: { condition: service_completed_successfully }
 
 services:
+  # Applies both apps' migrations, then exits; the apps wait for it.
+  migrate:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: sh -c "alembic -n extraction upgrade head && alembic -n accounts upgrade head"
+    env_file: *env-file
+    environment:
+      DATABASE__HOST: postgres
+      ACCOUNTS_DATABASE__HOST: postgres
+    depends_on:
+      postgres: { condition: service_healthy }
+
   api:
     build: { context: ., dockerfile: docker/Dockerfile }
     command: uvicorn src.main:app --host 0.0.0.0 --port 8000
+    env_file: *env-file
     environment: *app-env
     ports: ["8000:8000"]
     depends_on: *app-depends
@@ -35,21 +53,27 @@ services:
   accounts:
     build: { context: ., dockerfile: docker/Dockerfile }
     command: uvicorn src.accounts.main:app --host 0.0.0.0 --port 8001
+    env_file: *env-file
     environment:
       ACCOUNTS_APP__ENVIRONMENT: development
       ACCOUNTS_APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
-      ACCOUNTS_MONGO__URI: mongodb://mongo:27017
-      ACCOUNTS_REDIS__URL: redis://redis:6379/1
+      ACCOUNTS_DATABASE__HOST: postgres
+      ACCOUNTS_REDIS__HOST: redis
       LOG_LEVEL: INFO
     ports: ["8001:8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
     depends_on:
-      mongo: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
     restart: unless-stopped
 
   worker:
     build: { context: ., dockerfile: docker/Dockerfile }
     command: arq src.worker.WorkerSettings
+    env_file: *env-file
     environment: *app-env
     depends_on: *app-depends
     restart: unless-stopped
@@ -58,12 +82,19 @@ services:
       interval: 30s
       timeout: 5s
 
-  mongo:
-    image: mongo:7
-    ports: ["27017:27017"]
-    volumes: [mongo_data:/data/db]
+  # One server, two databases: extraction (POSTGRES_DB) and accounts (init script).
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DATABASE__USER:-postgres}
+      POSTGRES_PASSWORD: ${DATABASE__PASSWORD:-postgres}
+      POSTGRES_DB: ${DATABASE__NAME:-extraction}
+    ports: ["5432:5432"]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-accounts.sql:ro
     healthcheck:
-      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -92,11 +123,11 @@ services:
     image: amazon/aws-cli:2.27.0
     depends_on: [s3]
     environment:
-      AWS_ACCESS_KEY_ID: local
-      AWS_SECRET_ACCESS_KEY: local
+      AWS_ACCESS_KEY_ID: ${STORAGE__ACCESS_KEY_ID:-local}
+      AWS_SECRET_ACCESS_KEY: ${STORAGE__SECRET_ACCESS_KEY:-local}
       AWS_DEFAULT_REGION: us-east-1
       ENDPOINT: http://s3:8333
-      BUCKET: extraction-documents
+      BUCKET: ${STORAGE__BUCKET:-extraction-documents}
     entrypoint: ["/bin/sh", "/init/create-bucket.sh"]
     volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
 
@@ -116,6 +147,6 @@ services:
 
 volumes:
   frontend_node_modules:
-  mongo_data:
+  postgres_data:
   redis_data:
   s3_data:

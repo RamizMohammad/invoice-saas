@@ -27,7 +27,7 @@ class HealthResponse(BaseModel):
 def get_health_service(resources: Annotated[Resources, Depends(get_resources)]) -> HealthService:
     return HealthService(
         checks={
-            "mongo": resources.mongo.ping,
+            "database": resources.database.ping,
             "queue": resources.queue.ping,
             "storage": resources.storage.ping,
         },

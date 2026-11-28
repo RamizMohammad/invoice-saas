@@ -1,6 +1,7 @@
 """
 Accounts app entry point, served on its own:
 
+    alembic -n accounts upgrade head
     uvicorn src.accounts.main:app --port 8001
 """
 
@@ -19,10 +20,8 @@ from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from src.accounts.api.health import router as health_router  # noqa: E402
 from src.accounts.api.routes import account_router, auth_router  # noqa: E402
-from src.accounts.repositories.indexes import ACCOUNTS_INDEXES  # noqa: E402
 from src.accounts.resources import AccountsResources  # noqa: E402
 from src.accounts.settings import AccountsSettings, get_accounts_settings  # noqa: E402
-from src.common.db.indexes import ensure_indexes  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
 from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
 
@@ -47,10 +46,6 @@ def create_app(settings: AccountsSettings | None = None, resources: AccountsReso
         logger.info("Starting %s %s | env=%s", settings.app.name, settings.app.version, settings.app.environment.value)
         await resources.open()
         app.state.resources = resources
-        try:
-            await ensure_indexes(resources.mongo.database, ACCOUNTS_INDEXES)
-        except Exception:
-            logger.exception("Could not ensure MongoDB indexes")
         try:
             yield
         finally:

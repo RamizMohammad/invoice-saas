@@ -12,11 +12,10 @@ import logging
 from collections.abc import Awaitable, Callable, Sequence
 
 from fastapi import UploadFile
-from pymongo.errors import DuplicateKeyError
 
 from src.common.config.settings import UploadSettings
 from src.common.context.request_context import RequestContext
-from src.common.db.repository import Document
+from src.common.db.repository import Document, DuplicateError
 from src.common.errors.exceptions import BadRequestError, NotFoundError, PayloadTooLargeError
 from src.common.storage.base import StorageBackend, object_key
 from src.documents.models.document import DocumentStatus
@@ -59,7 +58,7 @@ class DocumentService:
 
         existing = await self._documents.find_by_hash(doc_type, validated.sha256)
         if existing is not None:
-            logger.info("Duplicate upload, returning existing | document=%s", existing["_id"])
+            logger.info("Duplicate upload, returning existing | document=%s", existing["id"])
             return existing, True
 
         document_id = self._documents.new_document_id()
@@ -69,7 +68,7 @@ class DocumentService:
         try:
             record = await self._documents.create(
                 {
-                    "_id": document_id,
+                    "id": document_id,
                     "doc_type": doc_type,
                     "filename": _clean_filename(filename),
                     "content_type": validated.content_type,
@@ -79,7 +78,7 @@ class DocumentService:
                     "storage_key": storage_key,
                 },
             )
-        except DuplicateKeyError:
+        except DuplicateError:
             await self._storage.delete(storage_key)
             winner = await self._documents.find_by_hash(doc_type, validated.sha256)
             if winner is None:  # the winner was deleted in between; extremely unlikely
@@ -108,7 +107,7 @@ class DocumentService:
             raise BadRequestError("Invalid cursor.")
         records = await self._documents.list(limit=limit + 1, doc_type=doc_type, before_id=cursor, statuses=status)
         page, more = records[:limit], len(records) > limit
-        return page, (page[-1]["_id"] if more else None)
+        return page, (page[-1]["id"] if more else None)
 
     async def delete(self, document_id: str) -> None:
         RequestContext.set_function_type("DOCUMENT-DELETE")

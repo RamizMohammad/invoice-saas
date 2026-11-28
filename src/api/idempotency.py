@@ -9,7 +9,7 @@ request gets the stored response back, marked `Idempotent-Replayed: true`.
     same key, first still running  409 idempotency_in_progress
     first request errored          the key is released, so a retry runs again
 
-Keys are kept for API__IDEMPOTENCY_TTL_HOURS (24 h).
+Keys are kept for API__IDEMPOTENCY_TTL_HOURS (24 h); the worker purges expired ones daily.
 """
 
 from __future__ import annotations
@@ -17,18 +17,28 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from pymongo import ASCENDING, IndexModel
-from pymongo.errors import DuplicateKeyError
+from sqlalchemy import Column, DateTime, Integer, String, Table, delete, select, update
+from sqlalchemy.dialects.postgresql import JSONB, insert
 
+from src.common.db.metadata import metadata
 from src.common.db.repository import Document, Repository, new_id, utcnow
 from src.common.errors.exceptions import AppError, BadRequestError, ConflictError
 
-IDEMPOTENCY_INDEXES: dict[str, list[IndexModel]] = {
-    "idempotency_keys": [
-        IndexModel([("key", ASCENDING)], unique=True, name="key_unique"),
-        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="expires_ttl"),
-    ],
-}
+idempotency_keys = Table(
+    "idempotency_keys",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("key", String(255), nullable=False, unique=True),
+    Column("fingerprint", String(64), nullable=False),
+    Column("state", String(16), nullable=False),
+    Column("status_code", Integer),
+    Column("body", JSONB),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("completed_at", DateTime(timezone=True)),
+    Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
+)
+
+_c = idempotency_keys.c
 
 MAX_KEY_LENGTH = 255
 
@@ -51,42 +61,48 @@ def check_key(key: str) -> str:
 
 
 class IdempotencyRepository(Repository):
-    collection_name = "idempotency_keys"
-
     async def reserve(self, key: str, fingerprint: str, ttl: timedelta) -> Document | None:
         """
         Reserve the key. Returns None when this request owns it now, or the
         stored record of an earlier completed request to replay.
         """
-        for _ in range(2):  # a second try covers a record that expired between insert and read
-            try:
-                await self.collection.insert_one(
-                    {
-                        "_id": new_id("idem"),
-                        "key": key,
-                        "fingerprint": fingerprint,
-                        "state": "in_progress",
-                        "created_at": utcnow(),
-                        "expires_at": utcnow() + ttl,
-                    },
-                )
-                return None
-            except DuplicateKeyError:
-                existing = await self.collection.find_one({"key": key})
-                if existing is None:
-                    continue
-                if existing["fingerprint"] != fingerprint:
-                    raise IdempotencyKeyReusedError() from None
-                if existing["state"] != "completed":
-                    raise IdempotencyInProgressError() from None
-                return existing
-        raise IdempotencyInProgressError()
+        now = utcnow()
+        # An expired key is free again.
+        await self._run(delete(idempotency_keys).where(_c.key == key, _c.expires_at <= now))
+        inserted = await self._one(
+            insert(idempotency_keys)
+            .values(
+                id=new_id("idem"),
+                key=key,
+                fingerprint=fingerprint,
+                state="in_progress",
+                created_at=now,
+                expires_at=now + ttl,
+            )
+            .on_conflict_do_nothing(index_elements=["key"])
+            .returning(_c.id)
+        )
+        if inserted is not None:
+            return None
+
+        existing = await self._one(select(idempotency_keys).where(_c.key == key))
+        if existing is None:  # released between the insert and the read
+            raise IdempotencyInProgressError()
+        if existing["fingerprint"] != fingerprint:
+            raise IdempotencyKeyReusedError()
+        if existing["state"] != "completed":
+            raise IdempotencyInProgressError()
+        return existing
 
     async def complete(self, key: str, status_code: int, body: Any) -> None:
-        await self.collection.update_one(
-            {"key": key},
-            {"$set": {"state": "completed", "status_code": status_code, "body": body, "completed_at": utcnow()}},
+        await self._run(
+            update(idempotency_keys)
+            .where(_c.key == key)
+            .values(state="completed", status_code=status_code, body=body, completed_at=utcnow())
         )
 
     async def release(self, key: str) -> None:
-        await self.collection.delete_one({"key": key, "state": "in_progress"})
+        await self._run(delete(idempotency_keys).where(_c.key == key, _c.state == "in_progress"))
+
+    async def purge_expired(self) -> int:
+        return await self._run(delete(idempotency_keys).where(_c.expires_at <= utcnow()))

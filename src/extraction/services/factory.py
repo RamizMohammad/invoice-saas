@@ -11,7 +11,7 @@ from src.extraction.services.extraction_service import ExtractionService
 
 
 def build_extraction_service(resources: Resources) -> ExtractionService:
-    database = resources.mongo.database
+    database = resources.database
     return ExtractionService(
         documents=DocumentRepository(database),
         extractions=ExtractionRepository(database),
@@ -23,7 +23,7 @@ def build_extraction_service(resources: Resources) -> ExtractionService:
 
 def build_document_service(resources: Resources) -> DocumentService:
     return DocumentService(
-        repository=DocumentRepository(resources.mongo.database),
+        repository=DocumentRepository(resources.database),
         storage=resources.storage,
         upload_settings=resources.settings.upload,
         # Deleting a document also removes its extraction records.

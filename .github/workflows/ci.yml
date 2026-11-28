@@ -9,19 +9,22 @@ jobs:
   test:
     runs-on: ubuntu-latest
     services:
-      mongo:
-        image: mongo:7
-        ports: ["27017:27017"]
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
         options: >-
-          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\")'"
+          --health-cmd "pg_isready -U postgres"
           --health-interval 5s --health-timeout 5s --health-retries 10
       redis:
         image: redis:7-alpine
         ports: ["6379:6379"]
         options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      TEST_MONGO_URI: mongodb://localhost:27017
-      TEST_REDIS_URL: redis://localhost:6379/15
+      TEST_POSTGRES_HOST: localhost
+      TEST_POSTGRES_PASSWORD: postgres
+      TEST_REDIS_HOST: localhost
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,8 +37,8 @@ jobs:
         run: pip install -r requirements-dev.txt
       - name: Lint
         run: |
-          ruff check src tests scripts
-          ruff format --check src tests scripts
+          ruff check src tests scripts migrations
+          ruff format --check src tests scripts migrations
       - name: Tests (unit and integration)
         run: pytest -q
 
@@ -47,4 +50,4 @@ jobs:
       - name: Build image
         run: docker build -f docker/Dockerfile -t extraction-platform:${{ github.sha }} .
       - name: Smoke test the image
-        run: docker run --rm extraction-platform:${{ github.sha }} python -c "import src.main, src.worker"
+        run: docker run --rm extraction-platform:${{ github.sha }} python -c "import src.main, src.worker, src.accounts.main"

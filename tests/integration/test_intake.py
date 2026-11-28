@@ -7,7 +7,7 @@ import pytest
 from src.common.config.settings import UploadSettings
 from tests.factories import make_pdf, make_png
 from tests.fakes import FakeEngine
-from tests.integration.conftest import create, db, engines
+from tests.integration.conftest import count, create, engines, row
 
 
 @pytest.fixture(autouse=True)
@@ -38,7 +38,7 @@ def test_upload_pdf_and_image(api):
     assert image.json()["file"]["page_count"] == 1
 
     # The file is stored under documents/<id>/, with no tenant in the path.
-    record = api.portal.call(db(api).documents.find_one, {"_id": body["id"]})
+    record = row(api, "documents", id=body["id"])
     assert record["storage_key"] == f"documents/{body['id']}/original.pdf"
     assert "tenant_id" not in record
 
@@ -50,7 +50,7 @@ def test_identical_upload_returns_the_existing_document(api):
     second = create(api, data, filename="renamed.pdf")
     assert second.status_code == 200
     assert second.json()["id"] == first["id"]
-    assert api.portal.call(db(api).documents.count_documents, {}) == 1
+    assert count(api, "documents") == 1
 
 
 def test_type_is_sniffed_from_bytes_not_extension(api):

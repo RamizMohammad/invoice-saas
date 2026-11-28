@@ -1,55 +1,75 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
-from pymongo import ASCENDING, DESCENDING, IndexModel, ReturnDocument
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    Table,
+    insert,
+    select,
+    text,
+    update,
+)
+from sqlalchemy.dialects.postgresql import JSONB
 
+from src.common.db.metadata import metadata
 from src.common.db.repository import Document, Repository, new_id, utcnow
 from src.documents.models.document import DocumentStatus, allowed_sources
 
-DOCUMENT_INDEXES: dict[str, list[IndexModel]] = {
-    "documents": [
-        IndexModel([("active", ASCENDING), ("_id", DESCENDING)], name="active_list"),
-        IndexModel([("doc_type", ASCENDING), ("active", ASCENDING), ("_id", DESCENDING)], name="type_list"),
-        # One live copy of the same file per type: re-uploads return the original.
-        IndexModel(
-            [("doc_type", ASCENDING), ("sha256", ASCENDING)],
-            unique=True,
-            partialFilterExpression={"active": True},
-            name="type_sha_unique_active",
-        ),
-    ],
-}
+documents = Table(
+    "documents",
+    metadata,
+    Column("id", String(40), primary_key=True),
+    Column("doc_type", String(64), nullable=False),
+    Column("filename", String(255), nullable=False),
+    Column("content_type", String(128), nullable=False),
+    Column("size_bytes", Integer, nullable=False),
+    Column("page_count", Integer, nullable=False),
+    Column("sha256", String(64), nullable=False),
+    Column("storage_key", String(512), nullable=False),
+    Column("status", String(32), nullable=False),
+    # False once deleted. Deleted rows are kept for the audit trail.
+    Column("active", Boolean, nullable=False, server_default=text("true")),
+    Column("error", JSONB),
+    Column("latest_extraction_id", String(40)),
+    Column("extraction_options", JSONB),
+    Column("extraction_attempts", Integer, nullable=False, server_default=text("0")),
+    Column("source_deleted_at", DateTime(timezone=True)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("updated_at", DateTime(timezone=True), nullable=False),
+    Column("deleted_at", DateTime(timezone=True)),
+    Index("ix_documents_active_list", "active", text("id DESC")),
+    Index("ix_documents_type_list", "doc_type", "active", text("id DESC")),
+    # One live copy of the same file per type: re-uploads return the original.
+    Index("uq_documents_type_sha_active", "doc_type", "sha256", unique=True, postgresql_where=text("active")),
+)
+
+_c = documents.c
+# Fields a status transition may set alongside the status.
+_TRANSITION_FIELDS = {"error", "latest_extraction_id"}
 
 
 class DocumentRepository(Repository):
-    collection_name = "documents"
-
     @staticmethod
     def new_document_id() -> str:
         return new_id("doc")
 
     async def create(self, document: Document) -> Document:
         now = utcnow()
-        record = {
-            **document,
-            "status": DocumentStatus.UPLOADED,
-            "active": True,
-            "error": None,
-            "latest_extraction_id": None,
-            "source_deleted_at": None,
-            "created_at": now,
-            "updated_at": now,
-            "deleted_at": None,
-        }
-        await self.collection.insert_one(record)
-        return record
+        values = {**document, "status": DocumentStatus.UPLOADED, "active": True, "created_at": now, "updated_at": now}
+        return await self._insert(insert(documents).values(**values).returning(documents))
 
     async def get(self, document_id: str) -> Document | None:
-        return await self.collection.find_one({"_id": document_id, "active": True})
+        return await self._one(select(documents).where(_c.id == document_id, _c.active))
 
     async def find_by_hash(self, doc_type: str, sha256: str) -> Document | None:
-        return await self.collection.find_one({"doc_type": doc_type, "sha256": sha256, "active": True})
+        return await self._one(select(documents).where(_c.doc_type == doc_type, _c.sha256 == sha256, _c.active))
 
     async def list(
         self,
@@ -59,17 +79,14 @@ class DocumentRepository(Repository):
         before_id: str | None = None,
         statuses: list[DocumentStatus] | None = None,
     ) -> list[Document]:
-        query: dict[str, Any] = {"active": True}
+        query = select(documents).where(_c.active)
         if doc_type:
-            query["doc_type"] = doc_type
+            query = query.where(_c.doc_type == doc_type)
         if before_id:
-            query["_id"] = {"$lt": before_id}
+            query = query.where(_c.id < before_id)
         if statuses:
-            query["status"] = {"$in": [str(s) for s in statuses]}
-        return await self.collection.find(query, sort=[("_id", DESCENDING)], limit=limit).to_list()
-
-    async def _update(self, query: dict[str, Any], update: dict[str, Any]) -> Document | None:
-        return await self.collection.find_one_and_update(query, update, return_document=ReturnDocument.AFTER)
+            query = query.where(_c.status.in_([str(s) for s in statuses]))
+        return await self._all(query.order_by(_c.id.desc()).limit(limit))
 
     async def transition(
         self, document_id: str, target: DocumentStatus, fields: dict[str, Any] | None = None
@@ -78,9 +95,14 @@ class DocumentRepository(Repository):
         Atomically move to `target` only from a status that allows it.
         Returns None if the document is gone or in a status that cannot move there.
         """
-        return await self._update(
-            {"_id": document_id, "active": True, "status": {"$in": allowed_sources(target)}},
-            {"$set": {**(fields or {}), "status": target, "updated_at": utcnow()}},
+        fields = fields or {}
+        if set(fields) - _TRANSITION_FIELDS:
+            raise ValueError(f"A transition cannot set {sorted(set(fields) - _TRANSITION_FIELDS)}")
+        return await self._one(
+            update(documents)
+            .where(_c.id == document_id, _c.active, _c.status.in_(allowed_sources(target)))
+            .values(**fields, status=target, updated_at=utcnow())
+            .returning(documents)
         )
 
     async def queue_for_extraction(self, document_id: str, options: dict[str, Any]) -> Document | None:
@@ -88,21 +110,38 @@ class DocumentRepository(Repository):
         Move to queued from any status that allows it, counting the attempt.
         None if the document is gone or already queued/processing.
         """
-        return await self._update(
-            {"_id": document_id, "active": True, "status": {"$in": allowed_sources(DocumentStatus.QUEUED)}},
-            {
-                "$set": {
-                    "status": DocumentStatus.QUEUED,
-                    "error": None,
-                    "extraction_options": options,
-                    "updated_at": utcnow(),
-                },
-                "$inc": {"extraction_attempts": 1},
-            },
+        return await self._one(
+            update(documents)
+            .where(_c.id == document_id, _c.active, _c.status.in_(allowed_sources(DocumentStatus.QUEUED)))
+            .values(
+                status=DocumentStatus.QUEUED,
+                error=None,
+                extraction_options=options,
+                extraction_attempts=_c.extraction_attempts + 1,
+                updated_at=utcnow(),
+            )
+            .returning(documents)
         )
 
     async def soft_delete(self, document_id: str) -> Document | None:
-        return await self._update(
-            {"_id": document_id, "active": True},
-            {"$set": {"deleted_at": utcnow(), "updated_at": utcnow()}, "$unset": {"active": ""}},
+        now = utcnow()
+        return await self._one(
+            update(documents)
+            .where(_c.id == document_id, _c.active)
+            .values(active=False, deleted_at=now, updated_at=now)
+            .returning(documents)
         )
+
+    # -- retention ------------------------------------------------------------
+
+    async def with_source_older_than(self, cutoff: datetime, limit: int) -> list[str]:
+        rows = await self._all(
+            select(_c.id)
+            .where(_c.created_at < cutoff, _c.source_deleted_at.is_(None), _c.active)
+            .order_by(_c.id)
+            .limit(limit)
+        )
+        return [row["id"] for row in rows]
+
+    async def mark_source_deleted(self, document_id: str) -> None:
+        await self._run(update(documents).where(_c.id == document_id).values(source_deleted_at=utcnow()))

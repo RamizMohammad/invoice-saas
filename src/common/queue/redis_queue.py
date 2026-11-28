@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def arq_redis_settings(settings: RedisSettings) -> ArqRedisSettings:
-    return ArqRedisSettings.from_dsn(settings.url.get_secret_value())
+    return ArqRedisSettings.from_dsn(settings.url)
 
 
 class JobQueue:

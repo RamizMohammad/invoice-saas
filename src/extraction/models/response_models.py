@@ -57,7 +57,7 @@ class ExtractionFieldsResponse(BaseModel):
     def from_record(cls, record: dict[str, Any]) -> ExtractionFieldsResponse:
         return cls(
             document_id=record["document_id"],
-            extraction_id=record["_id"],
+            extraction_id=record["id"],
             doc_type=record["doc_type"],
             status=record["status"],
             message=record["message"],

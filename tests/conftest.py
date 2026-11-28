@@ -20,14 +20,14 @@ from src.main import create_app
 
 
 class FakeDependency:
-    """Stands in for MongoManager / JobQueue: a ping that can succeed, fail or hang."""
+    """Stands in for Database / JobQueue: a ping that can succeed, fail or hang."""
 
     def __init__(self, behaviour: str = "ok") -> None:
         self.behaviour = behaviour
 
     async def ping(self) -> None:
         if self.behaviour == "fail":
-            raise ConnectionError("connection refused to secret-host:27017")
+            raise ConnectionError("connection refused to secret-host:5432")
         if self.behaviour == "hang":
             await asyncio.sleep(10)
 
@@ -43,10 +43,10 @@ def settings() -> Settings:
 
 @pytest.fixture
 def make_client(settings: Settings, tmp_path) -> Callable[..., TestClient]:
-    def _make(mongo: str = "ok", queue: str = "ok") -> TestClient:
+    def _make(database: str = "ok", queue: str = "ok") -> TestClient:
         resources = Resources(
             settings=settings,
-            mongo=FakeDependency(mongo),  # type: ignore[arg-type]
+            database=FakeDependency(database),  # type: ignore[arg-type]
             queue=FakeDependency(queue),  # type: ignore[arg-type]
             storage=LocalStorage(tmp_path / "storage"),
         )

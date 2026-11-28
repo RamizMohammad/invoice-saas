@@ -62,7 +62,7 @@ async def _create(
     if started:
         document, _, already = await extractions.request(document)
         started = not already
-    logger.info("Extraction created | document=%s | duplicate=%s | started=%s", document["_id"], duplicate, started)
+    logger.info("Extraction created | document=%s | duplicate=%s | started=%s", document["id"], duplicate, started)
     return await _resource(extractions, document), started
 
 
@@ -95,7 +95,7 @@ async def create_extraction(
 
     key = check_key(idempotency_key)
     fingerprint = hashlib.sha256(f"{doc_type}\n".encode() + hashlib.sha256(data).digest()).hexdigest()
-    keys = IdempotencyRepository(resources.mongo.database)
+    keys = IdempotencyRepository(resources.database)
     ttl = timedelta(hours=resources.settings.api.idempotency_ttl_hours)
     stored = await keys.reserve(key, fingerprint, ttl)
     if stored is not None:

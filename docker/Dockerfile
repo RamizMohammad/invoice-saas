@@ -15,6 +15,8 @@ RUN apt-get update \
 COPY requirements.txt .
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
+COPY alembic.ini ./
+COPY migrations ./migrations
 COPY src ./src
 
 RUN useradd --create-home --uid 1000 app && mkdir -p /app/var && chown -R app /app

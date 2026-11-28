@@ -105,13 +105,13 @@ class Exporter:
         finished = self._record.get("finished_at")
         payload = {
             "document": {
-                "id": self._document["_id"],
+                "id": self._document["id"],
                 "filename": self._document["filename"],
                 "doc_type": self._document["doc_type"],
                 "status": self._document["status"],
             },
             "extraction": {
-                "id": self._record["_id"],
+                "id": self._record["id"],
                 "status": self._record["status"],
                 "engine": self._record.get("engine"),
                 "model_version": self._record.get("model_version"),

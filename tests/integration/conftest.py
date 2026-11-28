@@ -1,30 +1,38 @@
 """
-Integration tests run against real MongoDB and Redis.
+Integration tests run against real PostgreSQL and Redis.
 
-    docker compose up -d mongo redis
+    docker compose up -d postgres redis
     pytest tests/integration
 
-They are skipped when either service is unreachable. Each test gets its own
-database and a flushed Redis, so tests never see each other's data.
+They are skipped when either service is unreachable. Each app's migrations
+run once per session into a template database; every test then gets its own
+copy of it (CREATE DATABASE ... TEMPLATE, fast) and a flushed Redis, so
+tests never see each other's data.
 """
 
 from __future__ import annotations
 
+import asyncio
 import os
 import socket
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from urllib.parse import urlparse
+from pathlib import Path
+from typing import Any
 
+import asyncpg
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import text
 
 from src.common.config.settings import (
     AppSettings,
+    DatabaseSettings,
     Environment,
-    MongoSettings,
     RedisSettings,
     Settings,
     StorageSettings,
@@ -37,42 +45,103 @@ from src.extraction.services.factory import build_extraction_service
 from src.main import create_app
 from tests.fakes import FakeEngine
 
-MONGO_URI = os.getenv("TEST_MONGO_URI", "mongodb://localhost:27017")
-REDIS_URL = os.getenv("TEST_REDIS_URL", "redis://localhost:6379/15")
+PG = DatabaseSettings(
+    host=os.getenv("TEST_POSTGRES_HOST", "localhost"),
+    port=int(os.getenv("TEST_POSTGRES_PORT", "5432")),
+    user=os.getenv("TEST_POSTGRES_USER", "postgres"),
+    password=SecretStr(os.getenv("TEST_POSTGRES_PASSWORD", "postgres")),
+    name="postgres",
+)
+REDIS = RedisSettings(
+    host=os.getenv("TEST_REDIS_HOST", "localhost"), port=int(os.getenv("TEST_REDIS_PORT", "6379")), db=15
+)
+ROOT = Path(__file__).resolve().parents[2]
 
 
-def _reachable(url: str, default_port: int) -> bool:
-    parsed = urlparse(url)
+def _reachable(host: str, port: int) -> bool:
     try:
-        with socket.create_connection((parsed.hostname or "localhost", parsed.port or default_port), timeout=0.5):
+        with socket.create_connection((host, port), timeout=0.5):
             return True
     except OSError:
         return False
 
 
-_SERVICES_UP = _reachable(MONGO_URI, 27017) and _reachable(REDIS_URL, 6379)
+_SERVICES_UP = _reachable(PG.host, PG.port) and _reachable(REDIS.host, REDIS.port)
 
 
 def pytest_collection_modifyitems(config, items) -> None:
     if _SERVICES_UP:
         return
-    skip = pytest.mark.skip(reason="integration tests need MongoDB and Redis (docker compose up -d mongo redis)")
+    skip = pytest.mark.skip(reason="integration tests need PostgreSQL and Redis (docker compose up -d postgres redis)")
     for item in items:
         if "tests/integration/" in str(item.fspath).replace("\\", "/"):
             item.add_marker(skip)
 
 
+def _admin(sql: str) -> None:
+    async def _run() -> None:
+        connection = await asyncpg.connect(
+            host=PG.host, port=PG.port, user=PG.user, password=PG.password.get_secret_value(), database="postgres"
+        )
+        try:
+            await connection.execute(sql)
+        finally:
+            await connection.close()
+
+    asyncio.run(_run())
+
+
+def _url(name: str) -> str:
+    return PG.url(database=name).render_as_string(hide_password=False)
+
+
+def _migrated_template(app: str) -> Iterator[str]:
+    name = f"test_template_{app}_{uuid.uuid4().hex[:8]}"
+    _admin(f'CREATE DATABASE "{name}"')
+    config = Config(str(ROOT / "alembic.ini"), ini_section=app)
+    config.attributes["url"] = _url(name)
+    command.upgrade(config, "head")
+    yield name
+    _admin(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+@pytest.fixture(scope="session")
+def extraction_template() -> Iterator[str]:
+    yield from _migrated_template("extraction")
+
+
+@pytest.fixture(scope="session")
+def accounts_template() -> Iterator[str]:
+    yield from _migrated_template("accounts")
+
+
+@contextmanager
+def _database_from(template: str) -> Iterator[str]:
+    name = f"test_{uuid.uuid4().hex[:12]}"
+    _admin(f'CREATE DATABASE "{name}" TEMPLATE "{template}"')
+    try:
+        yield name
+    finally:
+        _admin(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+
+
+def _database_settings(name: str) -> dict[str, Any]:
+    return {**PG.model_dump(), "name": name}
+
+
 @pytest.fixture
-def make_api(tmp_path) -> Iterator[Callable[..., TestClient]]:
-    clients: list[TestClient] = []
+def make_api(tmp_path, extraction_template) -> Iterator[Callable[..., TestClient]]:
+    clients: list[tuple[TestClient, Any]] = []
 
     def _make(**overrides) -> TestClient:
+        database = _database_from(extraction_template)
+        name = database.__enter__()
         settings = Settings(
             _env_file=None,
             **{
                 "app": AppSettings(environment=Environment.TEST),
-                "mongo": MongoSettings(uri=SecretStr(MONGO_URI), database=f"test_{uuid.uuid4().hex[:12]}"),
-                "redis": RedisSettings(url=SecretStr(REDIS_URL)),
+                "database": DatabaseSettings(**_database_settings(name)),
+                "redis": REDIS,
                 "storage": StorageSettings(local_root=str(tmp_path / "storage")),
                 **overrides,
             },
@@ -80,16 +149,15 @@ def make_api(tmp_path) -> Iterator[Callable[..., TestClient]]:
         app = create_app(settings=settings)
         client = TestClient(app)
         client.__enter__()
-        clients.append(client)
+        clients.append((client, database))
         client.portal.call(app.state.resources.queue.pool.flushdb)
         return client
 
     yield _make
 
-    for client in clients:
-        resources = client.app.state.resources
-        client.portal.call(resources.mongo.database.client.drop_database, resources.mongo.database.name)
+    for client, database in clients:
         client.__exit__(None, None, None)
+        database.__exit__(None, None, None)
 
 
 @pytest.fixture
@@ -130,8 +198,28 @@ def run_worker(api, document_id: str):
     return api.portal.call(service.run, document_id)
 
 
-def db(api):
-    return api.app.state.resources.mongo.database
+def _query(client, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    async def _run() -> list[dict[str, Any]]:
+        async with client.app.state.resources.database.engine.connect() as connection:
+            result = await connection.execute(text(sql), params)
+            return [dict(row._mapping) for row in result]
+
+    return client.portal.call(_run)
+
+
+def rows(client, table: str, **where: Any) -> list[dict[str, Any]]:
+    """Every row of `table` matching the equality filters, oldest id first."""
+    clause = " AND ".join(f"{column} = :{column}" for column in where) or "TRUE"
+    return _query(client, f"SELECT * FROM {table} WHERE {clause} ORDER BY id", where)
+
+
+def row(client, table: str, **where: Any) -> dict[str, Any] | None:
+    found = rows(client, table, **where)
+    return found[0] if found else None
+
+
+def count(client, table: str, **where: Any) -> int:
+    return len(rows(client, table, **where))
 
 
 # --------------------------------------------------------------------------
@@ -142,22 +230,21 @@ PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def accounts() -> Iterator[TestClient]:
+def accounts(accounts_template) -> Iterator[TestClient]:
     from src.accounts.main import create_app as create_accounts_app
-    from src.accounts.settings import AccountsAppSettings, AccountsMongoSettings, AccountsSettings
+    from src.accounts.settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
 
-    settings = AccountsSettings(
-        _env_file=None,
-        app=AccountsAppSettings(environment=Environment.TEST),
-        mongo=AccountsMongoSettings(uri=SecretStr(MONGO_URI), database=f"test_acc_{uuid.uuid4().hex[:12]}"),
-        redis=RedisSettings(url=SecretStr(REDIS_URL)),
-    )
-    app = create_accounts_app(settings=settings)
-    with TestClient(app) as client:
-        resources = app.state.resources
-        client.portal.call(resources.redis.flushdb)
-        yield client
-        client.portal.call(resources.mongo.database.client.drop_database, resources.mongo.database.name)
+    with _database_from(accounts_template) as name:
+        settings = AccountsSettings(
+            _env_file=None,
+            app=AccountsAppSettings(environment=Environment.TEST),
+            database=AccountsDatabaseSettings(**_database_settings(name)),
+            redis=REDIS,
+        )
+        app = create_accounts_app(settings=settings)
+        with TestClient(app) as client:
+            client.portal.call(app.state.resources.redis.flushdb)
+            yield client
 
 
 def signup(client, email: str, org: str = "Acme Traders", password: str = PASSWORD) -> dict:

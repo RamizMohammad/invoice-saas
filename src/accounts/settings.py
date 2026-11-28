@@ -4,7 +4,8 @@ Settings for the accounts app.
 Read from environment variables prefixed with ACCOUNTS_, so they never mix
 with the extraction service's settings even in one .env file, e.g.
 
-    ACCOUNTS_MONGO__URI=mongodb://localhost:27017
+    ACCOUNTS_DATABASE__HOST=localhost
+    ACCOUNTS_DATABASE__PASSWORD=...
     ACCOUNTS_AUTH__JWT_SECRET=<random, 32+ characters>
 """
 
@@ -15,7 +16,7 @@ from functools import lru_cache
 from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.common.config.settings import AppSettings, Environment, MongoSettings, RedisSettings
+from src.common.config.settings import AppSettings, DatabaseSettings, Environment, RedisSettings
 
 _DEV_SECRET = "dev-only-insecure-secret-change-me"
 
@@ -24,8 +25,8 @@ class AccountsAppSettings(AppSettings):
     name: str = "Accounts"
 
 
-class AccountsMongoSettings(MongoSettings):
-    database: str = "accounts"
+class AccountsDatabaseSettings(DatabaseSettings):
+    name: str = "accounts"
 
 
 class AuthSettings(BaseModel):
@@ -54,7 +55,7 @@ class AccountsSettings(BaseSettings):
     )
 
     app: AccountsAppSettings = Field(default_factory=AccountsAppSettings)
-    mongo: AccountsMongoSettings = Field(default_factory=AccountsMongoSettings)
+    database: AccountsDatabaseSettings = Field(default_factory=AccountsDatabaseSettings)
     redis: RedisSettings = Field(default_factory=RedisSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)

@@ -4,8 +4,8 @@ Application-level encryption at rest (AES-256-GCM).
 What is encrypted
     stored files      every object written through EncryptedStorage (originals, page images)
 
-Extraction results and logs in MongoDB rely on the database's own
-encryption at rest (Atlas, or WiredTiger encrypted storage), which is a
+Extraction results in Postgres rely on the database's own encryption at
+rest (RDS, Cloud SQL and most managed Postgres turn it on), which is a
 deployment setting, not code.
 
 Keys

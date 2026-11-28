@@ -9,7 +9,7 @@ Order matters: json.JSONDecodeError must come before ValueError.
 Changes from the base:
   * google-genai raises one APIError family with an HTTP `code`; it is mapped
     by that code to the same gemini_* error codes the base used.
-  * Database entries name the drivers this platform uses (pymongo, redis).
+  * Database entries name the drivers this platform uses (SQLAlchemy, redis).
   * An exception may carry its own `error_code` / `user_message`
     (EngineError does), which wins over the catalogue.
   * debug_detail is for logs and the stored extraction record only. API
@@ -73,13 +73,13 @@ CATALOGUE: dict[str, ErrorEntry] = {
     "TypeError": ErrorEntry("A type mismatch occurred during data processing.", "data_type_error"),
     "AttributeError": ErrorEntry("An attribute was accessed on None or wrong type.", "internal_state_error"),
     # --- Database / queue -------------------------------------------------
-    "pymongo.errors.ConnectionFailure": ErrorEntry(
+    "sqlalchemy.exc.OperationalError": ErrorEntry(
         "Database connection was lost. Please try again.", "db_connection_lost"
     ),
-    "pymongo.errors.DuplicateKeyError": ErrorEntry(
+    "sqlalchemy.exc.IntegrityError": ErrorEntry(
         "A duplicate record was detected in the database.", "db_duplicate_record"
     ),
-    "pymongo.errors.PyMongoError": ErrorEntry("Database operation failed.", "db_operational_error"),
+    "sqlalchemy.exc.SQLAlchemyError": ErrorEntry("Database operation failed.", "db_operational_error"),
     "redis.exceptions.ConnectionError": ErrorEntry("The job queue is unreachable.", "queue_unavailable"),
 }
 

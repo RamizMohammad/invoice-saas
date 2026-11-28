@@ -16,7 +16,7 @@ from functools import cached_property
 from fastapi import Request
 
 from src.common.config.settings import Settings
-from src.common.db.mongo import MongoManager
+from src.common.db.database import Database
 from src.common.queue.redis_queue import JobQueue
 from src.common.security.crypto import Cipher, EncryptedStorage
 from src.common.storage.base import StorageBackend
@@ -28,7 +28,7 @@ logger = logging.getLogger(__name__)
 @dataclass
 class Resources:
     settings: Settings
-    mongo: MongoManager
+    database: Database
     queue: JobQueue
     storage: StorageBackend
 
@@ -39,7 +39,7 @@ class Resources:
         if cipher.enabled:
             storage = EncryptedStorage(storage, cipher)
         return cls(
-            settings=settings, mongo=MongoManager(settings.mongo), queue=JobQueue(settings.redis), storage=storage
+            settings=settings, database=Database(settings.database), queue=JobQueue(settings.redis), storage=storage
         )
 
     @cached_property
@@ -47,13 +47,17 @@ class Resources:
         return build_cipher(self.settings)
 
     async def open(self) -> None:
-        await self.mongo.connect()
+        await self.database.connect()
         await self.queue.connect()
         logger.info("Resources opened | storage=%s", type(self.storage).__name__)
 
     async def close(self) -> None:
         # Close in reverse order of opening; one failure must not skip the rest.
-        for name, closer in (("storage", self.storage.close), ("queue", self.queue.close), ("mongo", self.mongo.close)):
+        for name, closer in (
+            ("storage", self.storage.close),
+            ("queue", self.queue.close),
+            ("database", self.database.close),
+        ):
             try:
                 await closer()
             except Exception:
