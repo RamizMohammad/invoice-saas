@@ -8,9 +8,9 @@ from pydantic import SecretStr
 
 from src.common.config.settings import InHouseEngineSettings
 from src.common.errors.classify import classify_exception
-from src.engine.extraction.engines.base import EngineError
-from src.engine.extraction.engines.inhouse import InHouseEngine
-from src.engine.extraction.engines.router import AllEnginesFailedError, EngineRouter, EngineSlot
+from src.extraction.engines.base import EngineError
+from src.extraction.engines.inhouse import InHouseEngine
+from src.extraction.engines.router import AllEnginesFailedError, EngineRouter, EngineSlot
 from tests.fakes import FakeEngine, blocks, request
 
 

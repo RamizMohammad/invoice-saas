@@ -31,9 +31,9 @@ from src.common.auth.principal import Principal
 from src.common.config.settings import BillingSettings
 from src.common.db.repository import Document, utcnow
 from src.common.errors.exceptions import AppError, BadRequestError, ConflictError, NotFoundError
-from src.engine.documents.models.document import DocumentStatus
-from src.engine.documents.repositories.document_repository import DocumentRepository
-from src.engine.extraction.repositories.extraction_repository import UsageRepository
+from src.documents.models.document import DocumentStatus
+from src.documents.repositories.document_repository import DocumentRepository
+from src.extraction.repositories.extraction_repository import UsageRepository
 from src.platform.account.repositories.tenant_repository import TenantRepository
 from src.platform.account.repositories.user_repository import UserRepository
 from src.platform.billing.models import PlanOption, UsageDay, UsageTotals

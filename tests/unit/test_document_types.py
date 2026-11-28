@@ -9,12 +9,12 @@ from src.document_types.bank_statement.checks import check_balances
 from src.document_types.bank_statement.models import BankStatementExtraction
 from src.document_types.payment_advice.doc_type import check_totals
 from src.document_types.payment_advice.models import PaymentAdviceExtraction
-from src.engine.documents.services.upload_validation import CSV, XLSX, sniff
-from src.engine.extraction.engines.router import EngineRouter, EngineSlot
-from src.engine.extraction.generic.extractor import SchemaExtractor
-from src.engine.extraction.generic.formats import to_engine_input
-from src.engine.extraction.generic.schema import coerce, gemini_schema
-from src.engine.extraction.registry import document_types, get_document_type
+from src.documents.services.upload_validation import CSV, XLSX, sniff
+from src.extraction.engines.router import EngineRouter, EngineSlot
+from src.extraction.generic.extractor import SchemaExtractor
+from src.extraction.generic.formats import to_engine_input
+from src.extraction.generic.schema import coerce, gemini_schema
+from src.extraction.registry import document_types, get_document_type
 from tests.factories import STATEMENT_ROWS, make_pdf, make_xlsx
 from tests.fakes import FakeEngine, request
 from tests.statement_fixtures import ADVICE_BLOCK, STATEMENT_BLOCK

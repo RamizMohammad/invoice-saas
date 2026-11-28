@@ -102,7 +102,7 @@ def _component(name: str) -> str:
     Collapse a dotted logger name to the flow it belongs to.
 
     src.document_types.invoice.extraction.pipeline -> invoice
-    src.engine.extraction.engines.router           -> extraction
+    src.extraction.engines.router           -> extraction
     src.platform.billing.service                   -> billing
     src.common.db.mongo                            -> common
     uvicorn.access                                 -> uvicorn

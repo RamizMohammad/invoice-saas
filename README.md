@@ -54,7 +54,7 @@ upload ──► uploaded ──POST extract──► queued ──worker──�
 5. Date normalisation, charges, transport and line items.
 6. Status: `SUCCESS`, `PARTIAL_SUCCESS` (items or FS failed, listed in `warnings`) or `ERROR` (the document is `failed` with `error.code`).
 
-**Engines** are tried in `EXTRACTION__ENGINE_ORDER`. The in-house model goes first when `INHOUSE__URL` is set; its contract is in `src/engine/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, extract returns 503.
+**Engines** are tried in `EXTRACTION__ENGINE_ORDER`. The in-house model goes first when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, extract returns 503.
 
 **Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
 
@@ -89,7 +89,7 @@ curl -H "X-API-Key: ep_..." -F file=@bill.pdf -F doc_type=invoice \
 curl -H "X-API-Key: ep_..." https://host/api/public/v1/extractions/doc_...         # poll until completed or failed
 ```
 
-- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction (fields with confidence, line items, warnings, engine) and `error` the reason for a failure. The model is `src/engine/extraction/models/public.py`.
+- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction (fields with confidence, line items, warnings, engine) and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
 - **No double work.** The same file again returns the existing extraction (200) without re-extracting or billing. An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
 - **Results are polled.** There are no outbound webhooks: clients call `GET /extractions/{id}` until `status` is `completed` or `failed`.
 
@@ -121,7 +121,7 @@ A document type is **one package under `src/document_types/` with a `doc_type.py
 | `bank_statement` | `/api/bankdoc` | PDF, images, Excel, CSV | account, period, balances, every transaction |
 | `payment_advice` | `/api/payment-advices` | PDF, images, Excel, CSV | payer, payee, UTR, settled invoices with TDS and deductions |
 
-- **Schema-driven extraction.** Types other than invoices are described by a pydantic result model, a short prompt and an optional check hook. `src/engine/extraction/generic/` does the rest:
+- **Schema-driven extraction.** Types other than invoices are described by a pydantic result model, a short prompt and an optional check hook. `src/extraction/generic/` does the rest:
   - **Format layer.** Excel sheets and CSV become tab-separated text for the engine.
   - **Gemini schema.** The response schema is derived from the model.
   - **Coercion.** Values like `"1,20,000.00 Cr"` become `120000.0` and `"(500)"` becomes `-500`.

@@ -11,7 +11,7 @@ from pydantic import SecretStr
 
 from src.common.config.settings import RetentionSettings, SecuritySettings
 from src.common.security.crypto import generate_key
-from src.engine.extraction.api.routes import build_extraction_service
+from src.extraction.api.routes import build_extraction_service
 from src.worker import retention
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine

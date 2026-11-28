@@ -49,9 +49,9 @@ from src.document_types.invoice.extraction.models import (
 )
 from src.document_types.invoice.qr.file_processor import FileProcessor
 from src.document_types.invoice.utils.signature import has_pdf_digital_signature, name_matches_supplier
-from src.engine.extraction.engines.base import EngineOutput, EngineRequest
-from src.engine.extraction.engines.router import AllEnginesFailedError, EngineRouter
-from src.engine.extraction.models.outcome import (
+from src.extraction.engines.base import EngineOutput, EngineRequest
+from src.extraction.engines.router import AllEnginesFailedError, EngineRouter
+from src.extraction.models.outcome import (
     ExtractionOutcome,
     ExtractionStatus,
     FieldSource,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from src.document_types.invoice.extraction.factory import build_invoice_extractor
 from src.document_types.invoice.extraction.models import InvoiceExtraction, LineItem
-from src.engine.extraction.registry import DocumentTypeSpec, ResultSchema, register_document_type
+from src.extraction.registry import DocumentTypeSpec, ResultSchema, register_document_type
 
 register_document_type(
     DocumentTypeSpec(

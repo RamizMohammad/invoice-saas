@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.engine.extraction.generic.extractor import PostProcess
-from src.engine.extraction.models.outcome import Warning
+from src.extraction.generic.extractor import PostProcess
+from src.extraction.models.outcome import Warning
 
 TOLERANCE = 1.0
 CAP = 0.5

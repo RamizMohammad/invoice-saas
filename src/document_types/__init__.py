@@ -3,7 +3,7 @@ Discovers the document types the platform serves.
 
 Every package directly under src/document_types/ that has a `doc_type.py`
 is a document type: importing that module registers it
-(src/engine/extraction/registry.py). The API and the worker both call
+(src/extraction/registry.py). The API and the worker both call
 `load_document_types()`, so adding a type is one new package here and
 nothing else.
 """
@@ -14,7 +14,7 @@ import importlib
 import importlib.util
 import pkgutil
 
-from src.engine.extraction.registry import document_types
+from src.extraction.registry import document_types
 
 _loaded = False
 

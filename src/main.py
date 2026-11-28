@@ -26,9 +26,9 @@ from src.common.middleware.request_context import RequestContextMiddleware  # no
 from src.common.resources import Resources  # noqa: E402
 from src.db_indexes import ALL_INDEXES  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
-from src.engine.extraction.api.doc_type_routes import router as doc_type_router  # noqa: E402
-from src.engine.extraction.api.routes import build_type_router  # noqa: E402
-from src.engine.extraction.registry import document_types  # noqa: E402
+from src.extraction.api.doc_type_routes import router as doc_type_router  # noqa: E402
+from src.extraction.api.routes import build_type_router  # noqa: E402
+from src.extraction.registry import document_types  # noqa: E402
 from src.platform.account.api.routes import account_router, auth_router  # noqa: E402
 from src.platform.billing.api.routes import billing_router, stripe_webhook_router, usage_router  # noqa: E402
 from src.platform.public_api.api.health_routes import router as health_router  # noqa: E402

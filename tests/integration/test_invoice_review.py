@@ -10,8 +10,8 @@ import uuid
 from openpyxl import load_workbook
 
 from src.document_types import load_document_types
-from src.engine.extraction.api.routes import build_extraction_service
-from src.engine.extraction.registry import get_result_schema
+from src.extraction.api.routes import build_extraction_service
+from src.extraction.registry import get_result_schema
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, blocks
 from tests.integration.conftest import auth, signup

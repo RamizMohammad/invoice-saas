@@ -7,9 +7,9 @@ from src.common.llm.gemini import CostCalculator, GeminiClient
 from src.document_types.invoice.extraction.gemini_engine import GeminiInvoiceEngine
 from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
 from src.document_types.invoice.qr.file_processor import FileProcessor
-from src.engine.extraction.engines.canned import CannedEngine
-from src.engine.extraction.engines.inhouse import InHouseEngine
-from src.engine.extraction.engines.router import EngineRouter, EngineSlot
+from src.extraction.engines.canned import CannedEngine
+from src.extraction.engines.inhouse import InHouseEngine
+from src.extraction.engines.router import EngineRouter, EngineSlot
 
 
 def build_engine_slots(settings: Settings) -> list[EngineSlot]:

@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 from src.document_types.payment_advice.models import AdviceLine, PaymentAdviceExtraction
-from src.engine.extraction.generic.extractor import PostProcess, build_schema_extractor_factory
-from src.engine.extraction.models.outcome import Warning
-from src.engine.extraction.registry import (
+from src.extraction.generic.extractor import PostProcess, build_schema_extractor_factory
+from src.extraction.models.outcome import Warning
+from src.extraction.registry import (
     PDF_AND_IMAGES,
     SPREADSHEETS,
     DocumentTypeSpec,

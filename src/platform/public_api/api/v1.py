@@ -29,13 +29,13 @@ from fastapi.responses import JSONResponse
 from src.common.config.settings import Settings
 from src.common.errors.exceptions import NotFoundError, register_exception_handlers
 from src.common.resources import Resources
-from src.engine.documents.api.router_factory import get_document_service
-from src.engine.documents.repositories.document_repository import DocumentRepository
-from src.engine.documents.services.document_service import DocumentService
-from src.engine.extraction.api.routes import build_extraction_service
-from src.engine.extraction.models.public import PublicExtraction
-from src.engine.extraction.repositories.extraction_repository import ExtractionRepository
-from src.engine.extraction.services.export import MEDIA_TYPES, ExportFormat
+from src.documents.api.router_factory import get_document_service
+from src.documents.repositories.document_repository import DocumentRepository
+from src.documents.services.document_service import DocumentService
+from src.extraction.api.routes import build_extraction_service
+from src.extraction.models.public import PublicExtraction
+from src.extraction.repositories.extraction_repository import ExtractionRepository
+from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.platform.account.dependencies import CurrentApiKey, ResourcesDep
 from src.platform.public_api.idempotency import IdempotencyRepository, check_key
 from src.platform.public_api.service import PublicExtractionService

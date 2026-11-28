@@ -8,9 +8,9 @@ from contextlib import contextmanager
 from pydantic import BaseModel
 
 from src.document_types.bank_statement.checks import check_balances
-from src.engine.extraction.engines.router import EngineRouter, EngineSlot
-from src.engine.extraction.generic.extractor import SchemaExtractor
-from src.engine.extraction.registry import (
+from src.extraction.engines.router import EngineRouter, EngineSlot
+from src.extraction.generic.extractor import SchemaExtractor
+from src.extraction.registry import (
     _TYPES,
     DocumentTypeSpec,
     ResultSchema,

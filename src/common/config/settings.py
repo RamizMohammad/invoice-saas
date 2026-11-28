@@ -130,7 +130,7 @@ class GeminiSettings(BaseModel):
 class InHouseEngineSettings(BaseModel):
     """
     The in-house OCR model, tried first when `url` is set. The request and
-    response contract is in src/engine/extraction/engines/inhouse.py.
+    response contract is in src/extraction/engines/inhouse.py.
     """
 
     url: str | None = None
@@ -152,7 +152,7 @@ class ExtractionSettings(BaseModel):
     # QR scan: same render DPI as the base. None scans every page, like the base.
     qr_pdf_dpi: int = 300
     qr_max_pages: int | None = None
-    # Delay of the "loadtest" canned engine (src/engine/extraction/engines/canned.py).
+    # Delay of the "loadtest" canned engine (src/extraction/engines/canned.py).
     loadtest_delay_seconds: float = 0.5
 
 

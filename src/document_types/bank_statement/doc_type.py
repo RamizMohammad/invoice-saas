@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from src.document_types.bank_statement.checks import check_balances
 from src.document_types.bank_statement.models import BankStatementExtraction, Transaction
-from src.engine.extraction.generic.extractor import build_schema_extractor_factory
-from src.engine.extraction.registry import (
+from src.extraction.generic.extractor import build_schema_extractor_factory
+from src.extraction.registry import (
     PDF_AND_IMAGES,
     SPREADSHEETS,
     DocumentTypeSpec,

@@ -11,13 +11,13 @@ import logging
 from src.common.auth.principal import Principal
 from src.common.db.repository import Document
 from src.common.errors.exceptions import BadRequestError, NotFoundError
-from src.engine.documents.models.document import DocumentSource, DocumentStatus
-from src.engine.documents.repositories.document_repository import DocumentRepository
-from src.engine.documents.services.document_service import DocumentService
-from src.engine.extraction.models.public import PublicExtraction
-from src.engine.extraction.registry import registered_doc_types
-from src.engine.extraction.repositories.extraction_repository import ExtractionRepository
-from src.engine.extraction.services.extraction_service import ExtractionService
+from src.documents.models.document import DocumentSource, DocumentStatus
+from src.documents.repositories.document_repository import DocumentRepository
+from src.documents.services.document_service import DocumentService
+from src.extraction.models.public import PublicExtraction
+from src.extraction.registry import registered_doc_types
+from src.extraction.repositories.extraction_repository import ExtractionRepository
+from src.extraction.services.extraction_service import ExtractionService
 
 logger = logging.getLogger(__name__)
 

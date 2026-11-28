@@ -32,7 +32,7 @@ from src.document_types.invoice.extraction.schemas import (
     invoice_response_schema,
     item_response_schema,
 )
-from src.engine.extraction.engines.base import EngineCall, EngineOutput, EngineRequest
+from src.extraction.engines.base import EngineCall, EngineOutput, EngineRequest
 
 logger = logging.getLogger(__name__)
 
