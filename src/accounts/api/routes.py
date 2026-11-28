@@ -10,21 +10,38 @@ Accounts routes:
     POST   /api/members              owner and admins
     PATCH  /api/members/{user_id}    owner only: change a role
     DELETE /api/members/{user_id}    owner and admins
+    GET    /api/api-keys             owner and admins
+    POST   /api/api-keys             owner and admins; the key is shown once
+    DELETE /api/api-keys/{key_id}    owner and admins
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Response, status
 
-from src.accounts.api.deps import AuthServiceDep, CurrentCaller, MemberServiceDep, limit_auth_attempts
+from src.accounts.api.deps import (
+    ApiKeyServiceDep,
+    AuthServiceDep,
+    CurrentCaller,
+    MemberServiceDep,
+    limit_auth_attempts,
+)
 from src.accounts.models.requests import (
     AddMemberRequest,
     ChangeRoleRequest,
+    CreateApiKeyRequest,
     LoginRequest,
     RefreshRequest,
     SignupRequest,
 )
-from src.accounts.models.responses import MemberListResponse, MeResponse, TokenResponse, UserInfo
+from src.accounts.models.responses import (
+    ApiKeyListResponse,
+    CreatedApiKeyResponse,
+    MemberListResponse,
+    MeResponse,
+    TokenResponse,
+    UserInfo,
+)
 
 auth_router = APIRouter()
 account_router = APIRouter()
@@ -78,4 +95,22 @@ async def change_role(
 @account_router.delete("/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_member(user_id: str, caller: CurrentCaller, service: MemberServiceDep) -> Response:
     await service.remove(caller, user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@account_router.get("/api-keys", response_model=ApiKeyListResponse)
+async def list_api_keys(caller: CurrentCaller, service: ApiKeyServiceDep) -> ApiKeyListResponse:
+    return ApiKeyListResponse(items=await service.list(caller))
+
+
+@account_router.post("/api-keys", response_model=CreatedApiKeyResponse, status_code=201)
+async def create_api_key(
+    body: CreateApiKeyRequest, caller: CurrentCaller, service: ApiKeyServiceDep
+) -> CreatedApiKeyResponse:
+    return await service.create(caller, body.name)
+
+
+@account_router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def revoke_api_key(key_id: str, caller: CurrentCaller, service: ApiKeyServiceDep) -> Response:
+    await service.revoke(caller, key_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

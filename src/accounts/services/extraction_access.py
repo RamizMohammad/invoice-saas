@@ -10,8 +10,12 @@ one extraction, but two accounts uploading the same file each get their own
 (the extraction service is called with dedupe=false), so one account's
 corrections or delete never touch another's.
 
-Who may do what: every member uploads, views, corrects and exports; owners
-and admins delete.
+Usage: every new extraction takes one document of the account's monthly
+allowance (a duplicate returned from the account's own copies does not).
+A failed extraction that is replaced by a fresh upload is refunded.
+
+Who may do what: every member uploads, views, corrects and exports; owners,
+admins and API keys delete.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ from src.accounts.extraction_client import ExtractionClient, ExtractionServiceEr
 from src.accounts.models.roles import Role
 from src.accounts.repositories.owned_extraction_repository import OwnedExtractionRepository
 from src.accounts.services.member_service import Caller, require_role
+from src.accounts.services.usage_service import UsageService
 from src.common.db.repository import Document, DuplicateError
 from src.common.errors.exceptions import BadRequestError, NotFoundError
 
@@ -34,9 +39,10 @@ _MAX_FILENAME = 255
 
 
 class ExtractionAccessService:
-    def __init__(self, *, owned: OwnedExtractionRepository, client: ExtractionClient) -> None:
+    def __init__(self, *, owned: OwnedExtractionRepository, client: ExtractionClient, usage: UsageService) -> None:
         self._owned = owned
         self._client = client
+        self._usage = usage
 
     async def upload(
         self, caller: Caller, *, doc_type: str, filename: str | None, content_type: str, data: bytes
@@ -50,29 +56,38 @@ class ExtractionAccessService:
             current = await self._fetch_or_forget(existing)
             if current is not None and current["status"] != "failed":
                 return _with_owner(current, existing), 200
-            # Failed before (or gone): start again with a fresh extraction.
+            # Failed before (or gone): start again with a fresh extraction, and refund the failed one.
             await self._client.delete(existing["id"])
             await self._owned.delete(caller.account_id, existing["id"])
+            await self._usage.refund(caller, existing["id"])
 
-        created, status_code = await self._client.create(
-            doc_type=doc_type, filename=filename, content_type=content_type, data=data
-        )
+        slot = await self._usage.reserve(caller, doc_type)
+        try:
+            created, status_code = await self._client.create(
+                doc_type=doc_type, filename=filename, content_type=content_type, data=data
+            )
+        except BaseException:
+            await self._usage.release(slot)
+            raise
         try:
             row = await self._owned.create(
                 extraction_id=created["id"],
                 account_id=caller.account_id,
-                uploaded_by=caller.user["id"],
+                uploaded_by=caller.user_id,
+                api_key_id=caller.api_key_id,
                 doc_type=doc_type,
                 filename=filename,
                 sha256=sha256,
             )
         except DuplicateError:
             # The same file was uploaded to this account at the same moment: keep the other one.
+            await self._usage.release(slot)
             await self._client.delete(created["id"])
             winner = await self._owned.find_by_hash(caller.account_id, doc_type, sha256)
             if winner is None:
                 raise
             return _with_owner(await self._client.get(winner["id"]), winner), 200
+        await self._usage.confirm(slot, extraction_id=created["id"], pages=created.get("file", {}).get("page_count", 0))
 
         logger.info("Extraction uploaded | account=%s extraction=%s", caller.account_id, created["id"])
         return _with_owner(created, row), status_code
@@ -122,4 +137,4 @@ class ExtractionAccessService:
 
 
 def _with_owner(extraction: dict[str, Any], row: Document) -> dict[str, Any]:
-    return {**extraction, "uploaded_by": row["uploaded_by"]}
+    return {**extraction, "uploaded_by": row["uploaded_by"], "api_key_id": row["api_key_id"]}

@@ -12,12 +12,21 @@ _c = owned_extractions.c
 
 class OwnedExtractionRepository(Repository):
     async def create(
-        self, *, extraction_id: str, account_id: str, uploaded_by: str, doc_type: str, filename: str, sha256: str
+        self,
+        *,
+        extraction_id: str,
+        account_id: str,
+        uploaded_by: str | None,
+        api_key_id: str | None,
+        doc_type: str,
+        filename: str,
+        sha256: str,
     ) -> Document:
         values = {
             "id": extraction_id,
             "account_id": account_id,
             "uploaded_by": uploaded_by,
+            "api_key_id": api_key_id,
             "doc_type": doc_type,
             "filename": filename,
             "sha256": sha256,

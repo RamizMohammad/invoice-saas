@@ -287,6 +287,7 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
         AccountsDatabaseSettings,
         AccountsSettings,
         ExtractionServiceSettings,
+        PlanSettings,
     )
     from src.common.config.settings import ApiSettings
 
@@ -307,6 +308,7 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
             database=AccountsDatabaseSettings(**_database_settings(accounts_db)),
             redis=REDIS,
             extraction=ExtractionServiceSettings(url="http://extraction", api_key=SecretStr(SERVICE_KEY)),
+            plans=PlanSettings(monthly_documents={"free": 50, "tiny": 2, "unlimited": None}),
         )
         resources = AccountsResources.from_settings(settings)
         resources.extraction = ExtractionClient(settings.extraction, transport=httpx2.ASGITransport(app=extraction_app))
@@ -325,3 +327,9 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
 def run_platform_worker(client, extraction_id: str):
     service = build_extraction_service(client.extraction_app.state.resources)
     return client.portal.call(service.run, extraction_id)
+
+
+def set_plan(client, account_id: str, plan: str) -> None:
+    from src.accounts.repositories.account_repository import AccountRepository
+
+    client.portal.call(AccountRepository(client.app.state.resources.database).set_plan, account_id, plan)

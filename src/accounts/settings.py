@@ -36,12 +36,38 @@ class AuthSettings(BaseModel):
     access_token_ttl_seconds: int = 15 * 60
     refresh_token_ttl_seconds: int = 30 * 24 * 3600
     password_min_length: int = 10
+    # Server-side secret mixed into API-key hashes (HMAC-SHA256). Must be set outside development;
+    # changing it invalidates every issued key.
+    api_key_pepper: SecretStr = SecretStr(_DEV_SECRET)
 
 
 class RateLimitSettings(BaseModel):
     enabled: bool = True
     # Per client IP, on signup, login and refresh.
     auth_requests_per_minute: int = 20
+    # Per API key, on the customer API (/v1).
+    api_requests_per_minute: int = 120
+
+
+class PlanSettings(BaseModel):
+    """
+    Monthly document limits per plan, until Razorpay sets plans. A plan set to
+    null has no limit. New accounts get `default`.
+
+        ACCOUNTS_PLANS__DEFAULT=free
+        ACCOUNTS_PLANS__MONTHLY_DOCUMENTS={"free": 50, "starter": 1000, "pro": 10000}
+    """
+
+    default: str = "free"
+    monthly_documents: dict[str, int | None] = Field(
+        default_factory=lambda: {"free": 50, "starter": 1000, "pro": 10000}
+    )
+
+    def limit(self, plan: str) -> int | None:
+        # An account on a plan that was removed from settings gets the default plan's limit.
+        if plan in self.monthly_documents:
+            return self.monthly_documents[plan]
+        return self.monthly_documents.get(self.default, 0)
 
 
 class ExtractionServiceSettings(BaseModel):
@@ -70,6 +96,7 @@ class AccountsSettings(BaseSettings):
     auth: AuthSettings = Field(default_factory=AuthSettings)
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
     extraction: ExtractionServiceSettings = Field(default_factory=ExtractionServiceSettings)
+    plans: PlanSettings = Field(default_factory=PlanSettings)
 
     @model_validator(mode="after")
     def _require_secret_outside_development(self) -> AccountsSettings:
@@ -77,6 +104,11 @@ class AccountsSettings(BaseSettings):
             secret = self.auth.jwt_secret.get_secret_value()
             if secret == _DEV_SECRET or len(secret) < 32:
                 raise ValueError("ACCOUNTS_AUTH__JWT_SECRET must be set to a random value of at least 32 characters")
+            pepper = self.auth.api_key_pepper.get_secret_value()
+            if pepper == _DEV_SECRET or len(pepper) < 32:
+                raise ValueError(
+                    "ACCOUNTS_AUTH__API_KEY_PEPPER must be set to a random value of at least 32 characters"
+                )
             if self.extraction.api_key is None:
                 raise ValueError("ACCOUNTS_EXTRACTION__API_KEY must be set to the extraction service's API__KEY")
         return self

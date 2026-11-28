@@ -43,7 +43,9 @@ def test_production_refuses_the_development_secret():
     production = AccountsAppSettings(environment=Environment.PRODUCTION)
     with pytest.raises(ValueError, match="ACCOUNTS_AUTH__JWT_SECRET"):
         AccountsSettings(_env_file=None, app=production)
-    secret = AuthSettings(jwt_secret=SecretStr("a" * 48))
+    secret = AuthSettings(jwt_secret=SecretStr("a" * 48), api_key_pepper=SecretStr("p" * 48))
+    with pytest.raises(ValueError, match="ACCOUNTS_AUTH__API_KEY_PEPPER"):
+        AccountsSettings(_env_file=None, app=production, auth=AuthSettings(jwt_secret=SecretStr("a" * 48)))
     with pytest.raises(ValueError, match="ACCOUNTS_EXTRACTION__API_KEY"):
         AccountsSettings(_env_file=None, app=production, auth=secret)
     AccountsSettings(

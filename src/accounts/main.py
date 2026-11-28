@@ -18,7 +18,8 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.accounts.api.extractions import router as extractions_router  # noqa: E402
+from src.accounts.api.deps import get_api_key_caller, get_caller  # noqa: E402
+from src.accounts.api.extractions import build_router  # noqa: E402
 from src.accounts.api.health import router as health_router  # noqa: E402
 from src.accounts.api.routes import account_router, auth_router  # noqa: E402
 from src.accounts.resources import AccountsResources  # noqa: E402
@@ -32,8 +33,12 @@ DESCRIPTION = """
 Sign up, log in, manage the members of an account, and work with the
 account's extractions (forwarded to the extraction service).
 
-Send the access token as `Authorization: Bearer <access_token>`. It lasts 15
-minutes; get a new one from `POST /api/auth/refresh`.
+**Dashboard** (`/api/...`): send the access token as `Authorization: Bearer
+<access_token>`. It lasts 15 minutes; get a new one from `POST /api/auth/refresh`.
+
+**Customer API** (`/v1/...`): send an API key as `X-API-Key: ep_...`. Owners and
+admins create keys at `POST /api/api-keys`. Uploads count against the plan's
+monthly document limit (`GET /v1/usage`); past it, uploads answer 402.
 
 **Roles:** `owner` (one per account, created at signup), `admin`, `member`.
 """
@@ -78,7 +83,8 @@ def create_app(settings: AccountsSettings | None = None, resources: AccountsReso
     app.include_router(health_router, tags=["Health"])
     app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
     app.include_router(account_router, prefix="/api", tags=["Account"])
-    app.include_router(extractions_router, prefix="/api", tags=["Extractions"])
+    app.include_router(build_router(get_caller), prefix="/api", tags=["Extractions (dashboard)"])
+    app.include_router(build_router(get_api_key_caller), prefix="/v1", tags=["Customer API"])
     return app
 
 

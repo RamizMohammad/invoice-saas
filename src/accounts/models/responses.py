@@ -38,6 +38,7 @@ class AccountInfo(BaseModel):
     id: str
     name: str
     status: str
+    plan: str
 
 
 class MeResponse(BaseModel):
@@ -47,3 +48,32 @@ class MeResponse(BaseModel):
 
 class MemberListResponse(BaseModel):
     items: list[UserInfo]
+
+
+class ApiKeyInfo(BaseModel):
+    id: str
+    name: str
+    prefix: str
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class ApiKeyListResponse(BaseModel):
+    items: list[ApiKeyInfo]
+
+
+class CreatedApiKeyResponse(ApiKeyInfo):
+    key: str
+    """The full key. Returned once, at creation, and never again."""
+
+
+class UsageResponse(BaseModel):
+    """This calendar month (UTC). A null limit means the plan has none."""
+
+    plan: str
+    period_start: datetime
+    period_end: datetime
+    documents_used: int
+    documents_limit: int | None
+    documents_remaining: int | None
+    pages_used: int

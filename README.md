@@ -267,11 +267,15 @@ tests/unit/, tests/integration/
 | GET | `/api/extractions/{id}/export?format=` | signed in |
 | DELETE | `/api/extractions/{id}` | owner, admin |
 | GET | `/api/doc-types` | signed in |
+| GET | `/api/usage` | signed in: this month's documents against the plan |
+| GET, POST | `/api/api-keys` | owner, admin: list keys, create one (shown once) |
+| DELETE | `/api/api-keys/{key_id}` | owner, admin: revoke |
+| any | `/v1/extractions...`, `/v1/doc-types`, `/v1/usage` | the customer API: same routes, with `X-API-Key` |
 
 - **Tokens.** The access token is a 15-minute JWT that names the user. The user, role and account are read from the database on every request, so a role change or removal applies at once. Refresh tokens are random, stored hashed, rotate on every use, and a reused one revokes all of that user's sessions.
 - **Passwords** are Argon2id. Unknown emails take as long as wrong passwords, and both get the same message.
 - **Signup, login and refresh** are limited per IP (`ACCOUNTS_RATE_LIMIT__AUTH_REQUESTS_PER_MINUTE`, default 20).
-- **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET` (32+ random characters) and `ACCOUNTS_EXTRACTION__API_KEY`.
+- **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET`, `ACCOUNTS_AUTH__API_KEY_PEPPER` (both 32+ random characters) and `ACCOUNTS_EXTRACTION__API_KEY`.
 
 **Who owns which extraction.** The accounts database has an `extractions` table with one row per upload: the extraction id, the account, who uploaded it, the doc type, the filename and the file's hash. Every `/api/extractions` call checks that row first, and only then forwards to the extraction service. Responses are the extraction service's, plus `uploaded_by`.
 
@@ -279,7 +283,19 @@ tests/unit/, tests/integration/
 - **Duplicates are per account.** The same file twice in one account returns the existing extraction (200); if that one failed, it is replaced by a fresh one. Two accounts uploading the same file each get their own, because the accounts app uploads with `dedupe=false`, so one account's corrections or delete never reach another's.
 - **Errors pass through.** A 4xx from the extraction service keeps its status and message. A 5xx, a timeout or a rejected key becomes 503, and `/health` shows the extraction service as a dependency.
 
-Still to come, in order: customer API keys and usage limits, moving the frontend over, then Razorpay.
+**Customer API.** A customer's own software calls the accounts app at `/v1/...` with `X-API-Key: ep_<prefix>_<secret>`. Owners and admins create keys on the dashboard; the full key is shown once.
+
+- **Keys** are stored as HMAC-SHA256 with `ACCOUNTS_AUTH__API_KEY_PEPPER`, found by their prefix, and can be revoked. Each key is rate-limited per minute (`ACCOUNTS_RATE_LIMIT__API_REQUESTS_PER_MINUTE`, default 120). A key acts for its account and can do everything with its extractions, but cannot manage members or keys.
+- **Same rules as the dashboard.** The routes, ownership checks and per-account duplicates are the same code. Responses carry `api_key_id` for uploads made with a key.
+
+**Usage limits.** Each account has a plan, and each plan a monthly document limit (`ACCOUNTS_PLANS__MONTHLY_DOCUMENTS`, default free 50, starter 1000, pro 10000; null means no limit). Months are calendar months in UTC.
+
+- **What counts.** Every new extraction counts as one document, whatever its length; pages are recorded too. A duplicate of a file the account already has does not count, a failed extraction that is replaced is refunded, and an upload the extraction service refuses does not count.
+- **At the limit** an upload answers 402 `usage_limit_reached`, with the limit and when it resets. The check and the count happen under a per-account lock, so concurrent uploads cannot go past it.
+- **`GET /api/usage`** (and `/v1/usage`) shows the plan, documents used, the limit, what is left and pages used.
+- **Razorpay** will change an account's plan (`AccountRepository.set_plan`) once payment works.
+
+Still to come, in order: moving the frontend over, then Razorpay.
 
 ## Changes from the base extraction code
 

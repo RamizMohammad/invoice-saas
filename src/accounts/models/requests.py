@@ -46,3 +46,7 @@ class AddMemberRequest(_WithEmail):
 
 class ChangeRoleRequest(_Strict):
     role: GrantableRole
+
+
+class CreateApiKeyRequest(_Strict):
+    name: str = Field(min_length=1, max_length=80)

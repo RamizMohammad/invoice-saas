@@ -32,14 +32,28 @@ _MEMBER_NOT_FOUND = "Member not found."
 
 @dataclass(frozen=True)
 class Caller:
-    """The signed-in user, as read from the database for this request."""
+    """
+    Who is calling, as read from the database for this request: a signed-in
+    user (dashboard, Bearer token) or an API key (customer API, X-API-Key).
+    """
 
-    user: Document
     account: Document
+    user: Document | None = None
+    api_key: Document | None = None
 
     @property
     def role(self) -> Role:
-        return Role(self.user["role"])
+        # An API key acts for its account with admin rights over extractions. It never reaches the
+        # member or key routes, which only accept a signed-in user.
+        return Role(self.user["role"]) if self.user is not None else Role.ADMIN
+
+    @property
+    def user_id(self) -> str | None:
+        return self.user["id"] if self.user is not None else None
+
+    @property
+    def api_key_id(self) -> str | None:
+        return self.api_key["id"] if self.api_key is not None else None
 
     @property
     def account_id(self) -> str:
@@ -64,7 +78,7 @@ class MemberService:
         account = caller.account
         return MeResponse(
             user=UserInfo.of(caller.user),
-            account=AccountInfo(id=account["id"], name=account["name"], status=account["status"]),
+            account=AccountInfo(id=account["id"], name=account["name"], status=account["status"], plan=account["plan"]),
         )
 
     async def list(self, caller: Caller) -> list[UserInfo]:

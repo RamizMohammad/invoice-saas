@@ -51,8 +51,10 @@ class AuthService:
         accounts: AccountRepository,
         users: UserRepository,
         refresh_tokens: RefreshTokenRepository,
+        default_plan: str = "free",
     ) -> None:
         self._settings = settings
+        self._default_plan = default_plan
         self._tokens = tokens
         self._accounts = accounts
         self._users = users
@@ -66,7 +68,7 @@ class AuthService:
             raise ConflictError(EMAIL_TAKEN)
 
         password_hash = await hash_password(request.password)
-        account = await self._accounts.create(request.organization_name)
+        account = await self._accounts.create(request.organization_name, plan=self._default_plan)
         try:
             user = await self._users.create(
                 account["id"], email=request.email, name=request.name, password_hash=password_hash, role=Role.OWNER
