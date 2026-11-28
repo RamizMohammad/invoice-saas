@@ -2,7 +2,7 @@
 
 A document extraction API built with FastAPI: upload an invoice, bank statement or payment advice, and get back structured fields with a confidence score for each. A worker does the extraction (in-house OCR model first, Gemini as fallback); the API stores the file, queues the job and serves the result.
 
-The service is the same for every caller: there are no users, accounts or tenants in it. Login, users and billing are a separate service to be built on top later (see [Adding users later](#adding-users-later)). The earlier multi-tenant version is kept on the `saas-full` branch.
+The extraction service is the same for every caller: there are no users, accounts or tenants in it. People live in a separate **accounts app** (`src/accounts/`, its own process and database) that handles signup, login and roles, and will later own documents, customer API keys, usage limits and billing by calling the extraction service over HTTP (see [Accounts app](#accounts-app)). The earlier multi-tenant version is kept on the `saas-full` branch.
 
 ## API
 
@@ -123,9 +123,10 @@ docker compose up --build
 curl localhost:8000/health
 ```
 
-The stack has six services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
+The stack has seven services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
 
-- `api` serves FastAPI on :8000.
+- `api` serves the extraction service on :8000.
+- `accounts` serves the accounts app on :8001.
 - `worker` is the arq worker that consumes the job queue.
 - `mongo` and `redis` back the data and the queue.
 - `s3` is local S3-compatible storage on :8333.
@@ -138,6 +139,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env            # STORAGE__BACKEND=local needs no S3
 uvicorn src.main:app --reload
+uvicorn src.accounts.main:app --reload --port 8001
 arq src.worker.WorkerSettings
 ```
 
@@ -169,6 +171,7 @@ src/
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_indexes.py        every MongoDB index, collected from the modules below
   api/                 the /v1 routes, the API key check, idempotency, /health
+  accounts/            the accounts app, run on its own (main.py): signup, login, members and roles
   document_types/      one package per document type, discovered at startup (__init__.py)
     invoice/           doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
     bank_statement/    doc_type.py, models, balance checks
@@ -210,15 +213,26 @@ tests/unit/, tests/integration/
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
 - **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/document_types/bank_statement/`). The API, export and the worker pick it up.
 
-## Adding users later
+## Accounts app
 
-Users, tenants and billing are meant to be a separate service in front of this one. If they ever need to live inside it, there are three places to change:
+`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_MONGO__URI`), its own database (`accounts` by default) and never imports the extraction code. Docs are at `/docs`.
 
-- **Who is calling.** `src/api/deps.py` `require_api_key` becomes a check that returns the caller (a user or a key) instead of `None`.
-- **Who owns a document.** Documents get an owner field when they are created (`src/documents/services/document_service.py`), and the repositories in `src/documents/` and `src/extraction/` filter by it, from the one `Repository` base in `src/common/db/repository.py`.
-- **Billing.** A quota check goes right before a job is queued, in `ExtractionService.request()`.
+| Method | Path | Who |
+| --- | --- | --- |
+| POST | `/api/auth/signup` | anyone: creates an account and its owner |
+| POST | `/api/auth/login`, `/api/auth/refresh`, `/api/auth/logout` | anyone |
+| GET | `/api/me` | signed in |
+| GET | `/api/members` | signed in |
+| POST | `/api/members` | owner, admin (only the owner adds admins) |
+| PATCH | `/api/members/{user_id}` | owner: change a role |
+| DELETE | `/api/members/{user_id}` | owner; admins remove members only |
 
-The `saas-full` branch has working code for all three (accounts, API keys, roles, plans, Stripe) to copy from.
+- **Tokens.** The access token is a 15-minute JWT that names the user. The user, role and account are read from the database on every request, so a role change or removal applies at once. Refresh tokens are random, stored hashed, rotate on every use, and a reused one revokes all of that user's sessions.
+- **Passwords** are Argon2id. Unknown emails take as long as wrong passwords, and both get the same message.
+- **Signup, login and refresh** are limited per IP (`ACCOUNTS_RATE_LIMIT__AUTH_REQUESTS_PER_MINUTE`, default 20).
+- **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET` (32+ random characters).
+
+Still to come, in order: which account owns which extraction (a mapping kept in the accounts app, with document calls forwarded to the extraction service using its `API__KEY`), customer API keys and usage limits, moving the frontend over, then Razorpay.
 
 ## Changes from the base extraction code
 

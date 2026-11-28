@@ -132,3 +132,48 @@ def run_worker(api, document_id: str):
 
 def db(api):
     return api.app.state.resources.mongo.database
+
+
+# --------------------------------------------------------------------------
+# Accounts app
+# --------------------------------------------------------------------------
+
+PASSWORD = "correct-horse-battery"
+
+
+@pytest.fixture
+def accounts() -> Iterator[TestClient]:
+    from src.accounts.main import create_app as create_accounts_app
+    from src.accounts.settings import AccountsAppSettings, AccountsMongoSettings, AccountsSettings
+
+    settings = AccountsSettings(
+        _env_file=None,
+        app=AccountsAppSettings(environment=Environment.TEST),
+        mongo=AccountsMongoSettings(uri=SecretStr(MONGO_URI), database=f"test_acc_{uuid.uuid4().hex[:12]}"),
+        redis=RedisSettings(url=SecretStr(REDIS_URL)),
+    )
+    app = create_accounts_app(settings=settings)
+    with TestClient(app) as client:
+        resources = app.state.resources
+        client.portal.call(resources.redis.flushdb)
+        yield client
+        client.portal.call(resources.mongo.database.client.drop_database, resources.mongo.database.name)
+
+
+def signup(client, email: str, org: str = "Acme Traders", password: str = PASSWORD) -> dict:
+    response = client.post(
+        "/api/auth/signup",
+        json={"email": email, "password": password, "name": "Test User", "organization_name": org},
+    )
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def login(client, email: str, password: str = PASSWORD) -> dict:
+    response = client.post("/api/auth/login", json={"email": email, "password": password})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def bearer(tokens: dict) -> dict[str, str]:
+    return {"Authorization": f"Bearer {tokens['access_token']}"}

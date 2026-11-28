@@ -1,4 +1,4 @@
-# Local stack: API, worker, MongoDB, Redis, S3-compatible storage and the frontend.
+# Local stack: API, accounts app, worker, MongoDB, Redis, S3-compatible storage and the frontend.
 #   docker compose up --build
 #   curl localhost:8000/health
 #   open http://localhost:8080          (frontend dev server, frontend/)
@@ -30,6 +30,21 @@ services:
     environment: *app-env
     ports: ["8000:8000"]
     depends_on: *app-depends
+    restart: unless-stopped
+
+  accounts:
+    build: { context: ., dockerfile: docker/Dockerfile }
+    command: uvicorn src.accounts.main:app --host 0.0.0.0 --port 8001
+    environment:
+      ACCOUNTS_APP__ENVIRONMENT: development
+      ACCOUNTS_APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+      ACCOUNTS_MONGO__URI: mongodb://mongo:27017
+      ACCOUNTS_REDIS__URL: redis://redis:6379/1
+      LOG_LEVEL: INFO
+    ports: ["8001:8001"]
+    depends_on:
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
     restart: unless-stopped
 
   worker:
