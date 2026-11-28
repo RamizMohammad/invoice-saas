@@ -33,6 +33,8 @@ documents = Table(
     Column("page_count", Integer, nullable=False),
     Column("sha256", String(64), nullable=False),
     Column("storage_key", String(512), nullable=False),
+    # False when the caller asked not to match it against identical uploads (dedupe=false).
+    Column("deduplicated", Boolean, nullable=False, server_default=text("true")),
     Column("status", String(32), nullable=False),
     # False once deleted. Deleted rows are kept for the audit trail.
     Column("active", Boolean, nullable=False, server_default=text("true")),
@@ -47,7 +49,13 @@ documents = Table(
     Index("ix_documents_active_list", "active", text("id DESC")),
     Index("ix_documents_type_list", "doc_type", "active", text("id DESC")),
     # One live copy of the same file per type: re-uploads return the original.
-    Index("uq_documents_type_sha_active", "doc_type", "sha256", unique=True, postgresql_where=text("active")),
+    Index(
+        "uq_documents_type_sha_active",
+        "doc_type",
+        "sha256",
+        unique=True,
+        postgresql_where=text("active AND deduplicated"),
+    ),
 )
 
 _c = documents.c
@@ -69,7 +77,9 @@ class DocumentRepository(Repository):
         return await self._one(select(documents).where(_c.id == document_id, _c.active))
 
     async def find_by_hash(self, doc_type: str, sha256: str) -> Document | None:
-        return await self._one(select(documents).where(_c.doc_type == doc_type, _c.sha256 == sha256, _c.active))
+        return await self._one(
+            select(documents).where(_c.doc_type == doc_type, _c.sha256 == sha256, _c.active, _c.deduplicated)
+        )
 
     async def list(
         self,
@@ -78,8 +88,11 @@ class DocumentRepository(Repository):
         doc_type: str | None = None,
         before_id: str | None = None,
         statuses: list[DocumentStatus] | None = None,
+        ids: list[str] | None = None,
     ) -> list[Document]:
         query = select(documents).where(_c.active)
+        if ids is not None:
+            query = query.where(_c.id.in_(ids))
         if doc_type:
             query = query.where(_c.doc_type == doc_type)
         if before_id:

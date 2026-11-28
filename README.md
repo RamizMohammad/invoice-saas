@@ -8,8 +8,8 @@ The extraction service is the same for every caller: there are no users, account
 
 | Route | What it does |
 | --- | --- |
-| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `Idempotency-Key` header) and start extracting it; 202, or 200 for a file already uploaded |
-| `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=` |
+| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `dedupe`, optional `Idempotency-Key` header) and start extracting it; 202, or 200 for a file already uploaded |
+| `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=`, or `?ids=a,b,c` (up to 100) for a batch |
 | `GET /v1/extractions/{id}` | status, then the result |
 | `PATCH /v1/extractions/{id}/fields` | correct fields |
 | `GET /v1/extractions/{id}/export?format=json\|csv\|xlsx` | download the result |
@@ -25,7 +25,7 @@ curl -H "X-API-Key: $API_KEY" http://localhost:8000/v1/extractions/doc_...     #
 ```
 
 - **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
-- **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
+- **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. `dedupe=false` opts out: the upload is always a new extraction and is never matched later (the accounts app uses this so two accounts never share one). An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
 - **Results are polled.** Clients call `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
 - **API key.** One static key in `API__KEY`, sent as `X-API-Key`. See [Security and operations](#security-and-operations).
 
@@ -204,7 +204,7 @@ src/
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_tables.py         every table of the extraction service, for migrations
   api/                 the /v1 routes, the API key check, idempotency, /health
-  accounts/            the accounts app, run on its own (main.py): signup, login, members and roles
+  accounts/            the accounts app, run on its own (main.py): login, members and roles, account-scoped extractions
   document_types/      one package per document type, discovered at startup (__init__.py)
     invoice/           doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
     bank_statement/    doc_type.py, models, balance checks
@@ -250,7 +250,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. Docs are at `/docs`.
+`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the extraction service only over HTTP, at `ACCOUNTS_EXTRACTION__URL` with `ACCOUNTS_EXTRACTION__API_KEY` (the service's `API__KEY`). Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |
@@ -261,13 +261,25 @@ tests/unit/, tests/integration/
 | POST | `/api/members` | owner, admin (only the owner adds admins) |
 | PATCH | `/api/members/{user_id}` | owner: change a role |
 | DELETE | `/api/members/{user_id}` | owner; admins remove members only |
+| POST | `/api/extractions` | signed in: upload a file (`file`, `doc_type`) |
+| GET | `/api/extractions`, `/api/extractions/{id}` | signed in: this account's extractions |
+| PATCH | `/api/extractions/{id}/fields` | signed in: correct fields |
+| GET | `/api/extractions/{id}/export?format=` | signed in |
+| DELETE | `/api/extractions/{id}` | owner, admin |
+| GET | `/api/doc-types` | signed in |
 
 - **Tokens.** The access token is a 15-minute JWT that names the user. The user, role and account are read from the database on every request, so a role change or removal applies at once. Refresh tokens are random, stored hashed, rotate on every use, and a reused one revokes all of that user's sessions.
 - **Passwords** are Argon2id. Unknown emails take as long as wrong passwords, and both get the same message.
 - **Signup, login and refresh** are limited per IP (`ACCOUNTS_RATE_LIMIT__AUTH_REQUESTS_PER_MINUTE`, default 20).
-- **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET` (32+ random characters).
+- **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET` (32+ random characters) and `ACCOUNTS_EXTRACTION__API_KEY`.
 
-Still to come, in order: which account owns which extraction (a mapping kept in the accounts app, with document calls forwarded to the extraction service using its `API__KEY`), customer API keys and usage limits, moving the frontend over, then Razorpay.
+**Who owns which extraction.** The accounts database has an `extractions` table with one row per upload: the extraction id, the account, who uploaded it, the doc type, the filename and the file's hash. Every `/api/extractions` call checks that row first, and only then forwards to the extraction service. Responses are the extraction service's, plus `uploaded_by`.
+
+- **Another account's extraction answers 404**, exactly like an id that does not exist, so ids cannot be probed.
+- **Duplicates are per account.** The same file twice in one account returns the existing extraction (200); if that one failed, it is replaced by a fresh one. Two accounts uploading the same file each get their own, because the accounts app uploads with `dedupe=false`, so one account's corrections or delete never reach another's.
+- **Errors pass through.** A 4xx from the extraction service keeps its status and message. A 5xx, a timeout or a rejected key becomes 503, and `/health` shows the extraction service as a dependency.
+
+Still to come, in order: customer API keys and usage limits, moving the frontend over, then Razorpay.
 
 ## Changes from the base extraction code
 

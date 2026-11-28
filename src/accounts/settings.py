@@ -44,6 +44,16 @@ class RateLimitSettings(BaseModel):
     auth_requests_per_minute: int = 20
 
 
+class ExtractionServiceSettings(BaseModel):
+    """Where the extraction service is, and the key it expects (its API__KEY)."""
+
+    url: str = "http://localhost:8000"
+    api_key: SecretStr | None = None
+    timeout_seconds: float = 30.0
+    # Uploads larger than this are refused before they are forwarded.
+    max_upload_mb: int = 30
+
+
 class AccountsSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="ACCOUNTS_",
@@ -59,6 +69,7 @@ class AccountsSettings(BaseSettings):
     redis: RedisSettings = Field(default_factory=RedisSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
+    extraction: ExtractionServiceSettings = Field(default_factory=ExtractionServiceSettings)
 
     @model_validator(mode="after")
     def _require_secret_outside_development(self) -> AccountsSettings:
@@ -66,6 +77,8 @@ class AccountsSettings(BaseSettings):
             secret = self.auth.jwt_secret.get_secret_value()
             if secret == _DEV_SECRET or len(secret) < 32:
                 raise ValueError("ACCOUNTS_AUTH__JWT_SECRET must be set to a random value of at least 32 characters")
+            if self.extraction.api_key is None:
+                raise ValueError("ACCOUNTS_EXTRACTION__API_KEY must be set to the extraction service's API__KEY")
         return self
 
 

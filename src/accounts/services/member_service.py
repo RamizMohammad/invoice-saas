@@ -71,7 +71,7 @@ class MemberService:
         return [UserInfo.of(user) for user in await self._users.list_members(caller.account_id)]
 
     async def add(self, caller: Caller, request: AddMemberRequest) -> UserInfo:
-        _require(caller, Role.OWNER, Role.ADMIN)
+        require_role(caller, Role.OWNER, Role.ADMIN)
         if request.role == Role.ADMIN and caller.role is not Role.OWNER:
             raise ForbiddenError("Only the owner can add an admin.")
         check_password_length(request.password, self._settings)
@@ -92,7 +92,7 @@ class MemberService:
         return UserInfo.of(user)
 
     async def change_role(self, caller: Caller, user_id: str, request: ChangeRoleRequest) -> UserInfo:
-        _require(caller, Role.OWNER)
+        require_role(caller, Role.OWNER)
         target = await self._member(caller, user_id)
         if target["role"] == Role.OWNER:
             raise BadRequestError("The owner's role cannot be changed.")
@@ -103,7 +103,7 @@ class MemberService:
         return UserInfo.of(updated)
 
     async def remove(self, caller: Caller, user_id: str) -> None:
-        _require(caller, Role.OWNER, Role.ADMIN)
+        require_role(caller, Role.OWNER, Role.ADMIN)
         target = await self._member(caller, user_id)
         if target["role"] == Role.OWNER:
             raise BadRequestError("The owner cannot be removed.")
@@ -120,6 +120,6 @@ class MemberService:
         return target
 
 
-def _require(caller: Caller, *roles: Role) -> None:
+def require_role(caller: Caller, *roles: Role) -> None:
     if caller.role not in roles:
         raise ForbiddenError("Your role does not allow this action.")

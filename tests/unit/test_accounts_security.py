@@ -5,7 +5,7 @@ from pydantic import SecretStr
 
 from src.accounts.security.passwords import hash_password, verify_password
 from src.accounts.security.tokens import TokenService, hash_refresh_token
-from src.accounts.settings import AccountsAppSettings, AccountsSettings, AuthSettings
+from src.accounts.settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
 from src.common.config.settings import Environment
 from src.common.errors.exceptions import UnauthorizedError
 
@@ -43,7 +43,15 @@ def test_production_refuses_the_development_secret():
     production = AccountsAppSettings(environment=Environment.PRODUCTION)
     with pytest.raises(ValueError, match="ACCOUNTS_AUTH__JWT_SECRET"):
         AccountsSettings(_env_file=None, app=production)
-    AccountsSettings(_env_file=None, app=production, auth=AuthSettings(jwt_secret=SecretStr("a" * 48)))
+    secret = AuthSettings(jwt_secret=SecretStr("a" * 48))
+    with pytest.raises(ValueError, match="ACCOUNTS_EXTRACTION__API_KEY"):
+        AccountsSettings(_env_file=None, app=production, auth=secret)
+    AccountsSettings(
+        _env_file=None,
+        app=production,
+        auth=secret,
+        extraction=ExtractionServiceSettings(api_key=SecretStr("k" * 40)),
+    )
 
 
 def test_settings_read_their_own_prefix(monkeypatch):

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import Column, DateTime, ForeignKey, Index, MetaData, String, Table
+from sqlalchemy import Column, DateTime, ForeignKey, Index, MetaData, String, Table, text
 
 from src.common.db.metadata import NAMING
 
@@ -42,4 +42,22 @@ refresh_tokens = Table(
     Column("created_at", DateTime(timezone=True), nullable=False),
     Column("revoked_at", DateTime(timezone=True)),
     Column("replaced_by", String(40)),
+)
+
+# Which account owns which extraction. The extraction itself (file, status,
+# result) lives in the extraction service; this is only the ownership record.
+owned_extractions = Table(
+    "extractions",
+    metadata,
+    # The extraction service's id (doc_...).
+    Column("id", String(40), primary_key=True),
+    Column("account_id", String(40), ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
+    Column("uploaded_by", String(40), ForeignKey("users.id", ondelete="SET NULL")),
+    Column("doc_type", String(64), nullable=False),
+    Column("filename", String(255), nullable=False),
+    Column("sha256", String(64), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Index("ix_extractions_account_list", "account_id", text("id DESC")),
+    # The same file uploaded twice in one account is one extraction.
+    Index("uq_extractions_account_file", "account_id", "doc_type", "sha256", unique=True),
 )

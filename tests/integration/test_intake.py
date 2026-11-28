@@ -53,6 +53,26 @@ def test_identical_upload_returns_the_existing_document(api):
     assert count(api, "documents") == 1
 
 
+def test_dedupe_false_always_creates_a_new_extraction(api):
+    data = make_pdf("Invoice No: OWN-1")
+    shared = create(api, data).json()["id"]
+
+    first = create(api, data, dedupe=False)
+    second = create(api, data, dedupe=False)
+    assert first.status_code == second.status_code == 202
+    ids = {shared, first.json()["id"], second.json()["id"]}
+    assert len(ids) == 3
+    # A normal upload still finds the one deduplicated copy, never a private one.
+    assert create(api, data).json()["id"] == shared
+
+
+def test_list_by_ids(api):
+    a, _, c = (create(api, make_pdf(f"Invoice No: IDS-{n}")).json()["id"] for n in range(3))
+    listed = api.get("/v1/extractions", params={"ids": f"{a},{c},doc_missing"}).json()["items"]
+    assert [item["id"] for item in listed] == [c, a]
+    assert api.get("/v1/extractions", params={"ids": ",".join(["doc_x"] * 101)}).status_code == 400
+
+
 def test_type_is_sniffed_from_bytes_not_extension(api):
     fake = create(api, b"#!/bin/sh\necho not a pdf\n" * 10, filename="invoice.pdf")
     assert fake.status_code == 415

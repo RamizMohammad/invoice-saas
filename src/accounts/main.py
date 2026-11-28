@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
+from src.accounts.api.extractions import router as extractions_router  # noqa: E402
 from src.accounts.api.health import router as health_router  # noqa: E402
 from src.accounts.api.routes import account_router, auth_router  # noqa: E402
 from src.accounts.resources import AccountsResources  # noqa: E402
@@ -28,7 +29,8 @@ from src.common.middleware.request_context import RequestContextMiddleware  # no
 logger = logging.getLogger(__name__)
 
 DESCRIPTION = """
-Sign up, log in, and manage the members of an account.
+Sign up, log in, manage the members of an account, and work with the
+account's extractions (forwarded to the extraction service).
 
 Send the access token as `Authorization: Bearer <access_token>`. It lasts 15
 minutes; get a new one from `POST /api/auth/refresh`.
@@ -76,6 +78,7 @@ def create_app(settings: AccountsSettings | None = None, resources: AccountsReso
     app.include_router(health_router, tags=["Health"])
     app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
     app.include_router(account_router, prefix="/api", tags=["Account"])
+    app.include_router(extractions_router, prefix="/api", tags=["Extractions"])
     return app
 
 

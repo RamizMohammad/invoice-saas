@@ -59,6 +59,7 @@ services:
       ACCOUNTS_APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
       ACCOUNTS_DATABASE__HOST: postgres
       ACCOUNTS_REDIS__HOST: redis
+      ACCOUNTS_EXTRACTION__URL: http://api:8000
       LOG_LEVEL: INFO
     ports: ["8001:8001"]
     healthcheck:
@@ -68,6 +69,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      api: { condition: service_started }
     restart: unless-stopped
 
   worker:

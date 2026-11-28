@@ -49,14 +49,22 @@ class DocumentService:
         self._upload = upload_settings
         self._delete_hooks = list(delete_hooks)
 
-    async def upload(self, doc_type: str, data: bytes, filename: str | None) -> tuple[Document, bool]:
-        """Store a new document. Returns (document, is_duplicate)."""
+    async def upload(
+        self, doc_type: str, data: bytes, filename: str | None, *, dedupe: bool = True
+    ) -> tuple[Document, bool]:
+        """
+        Store a new document. Returns (document, is_duplicate).
+
+        With dedupe=False the file is always stored as a new document and is
+        never returned for a later identical upload. A caller that keeps its
+        own owners (the accounts app) uses this so two owners never share one.
+        """
         from src.extraction.registry import get_document_type
 
         RequestContext.set_function_type(f"{doc_type.upper()}-UPLOAD")
         validated = await validate_upload(data, self._upload, get_document_type(doc_type).mime_types)
 
-        existing = await self._documents.find_by_hash(doc_type, validated.sha256)
+        existing = await self._documents.find_by_hash(doc_type, validated.sha256) if dedupe else None
         if existing is not None:
             logger.info("Duplicate upload, returning existing | document=%s", existing["id"])
             return existing, True
@@ -76,6 +84,7 @@ class DocumentService:
                     "page_count": validated.page_count,
                     "sha256": validated.sha256,
                     "storage_key": storage_key,
+                    "deduplicated": dedupe,
                 },
             )
         except DuplicateError:
@@ -101,11 +110,19 @@ class DocumentService:
         return record
 
     async def list(
-        self, *, limit: int, doc_type: str | None, cursor: str | None, status: list[DocumentStatus] | None
+        self,
+        *,
+        limit: int,
+        doc_type: str | None,
+        cursor: str | None,
+        status: list[DocumentStatus] | None,
+        ids: list[str] | None = None,
     ) -> tuple[list[Document], str | None]:
         if cursor is not None and not cursor.startswith("doc_"):
             raise BadRequestError("Invalid cursor.")
-        records = await self._documents.list(limit=limit + 1, doc_type=doc_type, before_id=cursor, statuses=status)
+        records = await self._documents.list(
+            limit=limit + 1, doc_type=doc_type, before_id=cursor, statuses=status, ids=ids
+        )
         page, more = records[:limit], len(records) > limit
         return page, (page[-1]["id"] if more else None)
 

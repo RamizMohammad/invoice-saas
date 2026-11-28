@@ -15,12 +15,14 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.accounts.models.roles import AccountStatus
 from src.accounts.repositories.account_repository import AccountRepository
+from src.accounts.repositories.owned_extraction_repository import OwnedExtractionRepository
 from src.accounts.repositories.refresh_token_repository import RefreshTokenRepository
 from src.accounts.repositories.user_repository import UserRepository
 from src.accounts.resources import AccountsResources, get_accounts_resources
 from src.accounts.security.ratelimit import RateLimiter
 from src.accounts.security.tokens import TokenService
 from src.accounts.services.auth_service import AuthService
+from src.accounts.services.extraction_access import ExtractionAccessService
 from src.accounts.services.member_service import Caller, MemberService
 from src.common.errors.exceptions import ForbiddenError, UnauthorizedError
 
@@ -48,6 +50,10 @@ def get_member_service(resources: ResourcesDep) -> MemberService:
         users=UserRepository(database),
         refresh_tokens=RefreshTokenRepository(database),
     )
+
+
+def get_extraction_access(resources: ResourcesDep) -> ExtractionAccessService:
+    return ExtractionAccessService(owned=OwnedExtractionRepository(resources.database), client=resources.extraction)
 
 
 async def get_caller(
@@ -78,3 +84,4 @@ async def limit_auth_attempts(request: Request, resources: ResourcesDep) -> None
 AuthServiceDep = Annotated[AuthService, Depends(get_auth_service)]
 MemberServiceDep = Annotated[MemberService, Depends(get_member_service)]
 CurrentCaller = Annotated[Caller, Depends(get_caller)]
+ExtractionAccessDep = Annotated[ExtractionAccessService, Depends(get_extraction_access)]

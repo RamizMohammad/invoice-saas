@@ -183,13 +183,10 @@ def engines(*fakes: FakeEngine):
 def create(api, data: bytes, filename: str = "invoice.pdf", content_type: str = "application/pdf", **kwargs):
     """POST /v1/extractions with one file."""
     headers = kwargs.pop("headers", {})
-    doc_type = kwargs.pop("doc_type", "invoice")
-    return api.post(
-        "/v1/extractions",
-        headers=headers,
-        files={"file": (filename, data, content_type)},
-        data={"doc_type": doc_type},
-    )
+    form = {"doc_type": kwargs.pop("doc_type", "invoice")}
+    if "dedupe" in kwargs:
+        form["dedupe"] = str(kwargs.pop("dedupe")).lower()
+    return api.post("/v1/extractions", headers=headers, files={"file": (filename, data, content_type)}, data=form)
 
 
 def run_worker(api, document_id: str):
@@ -264,3 +261,67 @@ def login(client, email: str, password: str = PASSWORD) -> dict:
 
 def bearer(tokens: dict) -> dict[str, str]:
     return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
+# --------------------------------------------------------------------------
+# Both apps together: the accounts app forwarding to the extraction service
+# --------------------------------------------------------------------------
+
+SERVICE_KEY = "service-key-" + "x" * 32
+
+
+@pytest.fixture
+def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestClient]:
+    """
+    The accounts app, whose extraction client calls a real extraction app in
+    process. Both run on the accounts client's event loop. The extraction app
+    is reachable as `client.extraction_app` (for running the worker).
+    """
+    import httpx2
+
+    from src.accounts.extraction_client import ExtractionClient
+    from src.accounts.main import create_app as create_accounts_app
+    from src.accounts.resources import AccountsResources
+    from src.accounts.settings import (
+        AccountsAppSettings,
+        AccountsDatabaseSettings,
+        AccountsSettings,
+        ExtractionServiceSettings,
+    )
+    from src.common.config.settings import ApiSettings
+
+    with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:
+        extraction_app = create_app(
+            settings=Settings(
+                _env_file=None,
+                app=AppSettings(environment=Environment.TEST),
+                database=DatabaseSettings(**_database_settings(extraction_db)),
+                redis=REDIS,
+                storage=StorageSettings(local_root=str(tmp_path / "storage")),
+                api=ApiSettings(key=SecretStr(SERVICE_KEY)),
+            )
+        )
+        settings = AccountsSettings(
+            _env_file=None,
+            app=AccountsAppSettings(environment=Environment.TEST),
+            database=AccountsDatabaseSettings(**_database_settings(accounts_db)),
+            redis=REDIS,
+            extraction=ExtractionServiceSettings(url="http://extraction", api_key=SecretStr(SERVICE_KEY)),
+        )
+        resources = AccountsResources.from_settings(settings)
+        resources.extraction = ExtractionClient(settings.extraction, transport=httpx2.ASGITransport(app=extraction_app))
+        app = create_accounts_app(settings=settings, resources=resources)
+        with TestClient(app) as client:
+            extraction_resources = extraction_app.state.resources
+            client.portal.call(extraction_resources.open)
+            client.portal.call(resources.redis.flushdb)
+            client.extraction_app = extraction_app
+            try:
+                yield client
+            finally:
+                client.portal.call(extraction_resources.close)
+
+
+def run_platform_worker(client, extraction_id: str):
+    service = build_extraction_service(client.extraction_app.state.resources)
+    return client.portal.call(service.run, extraction_id)
