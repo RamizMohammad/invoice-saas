@@ -1,25 +1,37 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, slugOf, type DocTypeInfo, type DocTypePath } from "@/lib/api";
-import { DOC_TYPES_FALLBACK } from "@/lib/fields";
+import { api, type DocTypeInfo } from "@/lib/api";
+
+/** Shown until GET /api/doc-types answers. */
+export const DOC_TYPES_FALLBACK: Pick<
+  DocTypeInfo,
+  "name" | "label" | "description"
+>[] = [
+  {
+    name: "invoice",
+    label: "Invoice",
+    description: "GST invoices: supplier, buyer, totals, taxes and line items.",
+  },
+  {
+    name: "bank_statement",
+    label: "Bank statement",
+    description: "Account, period, balances and every transaction.",
+  },
+  {
+    name: "payment_advice",
+    label: "Payment advice",
+    description: "Payer, payee, UTR and settled invoices with TDS.",
+  },
+];
 
 /** GET /api/doc-types, cached for the session. */
-export function useDocTypes() {
+export function useDocTypes(enabled = true) {
   const q = useQuery({
     queryKey: ["doc-types"],
     queryFn: api.docTypes,
     staleTime: Infinity,
+    enabled,
   });
-  const items: Pick<DocTypeInfo, "name" | "label" | "path">[] =
-    q.data?.items ?? DOC_TYPES_FALLBACK;
-  const bySlug = (slug: DocTypePath) =>
-    q.data?.items.find((t) => slugOf(t) === slug);
+  const items = q.data?.items ?? DOC_TYPES_FALLBACK;
   const byName = (name: string) => q.data?.items.find((t) => t.name === name);
-  return { ...q, items, bySlug, byName };
-}
-
-export function useTemplates(docType?: string) {
-  return useQuery({
-    queryKey: ["templates", docType ?? "all"],
-    queryFn: () => api.templates.list(docType),
-  });
+  return { ...q, items, byName };
 }

@@ -1,305 +1,218 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { FileText, RefreshCw, Search, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { FileStack, Loader2, Search, ScanLine } from "lucide-react";
+import { Bear } from "@/components/bear/Bear";
+import { AppShell } from "@/components/brand/AppShell";
 import {
-  AppShell,
-  EmptyState,
-  ErrorNote,
+  GlassCard,
+  GradientButton,
   PageHeader,
-  inputClass,
-  selectClass,
-} from "@/components/fieldiq/AppShell";
-import { GhostButton, GradientButton } from "@/components/fieldiq/ui";
+  StatusBadge,
+} from "@/components/brand/ui";
+import { api } from "@/lib/api";
 import {
-  api,
-  errorMessage,
-  slugOf,
-  type DocTypePath,
-  type DocumentInfo,
-  type DocumentStatus,
-} from "@/lib/api";
-import {
-  STATUS_LABEL,
   formatBytes,
-  formatDate,
-  isDocTypePath,
-  statusClass,
+  headline,
+  inr,
+  needsReview,
+  relativeTime,
+  totalOf,
 } from "@/lib/fields";
 import { useDocTypes } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
-const STATUSES = Object.keys(STATUS_LABEL) as DocumentStatus[];
-
 export const Route = createFileRoute("/documents/")({
-  validateSearch: (
-    s: Record<string, unknown>,
-  ): { type?: DocTypePath; status?: DocumentStatus } => ({
-    ...(isDocTypePath(s["type"]) ? { type: s["type"] } : {}),
-    ...(STATUSES.includes(s["status"] as DocumentStatus)
-      ? { status: s["status"] as DocumentStatus }
-      : {}),
-  }),
-  head: () => ({
-    meta: [
-      { title: "Documents — FieldIQ" },
-      {
-        name: "description",
-        content: "Your uploaded documents and their extraction status.",
-      },
-    ],
-  }),
-  component: Documents,
+  head: () => ({ meta: [{ title: "Documents · Bear Docs" }] }),
+  component: () => (
+    <AppShell>
+      <Documents />
+    </AppShell>
+  ),
 });
 
 function Documents() {
-  const search = Route.useSearch();
-  const navigate = Route.useNavigate();
-  const type = search.type ?? "invoices";
-  const docTypes = useDocTypes();
-  const queryClient = useQueryClient();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState<string | null>(null);
+  const types = useDocTypes();
+  const [docType, setDocType] = useState<string>("");
+  const [query, setQuery] = useState("");
 
   const list = useInfiniteQuery({
-    queryKey: ["documents", type, search.status ?? "all"],
+    queryKey: ["extractions", "list", docType],
     queryFn: ({ pageParam }) =>
-      api
-        .documents(type)
-        .list({
-          limit: 25,
-          ...(pageParam ? { cursor: pageParam } : {}),
-          ...(search.status ? { status: search.status } : {}),
-        }),
-    initialPageParam: "",
+      api.extractions.list({
+        limit: 25,
+        cursor: pageParam,
+        doc_type: docType || undefined,
+      }),
+    initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
-    // Keep refreshing while something is queued or running.
     refetchInterval: (q) =>
       q.state.data?.pages.some((p) =>
-        p.items.some((d) => d.status === "queued" || d.status === "processing"),
+        p.items.some((e) => e.status === "queued" || e.status === "processing"),
       )
         ? 3000
         : false,
   });
-  const docs = (list.data?.pages.flatMap((p) => p.items) ?? []).filter((d) =>
-    d.filename.toLowerCase().includes(text.trim().toLowerCase()),
-  );
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: ["documents", type] });
 
-  const act = async (doc: DocumentInfo, what: "extract" | "delete") => {
-    if (
-      what === "delete" &&
-      !window.confirm(
-        `Delete “${doc.filename}” and its extraction results? Usage records are kept.`,
-      )
-    )
-      return;
-    setBusy(doc.id);
-    try {
-      if (what === "delete") {
-        await api.documents(type).remove(doc.id);
-        toast.success("Document deleted");
-      } else {
-        const r = await api.documents(type).extract(doc.id);
-        toast.success(
-          r.already_queued ? "Already queued" : "Extraction queued",
-        );
-      }
-      refresh();
-    } catch (e) {
-      toast.error(errorMessage(e));
-    } finally {
-      setBusy(null);
-    }
-  };
+  const items = useMemo(() => {
+    const all = list.data?.pages.flatMap((p) => p.items) ?? [];
+    const q = query.trim().toLowerCase();
+    if (!q) return all;
+    return all.filter((e) =>
+      [e.file.filename, headline(e.result?.fields) ?? "", e.id].some((s) =>
+        s.toLowerCase().includes(q),
+      ),
+    );
+  }, [list.data, query]);
 
   return (
-    <AppShell>
+    <>
       <PageHeader
         title="Documents"
-        description="Every document you uploaded, newest first."
+        subtitle="Everything your team and your API keys have sent the bear."
         actions={
           <Link to="/extract">
-            <GradientButton className="py-2">New extraction</GradientButton>
+            <GradientButton>
+              <ScanLine className="h-4 w-4" /> New extraction
+            </GradientButton>
           </Link>
         }
       />
 
-      <div className="mb-6 flex flex-wrap items-center gap-3">
-        <div
-          className="glass flex flex-wrap gap-1 rounded-full p-1"
-          role="tablist"
-          aria-label="Document type"
-        >
-          {docTypes.items.map((t) => {
-            const slug = slugOf(t);
-            return (
-              <button
-                key={slug}
-                role="tab"
-                aria-selected={slug === type}
-                onClick={() => navigate({ search: { ...search, type: slug } })}
-                className={cn(
-                  "rounded-full px-4 py-1.5 text-sm transition",
-                  slug === type
-                    ? "bg-secondary font-semibold text-secondary-foreground"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-        <select
-          aria-label="Status"
-          value={search.status ?? ""}
-          onChange={(e) =>
-            navigate({
-              search: {
-                ...(search.type ? { type: search.type } : {}),
-                ...(e.target.value
-                  ? { status: e.target.value as DocumentStatus }
-                  : {}),
-              },
-            })
-          }
-          className={selectClass}
-        >
-          <option value="">All statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>
-              {STATUS_LABEL[s]}
-            </option>
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <div className="flex rounded-full border border-white/10 bg-white/[0.04] p-1 text-sm">
+          {[{ name: "", label: "All" }, ...types.items].map((t) => (
+            <button
+              key={t.name}
+              onClick={() => setDocType(t.name)}
+              className={cn(
+                "rounded-full px-4 py-1.5 font-medium transition",
+                docType === t.name
+                  ? "bg-secondary text-secondary-foreground"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
           ))}
-        </select>
-        <label className="relative min-w-48 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        </div>
+        <label className="relative ml-auto w-full sm:w-72">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Filter loaded documents by file name"
-            aria-label="Filter by file name"
-            className={cn(inputClass, "pl-9")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search file or invoice number"
+            aria-label="Search documents"
+            className="w-full rounded-full border border-white/10 bg-white/[0.04] py-2 pl-10 pr-4 text-sm outline-none focus:border-accent/50"
           />
         </label>
-        <GhostButton className="py-2" onClick={refresh} aria-label="Refresh">
-          <RefreshCw className="h-4 w-4" />
-        </GhostButton>
       </div>
 
-      <ErrorNote error={list.error} />
-      {list.isPending ? (
-        <div className="space-y-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="glass h-16 animate-pulse rounded-xl" />
-          ))}
-        </div>
-      ) : docs.length === 0 ? (
-        <EmptyState
-          title={text ? "No loaded document matches" : "No documents yet"}
-        >
-          {!text && (
-            <Link to="/extract" className="underline underline-offset-4">
-              Upload your first document
-            </Link>
-          )}
-        </EmptyState>
-      ) : (
-        <div className="relative glass overflow-x-auto rounded-2xl">
-          <table className="w-full min-w-[640px] text-sm">
-            <thead>
-              <tr className="border-b border-border text-left font-mono text-xs uppercase tracking-widest text-muted-foreground">
-                <th className="px-4 py-3">File</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Pages</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Uploaded</th>
-                <th className="px-4 py-3">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {docs.map((d) => (
-                <tr
-                  key={d.id}
-                  className="border-b border-border/50 last:border-0 hover:bg-foreground/5"
-                >
-                  <td className="px-4 py-3">
-                    <Link
-                      to="/documents/$type/$id"
-                      params={{ type, id: d.id }}
-                      className="flex items-center gap-2 font-semibold hover:underline"
-                    >
-                      <FileText className="h-4 w-4 shrink-0 text-accent" />
-                      <span className="max-w-xs truncate">{d.filename}</span>
-                    </Link>
-                    <span className="text-xs text-muted-foreground">
-                      {formatBytes(d.size_bytes)}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                        statusClass(d.status),
-                      )}
-                      title={d.error?.message}
-                    >
-                      {STATUS_LABEL[d.status]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">{d.page_count}</td>
-                  <td className="px-4 py-3 capitalize">{d.source}</td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {formatDate(d.created_at)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex justify-end gap-1">
-                      <button
-                        disabled={
-                          busy === d.id ||
-                          d.status === "queued" ||
-                          d.status === "processing"
-                        }
-                        onClick={() => act(d, "extract")}
-                        className="rounded-full px-3 py-1 text-xs font-semibold hover:bg-foreground/15 disabled:opacity-40"
-                      >
-                        {d.status === "uploaded" ? "Extract" : "Re-extract"}
-                      </button>
-                      <button
-                        disabled={busy === d.id}
-                        onClick={() => act(d, "delete")}
-                        aria-label={`Delete ${d.filename}`}
-                        className="grid h-7 w-7 place-items-center rounded-full hover:bg-destructive disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </td>
+      <GlassCard className="overflow-hidden p-0">
+        {list.isLoading ? (
+          <div className="grid place-items-center py-20">
+            <Loader2 className="h-6 w-6 animate-spin text-accent" />
+          </div>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center px-6 py-16 text-center">
+            <Bear
+              pose={query ? "review" : "upload"}
+              say={query ? "Nothing by that name…" : "Nothing here yet."}
+              bubble="right"
+              glow={false}
+              className="w-32"
+            />
+            <p className="mt-6 text-muted-foreground">
+              {query
+                ? "Try another search."
+                : "Upload a document and it shows up here."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[44rem] text-sm">
+              <thead>
+                <tr className="border-b hairline text-left font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
+                  <th className="px-6 py-3 font-normal">Document</th>
+                  <th className="px-3 py-3 font-normal">Type</th>
+                  <th className="px-3 py-3 text-right font-normal">Amount</th>
+                  <th className="px-3 py-3 font-normal">Status</th>
+                  <th className="px-6 py-3 text-right font-normal">Added</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {items.map((e) => {
+                  const total = totalOf(e.result?.fields);
+                  return (
+                    <tr
+                      key={e.id}
+                      className="group transition hover:bg-white/[0.03]"
+                    >
+                      <td className="px-6 py-3.5">
+                        <Link
+                          to="/documents/$id"
+                          params={{ id: e.id }}
+                          className="flex items-center gap-3"
+                        >
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/[0.06]">
+                            <FileStack className="h-4 w-4 text-accent" />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium group-hover:text-accent">
+                              {headline(e.result?.fields) ?? e.file.filename}
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {e.file.filename} · {e.file.page_count} page
+                              {e.file.page_count === 1 ? "" : "s"} ·{" "}
+                              {formatBytes(e.file.size_bytes)}
+                            </span>
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="px-3 py-3.5 text-muted-foreground">
+                        {types.byName(e.doc_type)?.label ?? e.doc_type}
+                      </td>
+                      <td className="px-3 py-3.5 text-right font-mono">
+                        {total !== null ? inr(total) : "—"}
+                      </td>
+                      <td className="px-3 py-3.5">
+                        {needsReview(e) ? (
+                          <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold ring-1 ring-gold/30">
+                            Needs review
+                          </span>
+                        ) : (
+                          <StatusBadge
+                            status={e.status}
+                            reviewed={e.result?.reviewed}
+                          />
+                        )}
+                      </td>
+                      <td className="px-6 py-3.5 text-right text-muted-foreground">
+                        {relativeTime(e.created_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </GlassCard>
+
       {list.hasNextPage && (
-        <div className="mt-6 text-center">
-          <GhostButton
-            disabled={list.isFetchingNextPage}
+        <div className="mt-6 flex justify-center">
+          <button
             onClick={() => list.fetchNextPage()}
+            disabled={list.isFetchingNextPage}
+            className="inline-flex items-center gap-2 rounded-full border border-white/15 px-5 py-2 text-sm font-semibold hover:bg-white/10"
           >
-            {list.isFetchingNextPage ? "Loading…" : "Load more"}
-          </GhostButton>
+            {list.isFetchingNextPage && (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            )}{" "}
+            Load more
+          </button>
         </div>
       )}
-      <p className="mt-4 text-xs text-muted-foreground">
-        The file-name filter searches the documents loaded on this page; the API
-        has no server-side search.
-      </p>
-    </AppShell>
+    </>
   );
 }

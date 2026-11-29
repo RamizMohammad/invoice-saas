@@ -7,7 +7,10 @@ import {
   errorMessage,
   getTokens,
   setTokens,
+  uploadAndWait,
+  type Extraction,
 } from "@/lib/api";
+import { needsReview } from "@/lib/fields";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -21,40 +24,77 @@ const tokens = (n: number) => ({
   expires_in: 900,
 });
 
+const extraction = (
+  status: Extraction["status"],
+  confidence = 0.97,
+): Extraction => ({
+  id: "doc_1",
+  object: "extraction",
+  doc_type: "invoice",
+  status,
+  file: {
+    filename: "bill.pdf",
+    content_type: "application/pdf",
+    size_bytes: 10,
+    page_count: 1,
+  },
+  created_at: "2026-11-30T00:00:00Z",
+  updated_at: "2026-11-30T00:00:00Z",
+  result:
+    status === "completed"
+      ? {
+          extraction_id: "ext_1",
+          status: "SUCCESS",
+          engine: "lightocr",
+          model_version: "light-ocr+gemini",
+          extracted_at: "2026-11-30T00:00:01Z",
+          reviewed: false,
+          revision: 0,
+          warnings: [],
+          fields: {
+            "invoice.invoice_number": {
+              value: "INV-1",
+              confidence,
+              source: "model",
+            },
+          },
+          line_items: [],
+        }
+      : null,
+  error: null,
+});
+
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.useRealTimers();
   setTokens(null);
 });
 
 describe("api client", () => {
-  it("defaults to the local backend", () => {
-    expect(API_URL).toBe("http://localhost:8000");
+  it("defaults to the local accounts app", () => {
+    expect(API_URL).toBe("http://localhost:8001");
   });
 
   it("raises the backend error envelope as ApiError", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      json(404, {
+      json(402, {
         error: {
-          code: "not_found",
-          message: "Invoice not found.",
+          code: "usage_limit_reached",
+          message: "Plan used up.",
           request_id: "r1",
         },
       }),
     );
     setTokens(tokens(1));
-
-    const err = await api
-      .documents()
-      .get("doc_1")
-      .catch((e: unknown) => e);
-
+    const err = await api.extractions.get("doc_1").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
     expect(err).toMatchObject({
-      status: 404,
-      code: "not_found",
-      message: "Invoice not found.",
+      status: 402,
+      code: "usage_limit_reached",
+      message: "Plan used up.",
       requestId: "r1",
     });
+    expect(errorMessage(err)).toBe("Plan used up.");
   });
 
   it("sends the bearer token, refreshes once on 401 and retries", async () => {
@@ -62,53 +102,97 @@ describe("api client", () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        json(401, {
-          error: { code: "unauthorized", message: "Token expired." },
-        }),
+        json(401, { error: { code: "unauthorized", message: "expired" } }),
       )
       .mockResolvedValueOnce(json(200, tokens(2)))
       .mockResolvedValueOnce(json(200, { items: [], next_cursor: null }));
 
-    const list = await api.documents().list();
+    const list = await api.extractions.list({ limit: 5, doc_type: "invoice" });
 
     expect(list.items).toEqual([]);
-    const calls = fetchMock.mock.calls.map(([url, init]) => [
-      String(url),
-      (init?.headers as Record<string, string> | undefined)?.["Authorization"],
-    ]);
-    expect(calls).toEqual([
-      [`${API_URL}/api/invoices`, "Bearer access-1"],
-      [`${API_URL}/api/auth/refresh`, undefined],
-      [`${API_URL}/api/invoices`, "Bearer access-2"],
-    ]);
-    expect(getTokens()?.refresh_token).toBe("refresh-token-number-2");
+    const [first, refresh, retry] = fetchMock.mock.calls;
+    expect(String(first?.[0])).toBe(
+      `${API_URL}/api/extractions?limit=5&doc_type=invoice`,
+    );
+    expect(
+      (first?.[1]?.headers as Record<string, string>)["Authorization"],
+    ).toBe("Bearer access-1");
+    expect(String(refresh?.[0])).toBe(`${API_URL}/api/auth/refresh`);
+    expect(
+      (retry?.[1]?.headers as Record<string, string>)["Authorization"],
+    ).toBe("Bearer access-2");
+    expect(getTokens()?.access_token).toBe("access-2");
   });
 
-  it("clears the session when the refresh token is rejected", async () => {
+  it("uploads as multipart with the document type", async () => {
+    setTokens(tokens(1));
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(json(202, extraction("queued")));
+    await api.extractions.upload(
+      new File(["%PDF"], "bill.pdf", { type: "application/pdf" }),
+      "bank_statement",
+    );
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(`${API_URL}/api/extractions`);
+    expect(init?.method).toBe("POST");
+    const body = init?.body as FormData;
+    expect(body.get("doc_type")).toBe("bank_statement");
+    expect((body.get("file") as File).name).toBe("bill.pdf");
+  });
+
+  it("sends corrections with the revision", async () => {
+    setTokens(tokens(1));
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(json(200, extraction("completed")));
+    await api.extractions.correct("doc_1", {
+      fields: { "invoice.invoice_number": "INV-2" },
+      revision: 3,
+    });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(`${API_URL}/api/extractions/doc_1/fields`);
+    expect(init?.method).toBe("PATCH");
+    expect(JSON.parse(String(init?.body))).toEqual({
+      fields: { "invoice.invoice_number": "INV-2" },
+      revision: 3,
+    });
+  });
+
+  it("logs in, stores the tokens and logs out", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json(200, tokens(7)))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await api.auth.login("a@b.in", "secret-password");
+    expect(getTokens()?.access_token).toBe("access-7");
+    await api.auth.logout();
+    expect(getTokens()).toBeNull();
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe(
+      `${API_URL}/api/auth/logout`,
+    );
+  });
+
+  it("polls an upload until it is done", async () => {
+    vi.useFakeTimers();
     setTokens(tokens(1));
     vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        json(401, {
-          error: { code: "unauthorized", message: "Token expired." },
-        }),
-      )
-      .mockResolvedValueOnce(
-        json(401, {
-          error: { code: "unauthorized", message: "Refresh token revoked." },
-        }),
-      );
-
-    await expect(api.me()).rejects.toMatchObject({ status: 401 });
-    expect(getTokens()).toBeNull();
+      .mockResolvedValueOnce(json(202, extraction("queued")))
+      .mockResolvedValueOnce(json(200, extraction("processing")))
+      .mockResolvedValueOnce(json(200, extraction("completed")));
+    const seen: string[] = [];
+    const pending = uploadAndWait(new File(["x"], "bill.pdf"), {
+      onStatus: (s) => seen.push(s),
+    });
+    await vi.runAllTimersAsync();
+    const done = await pending;
+    expect(done.status).toBe("completed");
+    expect(seen).toEqual(["queued", "processing", "completed"]);
   });
 
-  it("formats validation details readably", () => {
-    const err = new ApiError(
-      422,
-      "validation_error",
-      "The request failed validation.",
-      [{ loc: ["body", "email"], msg: "value is not a valid email address" }],
-    );
-    expect(errorMessage(err)).toBe("email: value is not a valid email address");
+  it("flags extractions with low-confidence fields for review", () => {
+    expect(needsReview(extraction("completed", 0.5))).toBe(true);
+    expect(needsReview(extraction("completed", 0.95))).toBe(false);
+    expect(needsReview(extraction("processing"))).toBe(false);
   });
 });
