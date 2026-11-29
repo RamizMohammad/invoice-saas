@@ -1,6 +1,8 @@
-# Extraction Service
+# Bear Docs
 
-A document extraction API built with FastAPI: upload an invoice, bank statement or payment advice, and get back structured fields with a confidence score for each. A worker does the extraction (in-house OCR model first, Gemini as fallback); the API stores the file, queues the job and serves the result.
+Document extraction for CAs, startups and small finance teams that don't run much infrastructure. Upload an invoice, bank statement or payment advice from the **web panel**, or send it from your own software with an **API key**, and get back structured fields with a confidence score for each. The whole stack idles under 1 GB of RAM (see [Memory](#memory)).
+
+A worker does the extraction: [light-ocr](https://github.com/arcships/light-ocr) reads the pages locally and Gemini structures the text, with Gemini vision as the fallback for scans OCR can't read (see [light-ocr](#light-ocr)). The API stores the file, queues the job and serves the result.
 
 The extraction service is the same for every caller: there are no users, accounts or tenants in it. People live in a separate **accounts app** (`src/accounts/`, its own process and database) that handles signup, login and roles, and will later own documents, customer API keys, usage limits and billing by calling the extraction service over HTTP (see [Accounts app](#accounts-app)). The earlier multi-tenant version is kept on the `saas-full` branch.
 
@@ -48,7 +50,7 @@ POST /v1/extractions ──► queued ──worker──► processing ──►
 5. Date normalisation, charges, transport and line items.
 6. Status: `SUCCESS`, `PARTIAL_SUCCESS` (items or FS failed, listed in `warnings`) or `ERROR` (the document is `failed` with `error.code`).
 
-**Engines** are tried in `EXTRACTION__ENGINE_ORDER`. The in-house model goes first when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
+**Engines** are tried in `EXTRACTION__ENGINE_ORDER` (default `["lightocr", "inhouse", "gemini"]`; unconfigured ones are skipped). light-ocr goes first when `LIGHTOCR__URL` is set and Gemini is configured (see [light-ocr](#light-ocr)). The in-house model is next when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
 
 **Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
 
@@ -153,11 +155,13 @@ curl localhost:8000/health
 curl localhost:8001/health
 ```
 
-The stack has nine services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
+The stack has eleven services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
 
 - `api` serves the extraction service on :8000.
 - `accounts` serves the accounts app on :8001.
 - `worker` is the arq worker that consumes the job queue.
+- `lightocr` is the light-ocr sidecar (`services/lightocr`), reached only by the worker.
+- `frontend` is the Bear Docs web panel on :8080 (`frontend/`).
 - `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
 - `migrate` applies both apps' migrations and exits.
 - `s3` is local S3-compatible storage on :8333.
@@ -176,9 +180,50 @@ uvicorn src.accounts.main:app --reload --port 8001
 arq src.worker.WorkerSettings
 ```
 
-## Frontend
+## light-ocr
 
-`frontend/` is the FieldIQ web app. It was built for the earlier multi-tenant API (login, `/api/invoices/...`, billing pages) and has not been moved to `/v1` yet, so its login and dashboard pages do not work against this backend. `docker compose up` still starts its dev server on :8080.
+[light-ocr](https://github.com/arcships/light-ocr) (PP-OCRv6 on ONNX Runtime, Apache-2.0) runs as a sidecar, `services/lightocr`: the upstream `light-ocr-server` (vendored, see its `NOTICE`) on the `@arcships/light-ocr` npm package. The `lightocr` engine (`src/extraction/engines/lightocr.py`) works like this:
+
+1. **Pages.** PDFs are rendered with PyMuPDF at `LIGHTOCR__PDF_DPI` (200). JPEG and PNG pass through; other images become PNG.
+2. **OCR.** Each page goes to `POST /api/v1/ocr`. Pages share one semaphore per worker process (`LIGHTOCR__CONCURRENCY`, matching the sidecar's `QUEUE_CAPACITY`), and a busy sidecar (429) is retried with backoff.
+3. **Layout text.** Lines are grouped into rows and placed in columns, so tables keep their shape.
+4. **Structuring.** The text goes to the document type's own Gemini engine (same prompts, schemas and JSON repair) as `text/plain`: a text call instead of a vision call.
+5. **Grounding.** Every returned value is looked up in the OCR lines. Found, it scores that line's OCR confidence; not found, 0.55. Invoice paths are mapped to the output fields (`invoice_output_path`).
+
+**Hand-offs to the next engine** (Gemini reading the file itself):
+
+- the sidecar errors or stays busy past 45 s;
+- there are more than `LIGHTOCR__MAX_PAGES` (15) pages;
+- no text is found, or the mean OCR confidence is below `LIGHTOCR__MIN_OCR_CONFIDENCE` (0.6);
+- the mean grounding score is below `LIGHTOCR__MIN_CONFIDENCE` (0.75).
+
+Spreadsheets skip OCR and go straight to the text call. The model loads in the sidecar's child process on the first page (about one second) and that process exits after `IDLE_UNLOAD_SECONDS` (120) without work, because ONNX Runtime keeps its ~320 MB after `close()`.
+
+Measured here: a one-page invoice PDF completes in about 3 seconds end to end. A deliberately blurred scan was refused by light-ocr (`lightocr_unreadable`) and read by the vision fallback.
+
+## Web panel
+
+`frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the accounts app only (`VITE_API_URL`, default `http://localhost:8001`). The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
+
+## Memory
+
+Measured on the full stack running natively (PSS per service, so shared pages are counted once), with the compose settings: Postgres `shared_buffers=64MB`, Redis `maxmemory 64mb`, `WORKER__MAX_JOBS=2`, `MALLOC_ARENA_MAX=2`, and the production frontend server.
+
+| State | extraction API | worker | accounts | light-ocr | frontend | Postgres | Redis | **Total** |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Cold idle | 99 | 91 | 79 | 30 | 59 | 50 | 5 | **413 MB** |
+| Idle, 2 min after work (model unloaded) | 107 | 172 | 84 | 43 | 58 | 66 | 5 | **535 MB** |
+| Right after work (model still loaded) | 115 | 190 | 81 | 416 | 52 | 61 | 5 | **~920 MB** |
+| Peak: 12 three-page PDFs at once | 102 | 488 | 82 | 418 | 52 | 64 | 5 | **1.21 GB** |
+
+What keeps it there:
+
+- **light-ocr unloads.** The model is unloaded after `IDLE_UNLOAD_SECONDS`; raise that for faster first pages, lower it for a smaller footprint.
+- **The API never extracts.** It checks for a configured engine from settings (`configured_engine_names`) and imports the invoice pipeline lazily, so OpenCV and the Gemini SDK stay out of it (about 45 MB saved).
+- **The worker trims.** After each job it returns freed memory to the OS (`src/common/memory.py`); 300 DPI QR scans otherwise leave it at 300 MB or more.
+- **Peak follows concurrency.** It is set mostly by `WORKER__MAX_JOBS`, since each job's QR scan holds large page images. Scale with more workers on bigger machines.
+
+The local `s3` container (SeaweedFS) was not part of these measurements. On a small server, use `STORAGE__BACKEND=local` or an external bucket (R2, S3, GCS) instead.
 
 ## Tests and lint
 
@@ -186,6 +231,8 @@ arq src.worker.WorkerSettings
 docker compose up -d postgres redis   # integration tests use real Postgres and Redis
 pytest                             # unit tests always; integration tests skip if those are down
 ruff check . && ruff format --check .
+(cd services/lightocr && npm install && npm test)   # real model: lazy load, OCR, idle unload, errors
+(cd frontend && npm install && npm test && npx tsc --noEmit)
 ```
 
 Integration tests run each app's migrations once into a template database, copy it for every test, and use Redis DB 15. Point them at another server with `TEST_POSTGRES_HOST`, `TEST_POSTGRES_PORT`, `TEST_POSTGRES_USER`, `TEST_POSTGRES_PASSWORD` and `TEST_REDIS_HOST`.
@@ -211,7 +258,8 @@ src/
     payment_advice/    doc_type.py, models, total checks
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
-    engines/           ExtractionEngine contract, in-house HTTP engine, fallback router, canned load-test engine
+    engines/           ExtractionEngine contract, light-ocr engine, in-house HTTP engine, fallback router,
+                       slots (engine order from settings), canned load-test engine
     generic/           schema-driven types: format layer (Excel/CSV), Gemini schema from the model, extractor
     registry.py        DocumentTypeSpec registry: name, extractor, result schema, formats
     models/public.py   the extraction resource the API returns
@@ -229,9 +277,12 @@ src/
     india/             GSTIN checksum and date normalisation, shared by every type
     security/          PII redaction for logs, AES-GCM encryption at rest
     logging_config.py  ported from the base project
+    memory.py          gives freed memory back to the OS after each worker job
     resources.py       owns every connection (and the cipher)
 migrations/extraction/  Alembic history of the extraction database
 migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
+services/lightocr/     light-ocr sidecar (Node): vendored light-ocr-server, model loaded on demand
+frontend/              Bear Docs web panel (TanStack Start, React, Tailwind)
 scripts/loadtest.py    load test through the /v1 API
 .github/workflows/     CI
 tests/unit/, tests/integration/

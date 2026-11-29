@@ -46,12 +46,16 @@ class ExtractionService:
         storage: StorageBackend,
         queue: JobQueue,
         extractor_for: Callable[[str], Extractor],
+        engines_configured: Callable[[str], bool] | None = None,
     ) -> None:
         self._documents = documents
         self._extractions = extractions
         self._storage = storage
         self._queue = queue
         self._extractor_for = extractor_for
+        # The API only needs to know an engine exists; building the extractor there would load
+        # OpenCV, the Gemini SDK and a Vertex client into a process that never extracts.
+        self._engines_configured = engines_configured or (lambda doc_type: bool(extractor_for(doc_type).engine_names))
 
     # ------------------------------------------------------------------
     # API side
@@ -61,7 +65,7 @@ class ExtractionService:
         """Queue an extraction of `document`. Returns (document, job_id, already_queued)."""
         doc_type, document_id = document["doc_type"], document["id"]
         RequestContext.set_function_type(f"{doc_type.upper()}-EXTRACT")
-        if not self._extractor_for(doc_type).engine_names:
+        if not self._engines_configured(doc_type):
             raise ServiceUnavailableError("No extraction engine is configured.")
 
         record = await self._documents.queue_for_extraction(document_id, {})

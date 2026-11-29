@@ -34,11 +34,10 @@ from src.common.config.settings import Settings
 from src.common.errors.classify import classify_exception
 from src.common.india.dates import normalize_date
 from src.common.india.gstin import fix_gstin_checksum, is_valid_gstin
-from src.common.llm.gemini import CostCalculator, GeminiClient, schema_to_prompt_string
+from src.common.llm.gemini import schema_to_prompt_string
 from src.extraction.engines.base import EngineOutput, EngineRequest
-from src.extraction.engines.canned import CannedEngine
-from src.extraction.engines.inhouse import InHouseEngine
-from src.extraction.engines.router import AllEnginesFailedError, EngineRouter, EngineSlot
+from src.extraction.engines.router import AllEnginesFailedError, EngineRouter
+from src.extraction.engines.slots import build_engine_slots
 from src.extraction.generic.engine import GeminiSchemaEngine
 from src.extraction.generic.formats import to_engine_input
 from src.extraction.generic.schema import coerce, gemini_schema
@@ -301,30 +300,18 @@ def build_schema_extractor_factory(
         )
 
     def factory(settings: Settings) -> SchemaExtractor:
-        slots: list[EngineSlot] = []
-        for name in settings.extraction.engine_order:
-            if name == "inhouse" and settings.inhouse.enabled:
-                slots.append(
-                    EngineSlot(
-                        InHouseEngine(settings.inhouse),
-                        timeout_seconds=settings.inhouse.timeout_seconds,
-                        min_confidence=settings.inhouse.min_confidence,
-                    )
-                )
-            elif name == "gemini" and settings.gemini.enabled:
-                engine = GeminiSchemaEngine(
-                    GeminiClient(settings.gemini),
-                    CostCalculator(settings.gemini),
-                    doc_type=doc_type,
-                    prompt=prompt,
-                    response_schema=response_schema,
-                    application=settings.app.name,
-                    environment=settings.app.environment,
-                )
-                slots.append(EngineSlot(engine, timeout_seconds=settings.gemini.timeout_seconds))
-            elif name == "loadtest" and not settings.app.is_production:
-                delay = settings.extraction.loadtest_delay_seconds
-                slots.append(EngineSlot(CannedEngine(delay), timeout_seconds=60))
+        slots = build_engine_slots(
+            settings,
+            lambda client, cost: GeminiSchemaEngine(
+                client,
+                cost,
+                doc_type=doc_type,
+                prompt=prompt,
+                response_schema=response_schema,
+                application=settings.app.name,
+                environment=settings.app.environment,
+            ),
+        )
         return SchemaExtractor(
             doc_type=doc_type,
             router=EngineRouter(slots),

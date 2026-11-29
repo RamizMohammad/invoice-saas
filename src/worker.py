@@ -26,6 +26,7 @@ from arq import cron  # noqa: E402
 from src.api.idempotency import IdempotencyRepository  # noqa: E402
 from src.common.config.settings import get_settings  # noqa: E402
 from src.common.context.request_context import RequestContext  # noqa: E402
+from src.common.memory import release_memory  # noqa: E402
 from src.common.queue.redis_queue import arq_redis_settings  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
 from src.document_types import load_document_types  # noqa: E402
@@ -67,6 +68,7 @@ async def on_job_end(ctx: dict[str, Any]) -> None:
     token = ctx.pop("context_token", None)
     if token is not None:
         RequestContext.end(token)
+    release_memory()
 
 
 async def extract_document(ctx: dict[str, Any], document_id: str, trace_id: str | None = None) -> str | None:

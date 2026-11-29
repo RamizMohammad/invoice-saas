@@ -1,9 +1,10 @@
-# Local stack: API, accounts app, worker, PostgreSQL, Redis, S3-compatible storage and the frontend.
+# Bear Docs stack: extraction API, accounts app, worker, light-ocr sidecar, PostgreSQL, Redis,
+# S3-compatible storage and the web panel. Idles under 1 GB of RAM (README, "Memory").
 #   cp .env.example .env
 #   docker compose up --build
 #   curl localhost:8000/health          (extraction service)
 #   curl localhost:8001/health          (accounts app)
-#   open http://localhost:8080          (frontend dev server, frontend/)
+#   open http://localhost:8080          (Bear Docs web panel, frontend/)
 #
 # Credentials come from .env. Compose only points the apps at the containers'
 # host names.
@@ -18,7 +19,12 @@ x-app-env: &app-env
   STORAGE__ENDPOINT_URL: http://s3:8333
   LOG_LEVEL: INFO
   # Load testing without Gemini: EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up
-  EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["inhouse","gemini"]}
+  EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["lightocr","inhouse","gemini"]}
+  # light-ocr sidecar (services/lightocr): local OCR, then a text-only Gemini call.
+  LIGHTOCR__URL: http://lightocr:3000
+  # Small-server defaults: 2 concurrent jobs per worker (scale with more workers), glibc arenas capped.
+  WORKER__MAX_JOBS: ${WORKER__MAX_JOBS:-2}
+  MALLOC_ARENA_MAX: "2"
 
 x-env-file: &env-file
   - path: .env
@@ -84,9 +90,23 @@ services:
       interval: 30s
       timeout: 5s
 
+  # light-ocr sidecar: PP-OCRv6 on CPU. The model (~320 MB) loads on the first page and is
+  # unloaded after IDLE_UNLOAD_SECONDS without work, so the sidecar idles at ~50 MB.
+  lightocr:
+    build: { context: ./services/lightocr }
+    environment:
+      QUEUE_CAPACITY: "2"
+      OCR_THREADS: "2"
+      IDLE_UNLOAD_SECONDS: "120"
+    restart: unless-stopped
+
   # One server, two databases: extraction (POSTGRES_DB) and accounts (init script).
   postgres:
     image: postgres:16-alpine
+    # Sized for a small server: the whole stack idles under 1 GB (see README, "Memory").
+    command: >-
+      postgres -c shared_buffers=64MB -c max_connections=60 -c work_mem=4MB
+      -c maintenance_work_mem=32MB -c effective_cache_size=256MB
     environment:
       POSTGRES_USER: ${DATABASE__USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE__PASSWORD:-postgres}
@@ -103,7 +123,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: redis-server --appendonly yes
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
     ports: ["6379:6379"]
     volumes: [redis_data:/data]
     healthcheck:
@@ -133,22 +153,18 @@ services:
     entrypoint: ["/bin/sh", "/init/create-bucket.sh"]
     volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
 
-  # Frontend dev server (TanStack Start + Vite) on :8080. The browser, not the
-  # container, calls the API, so VITE_API_URL is the host-facing address.
+  # Frontend, built as a Node server (frontend/Dockerfile). The browser calls the accounts app
+  # directly, so VITE_API_URL is its host-facing address. For hot reload: cd frontend && npm run dev
   frontend:
-    image: node:22-alpine
-    working_dir: /app
-    command: sh -c "npm install --no-audit --no-fund && npm run dev -- --host 0.0.0.0 --port 8080"
-    environment:
-      VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8001}
     ports: ["8080:8080"]
-    volumes:
-      - ./frontend:/app
-      - frontend_node_modules:/app/node_modules
-    depends_on: [api]
+    depends_on: [accounts]
+    restart: unless-stopped
 
 volumes:
-  frontend_node_modules:
   postgres_data:
   redis_data:
   s3_data:
