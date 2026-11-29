@@ -181,9 +181,36 @@ class InHouseEngineSettings(BaseModel):
         return bool(self.url)
 
 
+class LightOcrSettings(BaseModel):
+    """
+    light-ocr (github.com/arcships/light-ocr) running as the `lightocr` sidecar.
+    The engine OCRs each page locally, rebuilds the layout as text and asks
+    Gemini to structure that text (a text-only call, far cheaper than vision).
+    It needs Gemini configured too. Contract: src/extraction/engines/lightocr.py.
+    """
+
+    url: str | None = None  # e.g. http://lightocr:3000
+    timeout_seconds: float = 120.0
+    # PDF pages are rendered at this DPI before OCR; 200 reads 8 pt print reliably.
+    pdf_dpi: int = 200
+    # Longer documents go straight to the next engine (Gemini reads them natively).
+    max_pages: int = 15
+    # Pages sent to the sidecar at once; match the sidecar's QUEUE_CAPACITY.
+    concurrency: int = 2
+    # Below this mean OCR line confidence the scan is treated as unreadable.
+    min_ocr_confidence: float = 0.6
+    # Below this mean field confidence (how well the fields are grounded in the OCR text),
+    # the result is checked against the next engine.
+    min_confidence: float = 0.75
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.url)
+
+
 class ExtractionSettings(BaseModel):
     # Engines in the order they are tried. Unconfigured engines are skipped.
-    engine_order: list[str] = Field(default_factory=lambda: ["inhouse", "gemini"])
+    engine_order: list[str] = Field(default_factory=lambda: ["lightocr", "inhouse", "gemini"])
     # Confidence given to a value an engine returned when it reports none (Gemini).
     default_confidence: float = 0.85
     # QR scan: same render DPI as the base. None scans every page, like the base.
@@ -235,6 +262,7 @@ class Settings(BaseSettings):
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
     inhouse: InHouseEngineSettings = Field(default_factory=InHouseEngineSettings)
+    lightocr: LightOcrSettings = Field(default_factory=LightOcrSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)

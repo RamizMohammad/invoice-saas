@@ -60,6 +60,13 @@ def get_extractor(doc_type: str, settings: Settings) -> Extractor:
     return _BUILT[key]
 
 
+def built_extractor(doc_type: str) -> Extractor | None:
+    """The extractor already in use for a type (an override, or one built earlier), without building one."""
+    if doc_type in _OVERRIDES:
+        return _OVERRIDES[doc_type]
+    return next((e for (name, _), e in _BUILT.items() if name == doc_type), None)
+
+
 @contextmanager
 def override_extractor(doc_type: str, extractor: Extractor) -> Iterator[None]:
     _OVERRIDES[doc_type] = extractor
