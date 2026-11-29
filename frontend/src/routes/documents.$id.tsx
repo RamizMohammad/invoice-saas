@@ -21,7 +21,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Bear } from "@/components/bear/Bear";
-import { AppShell, USAGE_KEY } from "@/components/brand/AppShell";
+import { AppShell, USAGE_KEY, useSession } from "@/components/brand/AppShell";
 import { FieldsEditor, LineItemsTable } from "@/components/brand/Review";
 import { GhostButton, GlassCard, StatusBadge } from "@/components/brand/ui";
 import {
@@ -54,6 +54,7 @@ function DocumentPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { isAdmin } = useSession();
   const types = useDocTypes();
   const [filter, setFilter] = useState<"review" | "all">("review");
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
@@ -219,31 +220,35 @@ function DocumentPage() {
                 {f.toUpperCase()}
               </GhostButton>
             ))}
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <GhostButton className="px-4 py-2 text-[oklch(0.85_0.1_20)] hover:bg-destructive/20">
-                  <Trash2 className="h-4 w-4" /> Delete
-                </GhostButton>
-              </AlertDialogTrigger>
-              <AlertDialogContent className="border-white/10 bg-popover">
-                <AlertDialogHeader>
-                  <AlertDialogTitle>Delete this document?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    The file and its extracted data are removed for good. This
-                    month's usage stays as it is.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Keep it</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={remove}
-                    className="bg-destructive text-destructive-foreground"
-                  >
-                    Delete
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
+            {isAdmin && (
+              <>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <GhostButton className="px-4 py-2 text-[oklch(0.85_0.1_20)] hover:bg-destructive/20">
+                      <Trash2 className="h-4 w-4" /> Delete
+                    </GhostButton>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent className="border-white/10 bg-popover">
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>Delete this document?</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        The file and its extracted data are removed for good.
+                        This month's usage stays as it is.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Keep it</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={remove}
+                        className="bg-destructive text-destructive-foreground"
+                      >
+                        Delete
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </>
+            )}
           </div>
         </div>
         <Bear
