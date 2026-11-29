@@ -11,17 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiKeysRouteImport } from './routes/api-keys'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as DevelopersRouteImport } from './routes/developers'
 import { Route as ExtractRouteImport } from './routes/extract'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as TemplatesRouteImport } from './routes/templates'
-import { Route as UsageRouteImport } from './routes/usage'
-import { Route as WebhooksRouteImport } from './routes/webhooks'
-import { Route as BillingIndexRouteImport } from './routes/billing.index'
-import { Route as BillingCancelRouteImport } from './routes/billing.cancel'
-import { Route as BillingSuccessRouteImport } from './routes/billing.success'
+import { Route as TeamRouteImport } from './routes/team'
 import { Route as DocumentsIndexRouteImport } from './routes/documents.index'
-import { Route as DocumentsTypeIdRouteImport } from './routes/documents.$type.$id'
+import { Route as DocumentsIdRouteImport } from './routes/documents.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -31,6 +27,16 @@ const IndexRoute = IndexRouteImport.update({
 const ApiKeysRoute = ApiKeysRouteImport.update({
   id: '/api-keys',
   path: '/api-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevelopersRoute = DevelopersRouteImport.update({
+  id: '/developers',
+  path: '/developers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExtractRoute = ExtractRouteImport.update({
@@ -43,39 +49,9 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const TemplatesRoute = TemplatesRouteImport.update({
-  id: '/templates',
-  path: '/templates',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const UsageRoute = UsageRouteImport.update({
-  id: '/usage',
-  path: '/usage',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const WebhooksRoute = WebhooksRouteImport.update({
-  id: '/webhooks',
-  path: '/webhooks',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BillingIndexRoute = BillingIndexRouteImport.update({
-  id: '/billing/',
-  path: '/billing/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BillingCancelRoute = BillingCancelRouteImport.update({
-  id: '/billing/cancel',
-  path: '/billing/cancel',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BillingSuccessRoute = BillingSuccessRouteImport.update({
-  id: '/billing/success',
-  path: '/billing/success',
+const TeamRoute = TeamRouteImport.update({
+  id: '/team',
+  path: '/team',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DocumentsIndexRoute = DocumentsIndexRouteImport.update({
@@ -83,120 +59,92 @@ const DocumentsIndexRoute = DocumentsIndexRouteImport.update({
   path: '/documents/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const DocumentsTypeIdRoute = DocumentsTypeIdRouteImport.update({
-  id: '/documents/$type/$id',
-  path: '/documents/$type/$id',
+const DocumentsIdRoute = DocumentsIdRouteImport.update({
+  id: '/documents/$id',
+  path: '/documents/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
+  '/dashboard': typeof DashboardRoute
+  '/developers': typeof DevelopersRoute
   '/extract': typeof ExtractRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
-  '/templates': typeof TemplatesRoute
-  '/usage': typeof UsageRoute
-  '/webhooks': typeof WebhooksRoute
-  '/billing/cancel': typeof BillingCancelRoute
-  '/billing/success': typeof BillingSuccessRoute
-  '/billing/': typeof BillingIndexRoute
+  '/team': typeof TeamRoute
+  '/documents/$id': typeof DocumentsIdRoute
   '/documents/': typeof DocumentsIndexRoute
-  '/documents/$type/$id': typeof DocumentsTypeIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
+  '/dashboard': typeof DashboardRoute
+  '/developers': typeof DevelopersRoute
   '/extract': typeof ExtractRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
-  '/templates': typeof TemplatesRoute
-  '/usage': typeof UsageRoute
-  '/webhooks': typeof WebhooksRoute
-  '/billing/cancel': typeof BillingCancelRoute
-  '/billing/success': typeof BillingSuccessRoute
-  '/billing': typeof BillingIndexRoute
+  '/team': typeof TeamRoute
+  '/documents/$id': typeof DocumentsIdRoute
   '/documents': typeof DocumentsIndexRoute
-  '/documents/$type/$id': typeof DocumentsTypeIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api-keys': typeof ApiKeysRoute
+  '/dashboard': typeof DashboardRoute
+  '/developers': typeof DevelopersRoute
   '/extract': typeof ExtractRoute
   '/login': typeof LoginRoute
-  '/settings': typeof SettingsRoute
-  '/templates': typeof TemplatesRoute
-  '/usage': typeof UsageRoute
-  '/webhooks': typeof WebhooksRoute
-  '/billing/cancel': typeof BillingCancelRoute
-  '/billing/success': typeof BillingSuccessRoute
-  '/billing/': typeof BillingIndexRoute
+  '/team': typeof TeamRoute
+  '/documents/$id': typeof DocumentsIdRoute
   '/documents/': typeof DocumentsIndexRoute
-  '/documents/$type/$id': typeof DocumentsTypeIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/api-keys'
+    | '/dashboard'
+    | '/developers'
     | '/extract'
     | '/login'
-    | '/settings'
-    | '/templates'
-    | '/usage'
-    | '/webhooks'
-    | '/billing/cancel'
-    | '/billing/success'
-    | '/billing/'
+    | '/team'
+    | '/documents/$id'
     | '/documents/'
-    | '/documents/$type/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/api-keys'
+    | '/dashboard'
+    | '/developers'
     | '/extract'
     | '/login'
-    | '/settings'
-    | '/templates'
-    | '/usage'
-    | '/webhooks'
-    | '/billing/cancel'
-    | '/billing/success'
-    | '/billing'
+    | '/team'
+    | '/documents/$id'
     | '/documents'
-    | '/documents/$type/$id'
   id:
     | '__root__'
     | '/'
     | '/api-keys'
+    | '/dashboard'
+    | '/developers'
     | '/extract'
     | '/login'
-    | '/settings'
-    | '/templates'
-    | '/usage'
-    | '/webhooks'
-    | '/billing/cancel'
-    | '/billing/success'
-    | '/billing/'
+    | '/team'
+    | '/documents/$id'
     | '/documents/'
-    | '/documents/$type/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiKeysRoute: typeof ApiKeysRoute
+  DashboardRoute: typeof DashboardRoute
+  DevelopersRoute: typeof DevelopersRoute
   ExtractRoute: typeof ExtractRoute
   LoginRoute: typeof LoginRoute
-  SettingsRoute: typeof SettingsRoute
-  TemplatesRoute: typeof TemplatesRoute
-  UsageRoute: typeof UsageRoute
-  WebhooksRoute: typeof WebhooksRoute
-  BillingCancelRoute: typeof BillingCancelRoute
-  BillingSuccessRoute: typeof BillingSuccessRoute
-  BillingIndexRoute: typeof BillingIndexRoute
+  TeamRoute: typeof TeamRoute
+  DocumentsIdRoute: typeof DocumentsIdRoute
   DocumentsIndexRoute: typeof DocumentsIndexRoute
-  DocumentsTypeIdRoute: typeof DocumentsTypeIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -215,6 +163,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/developers': {
+      id: '/developers'
+      path: '/developers'
+      fullPath: '/developers'
+      preLoaderRoute: typeof DevelopersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/extract': {
       id: '/extract'
       path: '/extract'
@@ -229,53 +191,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/templates': {
-      id: '/templates'
-      path: '/templates'
-      fullPath: '/templates'
-      preLoaderRoute: typeof TemplatesRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/usage': {
-      id: '/usage'
-      path: '/usage'
-      fullPath: '/usage'
-      preLoaderRoute: typeof UsageRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/webhooks': {
-      id: '/webhooks'
-      path: '/webhooks'
-      fullPath: '/webhooks'
-      preLoaderRoute: typeof WebhooksRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/billing/': {
-      id: '/billing/'
-      path: '/billing'
-      fullPath: '/billing/'
-      preLoaderRoute: typeof BillingIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/billing/cancel': {
-      id: '/billing/cancel'
-      path: '/billing/cancel'
-      fullPath: '/billing/cancel'
-      preLoaderRoute: typeof BillingCancelRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/billing/success': {
-      id: '/billing/success'
-      path: '/billing/success'
-      fullPath: '/billing/success'
-      preLoaderRoute: typeof BillingSuccessRouteImport
+    '/team': {
+      id: '/team'
+      path: '/team'
+      fullPath: '/team'
+      preLoaderRoute: typeof TeamRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/documents/': {
@@ -285,11 +205,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocumentsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/documents/$type/$id': {
-      id: '/documents/$type/$id'
-      path: '/documents/$type/$id'
-      fullPath: '/documents/$type/$id'
-      preLoaderRoute: typeof DocumentsTypeIdRouteImport
+    '/documents/$id': {
+      id: '/documents/$id'
+      path: '/documents/$id'
+      fullPath: '/documents/$id'
+      preLoaderRoute: typeof DocumentsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -298,17 +218,13 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiKeysRoute: ApiKeysRoute,
+  DashboardRoute: DashboardRoute,
+  DevelopersRoute: DevelopersRoute,
   ExtractRoute: ExtractRoute,
   LoginRoute: LoginRoute,
-  SettingsRoute: SettingsRoute,
-  TemplatesRoute: TemplatesRoute,
-  UsageRoute: UsageRoute,
-  WebhooksRoute: WebhooksRoute,
-  BillingCancelRoute: BillingCancelRoute,
-  BillingSuccessRoute: BillingSuccessRoute,
-  BillingIndexRoute: BillingIndexRoute,
+  TeamRoute: TeamRoute,
+  DocumentsIdRoute: DocumentsIdRoute,
   DocumentsIndexRoute: DocumentsIndexRoute,
-  DocumentsTypeIdRoute: DocumentsTypeIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

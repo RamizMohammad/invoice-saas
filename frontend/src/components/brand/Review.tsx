@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   errorMessage,
-  type ExtractionFields,
+  type ExtractionResult,
   type FieldValue,
   type LineItemChange,
 } from "@/lib/api";
@@ -121,7 +121,7 @@ export function FieldsEditor({
   onCorrect,
   filter = "all",
 }: {
-  data: ExtractionFields;
+  data: ExtractionResult;
   paths: string[];
   labels?: Record<string, string>;
   threshold?: number;
@@ -136,7 +136,7 @@ export function FieldsEditor({
   if (!shown.length)
     return (
       <p className="text-sm text-muted-foreground">
-        Nothing below the review threshold.
+        Nothing to check here. The bear is confident about every field.
       </p>
     );
   return (
@@ -200,7 +200,7 @@ export function LineItemsTable({
   onCorrect,
   title = "Line items",
 }: {
-  data: ExtractionFields;
+  data: ExtractionResult;
   columns: string[];
   labels?: Record<string, string>;
   threshold?: number;

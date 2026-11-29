@@ -30,6 +30,6 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Project rules
-- Every backend call goes through `src/lib/api.ts` (base URL `VITE_API_URL`, Bearer auth with refresh, the backend's error envelope). The endpoints are documented in the repository root `README.md`.
-- `FIELD_GROUPS` in `src/lib/invoice.ts` is keyed by the backend's field paths (`invoice.invoice_number`, `supplier.name`, ...). `MOCK` there only feeds the landing page demo.
-- Shared FieldIQ UI lives in `src/components/fieldiq/`; style via tokens/utilities in `src/styles.css`.
+- The product is **Bear Docs**. Every backend call goes through `src/lib/api.ts` (base URL `VITE_API_URL`, the accounts app; Bearer auth with refresh; the backend's error envelope). The endpoints are documented in the repository root `README.md`.
+- Field paths come from the backend (`GET /api/doc-types`); never hard-code a type's field list.
+- Shared UI lives in `src/components/brand/`, the mascot in `src/components/bear/`; style via tokens/utilities in `src/styles.css`.

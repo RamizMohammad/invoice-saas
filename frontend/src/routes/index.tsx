@@ -1,297 +1,953 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
-import { ArrowRight, Braces, Check, FileStack, Globe, Layers, MousePointerClick, PlayCircle, Plus, Gauge, Upload, Webhook, FileSpreadsheet } from "lucide-react";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { GeometricBackground, Logo } from "@/components/fieldiq/Geometric";
-import { InvoiceDoc } from "@/components/fieldiq/InvoiceDoc";
-import { Eyebrow, GhostButton, GlassCard, GradientButton, Reveal } from "@/components/fieldiq/ui";
-import { MOCK } from "@/lib/invoice";
-import { Mascot } from "@/components/fieldiq/Mascot";
-import mascotScanner from "@/assets/mascot-scanner.png";
-import mascotReview from "@/assets/mascot-review.png";
-import mascotComplete from "@/assets/mascot-complete.png";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  BadgeCheck,
+  Building2,
+  FileSpreadsheet,
+  Fingerprint,
+  Landmark,
+  Lock,
+  QrCode,
+  ReceiptIndianRupee,
+  ScanText,
+  Sparkles,
+  Users,
+} from "lucide-react";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { Bear, type Pose } from "@/components/bear/Bear";
+import {
+  CodeBlock,
+  Eyebrow,
+  GhostButton,
+  GlassCard,
+  GradientButton,
+  Logo,
+  Reveal,
+} from "@/components/brand/ui";
+import { isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "FieldIQ — Extract only the invoice fields you need" },
-      { name: "description", content: "Field-level invoice OCR. Pick the fields, get clean JSON, CSV or Excel with 99%+ accuracy." },
-      { property: "og:title", content: "FieldIQ — Field-level invoice OCR" },
-      { property: "og:description", content: "You choose the fields. We do the rest." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
+      { title: "Bear Docs: invoices in, clean data out" },
+      {
+        name: "description",
+        content:
+          "Document extraction for CAs, startups and small finance teams. GST invoices, bank statements and payment advice to JSON, CSV or Excel, from a web panel or a REST API.",
+      },
+      { property: "og:title", content: "Bear Docs" },
+      {
+        property: "og:description",
+        content: "Invoices in, clean data out. A bear on duty.",
+      },
     ],
   }),
   component: Landing,
 });
 
-const SCAN_FIELDS = ["invoice_number", "vendor_name", "invoice_date", "total"];
-const SCAN_ORDER = [...SCAN_FIELDS].sort((a, b) => MOCK[a]!.box.y - MOCK[b]!.box.y);
-const SCAN_MS = 5200;
-const HOLD_MS = 1900;
-// stage geometry, as % of the stage box
-const INVOICE_TOP = 4;
-const INVOICE_H = 92;
-const PAGE_EDGE = 50;
-const NOZZLE = { x: 34.9, y: 52.2 };
+// -- hero demo ------------------------------------------------------------------
+
+const DEMO_FIELDS = [
+  {
+    label: "Supplier",
+    value: "Chennai Poly Pack Pvt Ltd",
+    confidence: 0.99,
+    row: 0,
+  },
+  {
+    label: "GSTIN",
+    value: "27AAPFU0939F1ZV",
+    confidence: 0.99,
+    row: 1,
+    tag: "checksum ok",
+  },
+  { label: "Invoice no.", value: "SE/25-26/1741", confidence: 0.98, row: 2 },
+  { label: "Date", value: "2026-11-05", confidence: 0.97, row: 2 },
+  {
+    label: "Line items",
+    value: "2 rows · HSN 6305, 3923",
+    confidence: 0.96,
+    row: 4,
+  },
+  {
+    label: "Total",
+    value: "₹11,800.00",
+    confidence: 0.99,
+    row: 6,
+    tag: "matches IGST",
+  },
+];
+
+function useDemoStep(count: number) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setStep(count);
+      return;
+    }
+    const id = window.setInterval(
+      () => setStep((s) => (s >= count + 3 ? 0 : s + 1)),
+      900,
+    );
+    return () => window.clearInterval(id);
+  }, [count]);
+  return Math.min(step, count);
+}
+
+function DemoInvoice({ step }: { step: number }) {
+  const lit = new Set(DEMO_FIELDS.slice(0, step).map((f) => f.row));
+  const row = (i: number, children: React.ReactNode, className?: string) => (
+    <div
+      className={cn(
+        "rounded-md px-2 py-1 transition-all duration-500",
+        lit.has(i) && "bg-primary/15 ring-1 ring-primary/60",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+  return (
+    <div className="relative rotate-[-2deg] rounded-2xl bg-[oklch(0.985_0.005_90)] p-5 text-[11px] leading-tight text-[oklch(0.25_0.03_285)] shadow-2xl">
+      <div className="flex items-start justify-between">
+        {row(
+          0,
+          <p className="text-[13px] font-bold">Chennai Poly Pack Pvt Ltd</p>,
+        )}
+        <p className="font-mono text-[10px] font-bold tracking-widest text-[oklch(0.5_0.03_285)]">
+          TAX INVOICE
+        </p>
+      </div>
+      {row(1, <p className="font-mono">GSTIN 27AAPFU0939F1ZV</p>, "mt-1 w-fit")}
+      {row(2, <p>Invoice SE/25-26/1741 · 05-11-2026</p>, "mt-1 w-fit")}
+      <p className="mt-3 px-2 text-[oklch(0.45_0.03_285)]">
+        Bill to: Acme Traders, Bengaluru
+      </p>
+      {row(
+        4,
+        <table className="w-full">
+          <thead className="text-[oklch(0.5_0.03_285)]">
+            <tr>
+              <th className="text-left font-medium">Item</th>
+              <th className="font-medium">HSN</th>
+              <th className="text-right font-medium">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>PP Woven Bags 50kg</td>
+              <td className="text-center">6305</td>
+              <td className="text-right">8,000.00</td>
+            </tr>
+            <tr>
+              <td>LDPE Liner</td>
+              <td className="text-center">3923</td>
+              <td className="text-right">2,000.00</td>
+            </tr>
+          </tbody>
+        </table>,
+        "mt-3",
+      )}
+      <div className="mt-3 ml-auto w-1/2 space-y-0.5 px-2 text-right">
+        <p>Taxable 10,000.00</p>
+        <p>IGST 18% 1,800.00</p>
+      </div>
+      {row(
+        6,
+        <p className="text-[13px] font-bold">Total ₹11,800.00</p>,
+        "ml-auto mt-1 w-fit",
+      )}
+      <div className="absolute bottom-4 left-5 grid h-10 w-10 grid-cols-4 gap-px opacity-70">
+        {Array.from({ length: 16 }, (_, i) => (
+          <span
+            key={i}
+            className={cn(
+              "bg-[oklch(0.25_0.03_285)]",
+              (i * 7) % 3 === 0 && "opacity-0",
+            )}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Hero() {
+  const step = useDemoStep(DEMO_FIELDS.length);
+  const done = step >= DEMO_FIELDS.length;
+  const [loggedIn, setLoggedIn] = useState(false);
+  useEffect(() => setLoggedIn(isLoggedIn()), []);
+
+  return (
+    <section className="relative overflow-hidden pt-32 pb-20 md:pt-40">
+      <div aria-hidden className="pointer-events-none absolute inset-0">
+        <div className="animate-aurora absolute -top-40 right-[-10%] h-[38rem] w-[38rem] rounded-full bg-primary/30 blur-[120px]" />
+        <div className="animate-aurora absolute top-40 left-[-15%] h-[30rem] w-[30rem] rounded-full bg-plum/40 blur-[120px] [animation-delay:-9s]" />
+      </div>
+      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 lg:grid-cols-[1.05fr_1fr]">
+        <div className="animate-rise">
+          <Eyebrow>For CAs, startups and small finance teams</Eyebrow>
+          <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-tight md:text-7xl">
+            Invoices in.
+            <br />
+            <span className="text-gold">Clean data</span> out.
+          </h1>
+          <p className="mt-6 max-w-xl text-lg text-muted-foreground">
+            Bear Docs reads GST invoices, bank statements and payment advice,
+            checks every GSTIN and total, and hands you JSON, CSV or Excel. Your
+            team uses the web panel. Your systems use the API. No servers to
+            run.
+          </p>
+          <div className="mt-9 flex flex-wrap gap-3">
+            {loggedIn ? (
+              <Link to="/extract">
+                <GradientButton className="px-7 py-3.5 text-base">
+                  Upload a document <ArrowRight className="h-4 w-4" />
+                </GradientButton>
+              </Link>
+            ) : (
+              <Link to="/login" search={{ mode: "signup" }}>
+                <GradientButton className="px-7 py-3.5 text-base">
+                  Start free <ArrowRight className="h-4 w-4" />
+                </GradientButton>
+              </Link>
+            )}
+            <a href="#developers">
+              <GhostButton className="px-7 py-3.5 text-base">
+                See the API
+              </GhostButton>
+            </a>
+          </div>
+          <p className="mt-5 text-sm text-muted-foreground">
+            50 documents a month free · No card needed
+          </p>
+        </div>
+
+        <div className="relative mx-auto w-full max-w-xl">
+          <div className="relative grid grid-cols-[1fr_1.15fr] items-end gap-3">
+            <Bear
+              pose={done ? "done" : "scan"}
+              parallax
+              priority
+              bubble="top"
+              say={
+                done
+                  ? "All fields, all checked!"
+                  : [
+                      "Beep… reading page 1",
+                      "GSTIN checksum: valid",
+                      "Totals add up",
+                    ]
+              }
+              className="z-10 -mr-6"
+            />
+            <div className="relative pb-6">
+              <DemoInvoice step={step} />
+            </div>
+          </div>
+          <GlassCard className="relative -mt-4 p-4 md:p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+                result.fields
+              </p>
+              <span
+                className={cn(
+                  "rounded-full px-2.5 py-0.5 text-xs font-semibold",
+                  done ? "bg-mint/15 text-mint" : "bg-gold/15 text-gold",
+                )}
+              >
+                {done ? "completed" : "processing"}
+              </span>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {DEMO_FIELDS.map((f, i) => (
+                <div
+                  key={f.label}
+                  className={cn(
+                    "flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 transition-all duration-500",
+                    i < step ? "opacity-100" : "translate-y-1 opacity-25",
+                  )}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[11px] text-muted-foreground">
+                      {f.label}
+                      {f.tag && i < step && (
+                        <span className="ml-1.5 text-mint">· {f.tag}</span>
+                      )}
+                    </p>
+                    <p className="truncate font-mono text-[13px]">
+                      {i < step ? f.value : "…"}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-mint/15 px-2 py-0.5 font-mono text-[11px] text-mint">
+                    {Math.round(f.confidence * 100)}%
+                  </span>
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// -- works-with strip -------------------------------------------------------------
+
+const WORKS_WITH = [
+  "Tally Prime",
+  "Zoho Books",
+  "Microsoft Excel",
+  "Google Sheets",
+  "ERPNext",
+  "Busy",
+  "Marg ERP",
+  "QuickBooks",
+  "Your own software",
+];
+
+function WorksWith() {
+  return (
+    <section aria-label="Works with" className="border-y hairline py-6">
+      <p className="mb-4 text-center font-mono text-[11px] uppercase tracking-[0.25em] text-muted-foreground">
+        CSV, Excel and JSON that import cleanly into
+      </p>
+      <div className="relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
+        <div className="animate-marquee flex w-max gap-12 pr-12 text-sm font-semibold text-muted-foreground">
+          {[...WORKS_WITH, ...WORKS_WITH].map((name, i) => (
+            <span key={i} className="flex items-center gap-2 whitespace-nowrap">
+              <span className="h-1.5 w-1.5 rounded-full bg-gold/70" /> {name}
+            </span>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// -- a day with the bear (sticky pose follows the step in view) ---------------------
+
+const STEPS: { pose: Pose; title: string; body: string; say: string }[] = [
+  {
+    pose: "upload",
+    title: "Drop the pile",
+    body: "PDFs, phone photos, scans, Excel or CSV. Up to 30 MB and 100 pages each. Upload the same file twice and you get the first result back, not a second bill.",
+    say: "Give me the whole stack!",
+  },
+  {
+    pose: "scan",
+    title: "The bear reads every page",
+    body: "Pages are read by light-ocr on our own servers first, so most documents never leave for an outside vision model. Blurry scans automatically get a second, stronger read.",
+    say: "Beep. Reading at 200 DPI.",
+  },
+  {
+    pose: "review",
+    title: "He checks his own work",
+    body: "GSTIN check digits are verified and repaired, signed e-invoice QR codes override the printed values, bank balances are reconciled row by row. Every field gets a confidence score.",
+    say: "That total? Let me double-check.",
+  },
+  {
+    pose: "done",
+    title: "You get clean data",
+    body: "Review the flagged fields in one screen, then export JSON, CSV or Excel, or have your system fetch the result over the API. Corrections are kept with an audit trail.",
+    say: "Paw-some. Ready for Tally!",
+  },
+];
+
+function DayWithTheBear() {
+  const [active, setActive] = useState(0);
+  const refs = useRef<(HTMLDivElement | null)[]>([]);
+  useEffect(() => {
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (e.isIntersecting)
+            setActive(Number((e.target as HTMLElement).dataset["step"]));
+        }
+      },
+      { rootMargin: "-45% 0px -45% 0px" },
+    );
+    for (const el of refs.current) if (el) io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  const current = STEPS[active] ?? STEPS[0]!;
+
+  return (
+    <section id="how-it-works" className="mx-auto max-w-7xl px-6 py-28">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <Eyebrow>How it works</Eyebrow>
+        <h2 className="font-display text-4xl font-semibold md:text-5xl">
+          A day with the bear
+        </h2>
+        <p className="mt-4 text-muted-foreground">
+          Four steps. He does three of them.
+        </p>
+      </Reveal>
+      <div className="mt-16 grid gap-10 md:grid-cols-[minmax(0,22rem)_1fr]">
+        <div className="hidden md:block">
+          <div className="sticky top-28">
+            <Bear
+              key={current.pose}
+              pose={current.pose}
+              say={current.say}
+              bubble="right"
+              className="w-64"
+            />
+            <div className="mt-6 flex gap-2 pl-6">
+              {STEPS.map((s, i) => (
+                <span
+                  key={s.title}
+                  className={cn(
+                    "h-1.5 rounded-full bg-white/15 transition-all duration-500",
+                    i === active ? "w-10 bg-gold" : "w-4",
+                  )}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="space-y-8 md:py-[18vh]">
+          {STEPS.map((s, i) => (
+            <div
+              key={s.title}
+              data-step={i}
+              ref={(el) => {
+                refs.current[i] = el;
+              }}
+            >
+              <GlassCard
+                className={cn(
+                  "transition-all duration-500 md:min-h-[14rem]",
+                  i === active ? "md:opacity-100" : "md:opacity-45",
+                )}
+              >
+                <div className="flex items-start gap-5">
+                  <span className="font-display text-5xl font-semibold text-gold/80">
+                    0{i + 1}
+                  </span>
+                  <div>
+                    <h3 className="font-display text-2xl font-semibold">
+                      {s.title}
+                    </h3>
+                    <p className="mt-3 leading-relaxed text-muted-foreground">
+                      {s.body}
+                    </p>
+                  </div>
+                </div>
+                <Bear
+                  pose={s.pose}
+                  bubble="none"
+                  glow={false}
+                  className="mx-auto mt-6 w-36 md:hidden"
+                />
+              </GlassCard>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// -- features ---------------------------------------------------------------------
+
+const FEATURES = [
+  {
+    icon: ReceiptIndianRupee,
+    title: "GST invoices, properly",
+    body: "Supplier, buyer, consignee, taxes, transport, line items with HSN. GSTIN and PAN validated, not just copied.",
+  },
+  {
+    icon: QrCode,
+    title: "E-invoice QR first",
+    body: "When a signed IRN QR is on the page, its GSTIN, number, date and total win over anything printed.",
+  },
+  {
+    icon: Landmark,
+    title: "Bank statements that add up",
+    body: "Every transaction, with the running balance checked row by row against opening and closing.",
+  },
+  {
+    icon: BadgeCheck,
+    title: "Payment advice and TDS",
+    body: "Payer, payee, UTR and each settled invoice with TDS and deductions, reconciled to the amount paid.",
+  },
+  {
+    icon: ScanText,
+    title: "Local OCR, cheaper runs",
+    body: "light-ocr reads the page on our servers, so a run costs a text call, not a vision call. Unclear scans fall back automatically.",
+  },
+  {
+    icon: Fingerprint,
+    title: "Confidence on every field",
+    body: "Each value says where it came from (model, QR, checksum, you) and how sure we are. Review only what needs it.",
+  },
+  {
+    icon: Lock,
+    title: "Private by default",
+    body: "Files encrypted at rest with AES-256-GCM, GSTIN, PAN and account numbers masked in logs, originals deleted on schedule.",
+  },
+  {
+    icon: Users,
+    title: "Built for a team",
+    body: "Owner, admin and member roles. Your whole firm works in one account with one monthly allowance.",
+  },
+  {
+    icon: FileSpreadsheet,
+    title: "Exports that open cleanly",
+    body: "JSON, CSV or Excel with low-confidence cells highlighted and formula injection escaped.",
+  },
+];
+
+function Features() {
+  return (
+    <section id="features" className="mx-auto max-w-7xl px-6 py-24">
+      <Reveal className="max-w-2xl">
+        <Eyebrow>What he knows</Eyebrow>
+        <h2 className="font-display text-4xl font-semibold md:text-5xl">
+          Made for Indian paperwork,{" "}
+          <span className="text-gold">not adapted to it.</span>
+        </h2>
+      </Reveal>
+      <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {FEATURES.map((f, i) => (
+          <Reveal key={f.title} delay={(i % 3) * 90}>
+            <GlassCard lift className="h-full">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/20 text-accent ring-1 ring-primary/30">
+                <f.icon className="h-5 w-5" />
+              </span>
+              <h3 className="mt-5 text-lg font-semibold">{f.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {f.body}
+              </p>
+            </GlassCard>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// -- developers -----------------------------------------------------------------------
+
+const SNIPPETS = {
+  curl: `curl $BEAR_DOCS_URL/v1/extractions \\
+  -H "X-API-Key: $BEAR_DOCS_KEY" \\
+  -F file=@invoice.pdf -F doc_type=invoice
+
+# 202 {"id": "doc_019ac…", "status": "queued", …}
+
+curl $BEAR_DOCS_URL/v1/extractions/doc_019ac… \\
+  -H "X-API-Key: $BEAR_DOCS_KEY"`,
+  python: `import time, httpx
+
+api = httpx.Client(base_url=f"{BEAR_DOCS_URL}/v1",
+                   headers={"X-API-Key": KEY})
+
+doc = api.post("/extractions", data={"doc_type": "invoice"},
+               files={"file": open("invoice.pdf", "rb")}).json()
+
+while doc["status"] not in ("completed", "failed"):
+    time.sleep(2)
+    doc = api.get(f"/extractions/{doc['id']}").json()
+
+print(doc["result"]["fields"]["invoice.invoice_total"])`,
+  node: `const form = new FormData();
+form.append("file", await fs.openAsBlob("invoice.pdf"), "invoice.pdf");
+form.append("doc_type", "invoice");
+
+let doc = await fetch(\`\${BASE}/v1/extractions\`, {
+  method: "POST", headers: { "X-API-Key": KEY }, body: form,
+}).then((r) => r.json());
+
+while (!["completed", "failed"].includes(doc.status)) {
+  await new Promise((r) => setTimeout(r, 2000));
+  doc = await fetch(\`\${BASE}/v1/extractions/\${doc.id}\`,
+    { headers: { "X-API-Key": KEY } }).then((r) => r.json());
+}`,
+};
+
+const RESPONSE = `{
+  "id": "doc_019ac4e1…",
+  "status": "completed",
+  "result": {
+    "engine": "lightocr",
+    "fields": {
+      "invoice.invoice_number": { "value": "SE/25-26/1741", "confidence": 0.98, "source": "model" },
+      "supplier.gstin":         { "value": "27AAPFU0939F1ZV", "confidence": 0.99, "source": "qr" },
+      "invoice.invoice_total":  { "value": 11800.0, "confidence": 0.99, "source": "qr" }
+    },
+    "line_items": [ … ]
+  }
+}`;
+
+function Developers() {
+  const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
+  return (
+    <section id="developers" className="relative mx-auto max-w-7xl px-6 py-24">
+      <div className="grid items-start gap-12 lg:grid-cols-[1fr_1.2fr]">
+        <Reveal>
+          <Eyebrow>For developers</Eyebrow>
+          <h2 className="font-display text-4xl font-semibold md:text-5xl">
+            Two calls. That's the integration.
+          </h2>
+          <p className="mt-5 max-w-lg text-muted-foreground">
+            Upload with an API key, poll until it's done. Same fields and
+            confidence as the web panel, same monthly allowance. Send an{" "}
+            <code className="font-mono text-accent">Idempotency-Key</code> and
+            retries never double-charge.
+          </p>
+          <ul className="mt-8 space-y-3 text-sm">
+            {[
+              "REST + multipart, works from any language",
+              "OpenAPI document and interactive docs",
+              "Per-key rate limits, revocable keys",
+              "Corrections and exports over the API too",
+            ].map((t) => (
+              <li key={t} className="flex items-center gap-3">
+                <Sparkles className="h-4 w-4 text-gold" /> {t}
+              </li>
+            ))}
+          </ul>
+          <Bear
+            pose="review"
+            bubble="right"
+            say="I read the docs. Twice."
+            className="mt-10 hidden w-44 lg:block"
+          />
+        </Reveal>
+        <Reveal delay={120}>
+          <div className="glass-strong overflow-hidden rounded-3xl">
+            <div className="flex items-center gap-1 border-b hairline px-4 pt-3">
+              {(Object.keys(SNIPPETS) as (keyof typeof SNIPPETS)[]).map((k) => (
+                <button
+                  key={k}
+                  onClick={() => setTab(k)}
+                  className={cn(
+                    "rounded-t-xl px-4 py-2 font-mono text-xs transition",
+                    tab === k
+                      ? "bg-[oklch(0.14_0.04_285)] text-foreground"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {k}
+                </button>
+              ))}
+            </div>
+            <CodeBlock code={SNIPPETS[tab]} className="rounded-none border-0" />
+          </div>
+          <p className="mt-6 mb-2 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+            Response
+          </p>
+          <CodeBlock code={RESPONSE} />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+// -- plans ---------------------------------------------------------------------------
+
+const PLANS = [
+  {
+    name: "Free",
+    docs: "50",
+    note: "Try it on this month's pile",
+    cta: "Start free",
+  },
+  {
+    name: "Starter",
+    docs: "1,000",
+    note: "A CA practice or a growing startup",
+    cta: "Start free, upgrade later",
+    featured: true,
+  },
+  {
+    name: "Pro",
+    docs: "10,000",
+    note: "Finance teams and integrations",
+    cta: "Talk to us",
+  },
+];
+
+function Plans() {
+  return (
+    <section id="pricing" className="mx-auto max-w-7xl px-6 py-24">
+      <Reveal className="mx-auto max-w-2xl text-center">
+        <Eyebrow>Plans</Eyebrow>
+        <h2 className="font-display text-4xl font-semibold md:text-5xl">
+          Pay for documents, not seats.
+        </h2>
+        <p className="mt-4 text-muted-foreground">
+          Every plan has the full panel, the API and your whole team.
+        </p>
+      </Reveal>
+      <div className="mt-14 grid gap-5 md:grid-cols-3">
+        {PLANS.map((p, i) => (
+          <Reveal key={p.name} delay={i * 90}>
+            <GlassCard
+              lift
+              className={cn(
+                "relative flex h-full flex-col",
+                p.featured &&
+                  "ring-1 ring-gold/50 shadow-[0_30px_80px_-40px_oklch(0.86_0.12_85/0.6)]",
+              )}
+            >
+              {p.featured && (
+                <span className="absolute -top-3 left-6 rounded-full bg-gold-grad px-3 py-1 text-xs font-bold text-[oklch(0.25_0.06_60)]">
+                  Bear's pick
+                </span>
+              )}
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
+                {p.name}
+              </p>
+              <p className="mt-4 font-display text-5xl font-semibold">
+                {p.docs}
+              </p>
+              <p className="text-sm text-muted-foreground">documents a month</p>
+              <p className="mt-6 text-sm">{p.note}</p>
+              <ul className="mt-6 space-y-2 text-sm text-muted-foreground">
+                <li>All three document types</li>
+                <li>Web panel and REST API</li>
+                <li>Unlimited team members</li>
+              </ul>
+              <Link
+                to="/login"
+                search={{ mode: "signup" }}
+                className="mt-auto pt-8"
+              >
+                {p.featured ? (
+                  <GradientButton className="w-full">{p.cta}</GradientButton>
+                ) : (
+                  <GhostButton className="w-full">{p.cta}</GhostButton>
+                )}
+              </Link>
+            </GlassCard>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// -- FAQ --------------------------------------------------------------------------------
+
+const FAQ = [
+  {
+    q: "Do I need my own servers or an IT team?",
+    a: "No. Sign up, invite your team and start uploading. If you want to connect your own software, create an API key; there is nothing to install.",
+  },
+  {
+    q: "Where do my documents go?",
+    a: "Pages are read by our own OCR first. Only the text goes to the language model that structures it, and only unclear scans are sent as images. Stored files are encrypted, and you can have originals deleted automatically after a set number of days.",
+  },
+  {
+    q: "How accurate is it?",
+    a: "Every field comes with a confidence score and the reason for it. GSTINs are checksum-verified, e-invoice QR values override printed ones, and totals and balances are reconciled. Anything below the threshold is flagged for a one-click review.",
+  },
+  {
+    q: "What if I upload the same invoice twice?",
+    a: "You get the existing result back. It does not count against your allowance again.",
+  },
+  {
+    q: "Which documents are supported?",
+    a: "GST invoices, bank statements and payment advice (remittances), as PDFs, images, Excel or CSV. More types are on the way.",
+  },
+  {
+    q: "Who is the bear?",
+    a: "Our head of document intake. He has a cap, a sweater and strong opinions about blurry scans. Click him.",
+  },
+];
+
+function Faq() {
+  return (
+    <section
+      id="faq"
+      className="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-[1fr_1.4fr]"
+    >
+      <Reveal>
+        <Eyebrow>Questions</Eyebrow>
+        <h2 className="font-display text-4xl font-semibold md:text-5xl">
+          Asked before you ask.
+        </h2>
+        <Bear
+          pose="read"
+          bubble="right"
+          say="Ask me anything. About invoices."
+          className="mt-10 w-48"
+        />
+      </Reveal>
+      <Reveal delay={100}>
+        <Accordion type="single" collapsible className="space-y-3">
+          {FAQ.map((f) => (
+            <AccordionItem
+              key={f.q}
+              value={f.q}
+              className="glass-strong rounded-2xl border-0 px-5"
+            >
+              <AccordionTrigger className="text-left text-base font-semibold hover:no-underline">
+                {f.q}
+              </AccordionTrigger>
+              <AccordionContent className="text-muted-foreground">
+                {f.a}
+              </AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
+      </Reveal>
+    </section>
+  );
+}
+
+// -- closing --------------------------------------------------------------------------
+
+function Closing() {
+  const [party, setParty] = useState(0);
+  return (
+    <section className="mx-auto max-w-7xl px-6 pb-24">
+      <div
+        className="glass-strong relative overflow-hidden rounded-[2.5rem] px-8 py-16 md:px-16"
+        onMouseEnter={() => setParty((p) => p + 1)}
+      >
+        <div
+          aria-hidden
+          className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-gold/20 blur-[100px]"
+        />
+        <div className="relative grid items-center gap-10 md:grid-cols-[1.4fr_1fr]">
+          <div>
+            <h2 className="font-display text-4xl font-semibold md:text-6xl">
+              Hand the bear <span className="text-gold">your pile.</span>
+            </h2>
+            <p className="mt-5 max-w-lg text-lg text-muted-foreground">
+              Fifty documents free every month. Set up in the time it takes to
+              find last quarter's invoices.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/login" search={{ mode: "signup" }}>
+                <GradientButton className="px-7 py-3.5 text-base">
+                  Create your account <ArrowRight className="h-4 w-4" />
+                </GradientButton>
+              </Link>
+              <Link to="/login">
+                <GhostButton className="px-7 py-3.5 text-base">
+                  Log in
+                </GhostButton>
+              </Link>
+            </div>
+          </div>
+          <Bear
+            pose="done"
+            celebrate={party}
+            bubble="left"
+            say="See you inside!"
+            className="mx-auto w-60"
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
 
 function Nav() {
   const [scrolled, setScrolled] = useState(false);
-  useEffect(() => { const f = () => setScrolled(window.scrollY > 20); f(); window.addEventListener("scroll", f); return () => window.removeEventListener("scroll", f); }, []);
+  const [loggedIn, setLoggedIn] = useState(false);
+  useEffect(() => {
+    setLoggedIn(isLoggedIn());
+    const f = () => setScrolled(window.scrollY > 20);
+    f();
+    window.addEventListener("scroll", f, { passive: true });
+    return () => window.removeEventListener("scroll", f);
+  }, []);
   return (
-    <header className={cn("fixed inset-x-0 top-0 z-50 transition-all", scrolled && "bg-background/60 backdrop-blur-xl")}>
+    <header
+      className={cn(
+        "fixed inset-x-0 top-0 z-50 transition-all duration-300",
+        scrolled && "border-b hairline bg-background/70 backdrop-blur-xl",
+      )}
+    >
       <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-        <Logo />
-        <div className="hidden gap-2 text-xs font-semibold md:flex">
-          {["Features", "How it Works", "Pricing", "API", "FAQ"].map((l) => <a key={l} href={`#${l.toLowerCase().replace(/ /g, "-")}`} className="pill px-4 py-1.5 transition hover:scale-105">{l}</a>)}
+        <Link to="/">
+          <Logo />
+        </Link>
+        <div className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
+          {[
+            ["How it works", "#how-it-works"],
+            ["Features", "#features"],
+            ["Developers", "#developers"],
+            ["Plans", "#pricing"],
+            ["FAQ", "#faq"],
+          ].map(([label, href]) => (
+            <a
+              key={href}
+              href={href}
+              className="transition hover:text-foreground"
+            >
+              {label}
+            </a>
+          ))}
         </div>
-        <div className="flex items-center gap-4"><Link to="/login" className="hidden text-sm text-muted-foreground transition hover:text-foreground sm:inline">Log in</Link><Link to="/extract"><GradientButton className="px-5 py-2">Start Free</GradientButton></Link></div>
+        <div className="flex items-center gap-3">
+          {loggedIn ? (
+            <Link to="/dashboard">
+              <GradientButton className="px-5 py-2">Open panel</GradientButton>
+            </Link>
+          ) : (
+            <>
+              <Link
+                to="/login"
+                className="hidden text-sm text-muted-foreground transition hover:text-foreground sm:inline"
+              >
+                Log in
+              </Link>
+              <Link to="/login" search={{ mode: "signup" }}>
+                <GradientButton className="px-5 py-2">
+                  Start free
+                </GradientButton>
+              </Link>
+            </>
+          )}
+        </div>
       </nav>
     </header>
   );
 }
 
-function useScanProgress() {
-  const [state, setState] = useState({ y: 0, active: true });
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setState({ y: 100, active: false }); return; }
-    const total = SCAN_MS + HOLD_MS;
-    const start = performance.now();
-    let raf = 0;
-    let lastY = -1;
-    let lastActive = true;
-    const tick = () => {
-      const e = (performance.now() - start) % total;
-      const active = e < SCAN_MS;
-      const y = active ? (e / SCAN_MS) * 100 : 100;
-      if (Math.abs(y - lastY) > 0.8 || active !== lastActive) {
-        lastY = y;
-        lastActive = active;
-        setState({ y, active });
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  return state;
-}
-
-function JsonPanel({ shown, iy }: { shown: string[]; iy: number }) {
+function Footer() {
   return (
-    <div className="glass rounded-2xl p-5 font-mono text-xs">
-      <p className="mb-3 text-muted-foreground">extraction.json</p>
-      <pre className="min-h-[7rem] whitespace-pre-wrap leading-6">{"{\n"}{shown.map((k) => <span key={k} className="animate-rise block">{"  "}<span className="text-gold">"{k}"</span>: <span className="text-foreground">"{MOCK[k]!.value}"</span>,</span>)}{"}"}</pre>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-primary/10"><div className="h-full rounded-full bg-accent" style={{ width: `${iy}%` }} /></div>
-      <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-muted-foreground">{shown.length} / {SCAN_ORDER.length} fields found</p>
-    </div>
-  );
-}
-
-function ScanDemo() {
-  const { y: iy, active: sweeping } = useScanProgress();
-  const shown = SCAN_ORDER.filter((k) => MOCK[k]!.box.y + MOCK[k]!.box.h <= iy + 1);
-  const active = SCAN_ORDER.find((k) => { const b = MOCK[k]!.box; return iy >= b.y && iy <= b.y + b.h + 12; }) ?? null;
-  const sy = INVOICE_TOP + (iy / 100) * INVOICE_H;
-  const by = Math.min(sy, INVOICE_TOP + INVOICE_H - 2);
-  const beamFade = Math.max(0, 1 - Math.max(0, (iy - 62) / 26));
-  return (
-    <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
-      <div className="relative aspect-[16/11] w-full overflow-hidden">
-        <div aria-hidden className="absolute inset-x-[6%] bottom-0 h-[16%] rounded-[100%] bg-primary/20 blur-2xl" />
-        <div className="absolute inset-0 animate-scan-hold">
-          <div aria-hidden className="absolute bottom-[1%] right-[7%] h-[3%] w-[40%] rounded-full bg-primary/25 blur-md" />
-          <svg aria-hidden viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full" style={{ opacity: sweeping ? beamFade : 0.3 * beamFade }}>
-            <defs>
-              <linearGradient id="beamGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.25" />
-                <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0.95" />
-              </linearGradient>
-            </defs>
-            <line x1={NOZZLE.x} y1={NOZZLE.y} x2={PAGE_EDGE} y2={by} stroke="var(--color-accent)" strokeOpacity="0.4" strokeWidth="7" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="blur-[4px]" />
-            <line x1={NOZZLE.x} y1={NOZZLE.y} x2={PAGE_EDGE} y2={by} stroke="url(#beamGrad)" strokeWidth="2.5" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-            <circle cx={PAGE_EDGE} cy={by} r="1.6" fill="var(--color-accent)" className="blur-[2px]" />
-          </svg>
-          <div className="@container absolute right-[2%] top-[4%] h-[92%] w-[48%]">
-            <InvoiceDoc boxes={shown.map((k) => ({ key: k, box: MOCK[k]!.box }))} active={active} scanY={iy} className="h-full w-full" />
-          </div>
-          <div aria-hidden className="absolute h-[9%] w-[5%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent blur-[6px]" style={{ left: `${NOZZLE.x}%`, top: `${NOZZLE.y}%`, opacity: sweeping ? 0.95 : 0.45 }} />
-          <Mascot src={mascotScanner} motion="still" glow={false} fade={false} shadow alt="FieldIQ bear scanning an invoice with a handheld scanner" className="absolute bottom-[3%] left-[1%] w-[36%]" />
-        </div>
+    <footer className="border-t hairline">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-sm text-muted-foreground">
+        <Logo />
+        <p className="flex items-center gap-2">
+          <Building2 className="h-4 w-4" /> OCR by light-ocr (Apache-2.0)
+        </p>
+        <p>© {new Date().getFullYear()} Bear Docs</p>
       </div>
-      <JsonPanel shown={shown} iy={iy} />
-    </div>
-  );
-}
-
-const STEPS = [
-  { icon: Upload, t: "Upload", d: "Drop PDFs, JPGs or PNGs — one or a thousand." },
-  { icon: MousePointerClick, t: "Select fields", d: "Pick exactly what you need, or type a custom field." },
-  { icon: Braces, t: "Get structured data", d: "Clean JSON, CSV or Excel. Nothing extra." },
-];
-const FEATURES = [
-  { icon: MousePointerClick, t: "Field-level selection", d: "Extract 4 fields, not 400 lines of noise.", c: "md:col-span-2 md:row-span-2" },
-  { icon: Plus, t: "Custom fields", d: "Type “PO Number” and the AI finds it." },
-  { icon: Layers, t: "PDF · JPG · PNG", d: "Scans, photos, native PDFs." },
-  { icon: FileStack, t: "Batch processing", d: "Thousands of invoices in one run." },
-  { icon: FileSpreadsheet, t: "JSON / CSV / Excel", d: "Export in the format your stack expects.", c: "md:col-span-2" },
-  { icon: Webhook, t: "REST API & webhooks", d: "Pipe results straight into your ERP." },
-  { icon: Globe, t: "Multi-language", d: "40+ languages and currencies." },
-  { icon: Gauge, t: "Confidence scores", d: "Every field rated, so you review only what matters.", c: "md:col-span-2" },
-];
-const PLANS = [
-  { n: "Free", m: 0, d: "50 pages / month", f: ["10 standard fields", "JSON export", "Community support"] },
-  { n: "Pro", m: 49, d: "5,000 pages / month", f: ["Unlimited custom fields", "CSV & Excel export", "Templates", "API & webhooks"], hot: true },
-  { n: "Enterprise", m: null, d: "Unlimited volume", f: ["SSO & audit logs", "Dedicated region", "99.9% SLA", "Account manager"] },
-];
-
-function InteractiveDemo() {
-  const keys = Object.keys(MOCK);
-  const [active, setActive] = useState("total");
-  return (
-    <div className="grid items-center gap-10 lg:grid-cols-2">
-      <div className="@container">
-        <InvoiceDoc boxes={keys.map((k) => ({ key: k, box: MOCK[k]!.box }))} active={active} onSelect={setActive} />
-      </div>
-      <div className="space-y-2">
-        {keys.map((k) => (
-          <button key={k} onMouseEnter={() => setActive(k)} onClick={() => setActive(k)} className={cn("glass flex w-full items-center justify-between rounded-xl px-4 py-3 text-left transition", active === k && "gradient-border bg-primary")}>
-            <span className="text-sm text-muted-foreground">{k.replace(/_/g, " ")}</span>
-            <span className={cn("font-mono text-sm", active === k ? "text-gold" : "text-foreground")}>{MOCK[k]!.value}</span>
-          </button>
-        ))}
-      </div>
-    </div>
+    </footer>
   );
 }
 
 function Landing() {
-  const [yearly, setYearly] = useState(false);
   return (
-    <div className="relative overflow-x-hidden">
+    <div className="grain relative">
       <Nav />
-      <section className="relative flex min-h-screen items-center overflow-hidden pb-12 pt-24">
-        <GeometricBackground />
-        <div className="relative mx-auto grid w-full max-w-7xl items-center gap-6 px-6 md:grid-cols-[1.2fr_0.8fr]">
-          <div className="order-2 animate-rise text-center md:order-1 md:text-left">
-            <Eyebrow>Field-level invoice OCR</Eyebrow>
-            <h1 className="text-4xl font-extrabold leading-[1.05] md:text-5xl lg:text-6xl xl:text-7xl">Extract only what you need<br />from any invoice.</h1>
-            <p className="mx-auto mt-5 max-w-lg text-lg text-muted-foreground md:mx-0">AI-powered, field-level OCR with 99%+ accuracy. You choose the fields. We do the rest.</p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3 md:justify-start">
-              <Link to="/extract"><GradientButton>Try Free <ArrowRight className="h-4 w-4" /></GradientButton></Link>
-              <a href="#demo"><GhostButton><PlayCircle className="h-4 w-4" /> Watch Demo</GhostButton></a>
-            </div>
-            <p className="mt-6 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">No card · 50 free pages</p>
-          </div>
-          <div className="order-1 flex justify-center md:order-2">
-            <Mascot parallax motion="alive" className="w-[min(58vw,260px)] md:w-[min(30vw,280px)] lg:w-[min(32vw,380px)] xl:w-[460px]" />
-          </div>
-        </div>
-      </section>
-
-      <section id="demo-preview" className="relative mx-auto max-w-6xl px-6 py-24">
-        <Reveal><Eyebrow>See it work</Eyebrow><h2 className="mb-10 text-4xl font-bold md:text-5xl">Watch the fields light up.</h2></Reveal>
-        <ScanDemo />
-      </section>
-
-      <section className="border-y border-border py-10">
-        <p className="mb-6 text-center font-mono text-xs uppercase tracking-[0.25em] text-muted-foreground">Trusted by finance teams</p>
-        <div className="mx-auto flex max-w-5xl flex-wrap justify-center gap-x-14 gap-y-4 px-6 font-display text-xl font-semibold text-muted-foreground/60">
-          {["Ledgerly", "Northstar", "Quanta", "Brightbooks", "Vaultline", "Corvex"].map((l) => <span key={l}>{l}</span>)}
-        </div>
-      </section>
-
-      <section id="how-it-works" className="mx-auto max-w-7xl px-6 py-28">
-        <Reveal><Eyebrow>How it works</Eyebrow><h2 className="text-4xl font-bold md:text-5xl">Three steps. Zero noise.</h2></Reveal>
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
-          {STEPS.map((s, i) => (
-            <Reveal key={s.t}><GlassCard className="h-full"><div className="mb-6 flex items-center justify-between"><span className="grid h-12 w-12 place-items-center rounded-xl bg-brand glow"><s.icon className="h-5 w-5 text-primary-foreground" /></span><span className="font-mono text-4xl font-bold text-muted-foreground/30">0{i + 1}</span></div><h3 className="text-xl font-semibold">{s.t}</h3><p className="mt-2 text-muted-foreground">{s.d}</p></GlassCard></Reveal>
-          ))}
-        </div>
-      </section>
-
-      <section id="features" className="relative mx-auto max-w-7xl px-6 py-20">
-        <Reveal><Eyebrow>Features</Eyebrow><h2 className="text-4xl font-bold md:text-5xl">Precision tooling for <span className="text-gradient">finance data</span>.</h2></Reveal>
-        <div className="mt-14 grid auto-rows-[180px] gap-5 md:grid-cols-4">
-          {FEATURES.map((f) => (
-            <GlassCard key={f.t} className={cn("dots flex flex-col justify-end", f.c)}><f.icon className="mb-auto h-7 w-7 text-accent" /><h3 className="text-lg font-semibold">{f.t}</h3><p className="text-sm text-muted-foreground">{f.d}</p></GlassCard>
-          ))}
-          <GlassCard className="dots relative flex flex-col justify-end overflow-hidden md:col-span-2">
-            <div className="max-w-[58%]"><Eyebrow>Meet the bear</Eyebrow><h3 className="mt-2 text-lg font-semibold">Your invoice intern, on duty 24/7.</h3><p className="mt-1 text-sm text-muted-foreground">It finds your fields and flags anything it isn't sure about.</p></div>
-            <Mascot src={mascotReview} alt="FieldIQ bear inspecting an invoice with a magnifying glass" motion="sway" glow={false} fade={false} imgClassName="[mask-image:linear-gradient(180deg,black_70%,transparent_95%)]" className="pointer-events-none absolute -bottom-2 right-4 w-24 md:right-8 md:w-28" />
-          </GlassCard>
-        </div>
-      </section>
-
-      <section id="demo" className="mx-auto max-w-7xl px-6 py-28">
-        <Reveal className="mb-14"><Eyebrow>Live demo</Eyebrow><h2 className="text-4xl font-bold md:text-5xl">Hover a field. See it extracted.</h2></Reveal>
-        <InteractiveDemo />
-      </section>
-
-      <section id="api" className="mx-auto max-w-7xl px-6 py-20">
-        <GlassCard className="grid gap-8 p-10 md:grid-cols-2">
-          <div><Eyebrow>Developer API</Eyebrow><h2 className="text-3xl font-bold">One request. Only the fields you asked for.</h2><p className="mt-4 text-muted-foreground">REST endpoints, webhooks and SDKs for Python and Node.</p></div>
-          <pre className="overflow-x-auto rounded-xl bg-background/80 p-5 font-mono text-xs leading-6"><span className="text-accent">curl</span> -X POST api.fieldiq.app/v1/extract \{"\n"}  -F file=@invoice.pdf \{"\n"}  -F fields=<span className="text-gold">"invoice_number,total,po_number"</span></pre>
-        </GlassCard>
-      </section>
-
-      <section id="pricing" className="mx-auto max-w-7xl px-6 py-28">
-        <Reveal className="text-center"><Eyebrow>Pricing</Eyebrow><h2 className="text-4xl font-bold md:text-5xl">Pay for pages, not noise.</h2>
-          <div className="glass mx-auto mt-8 inline-flex rounded-full p-1 text-sm">{["Monthly", "Yearly −20%"].map((l, i) => <button key={l} onClick={() => setYearly(i === 1)} className={cn("rounded-full px-5 py-2 transition", yearly === (i === 1) && "bg-brand text-primary-foreground")}>{l}</button>)}</div>
-        </Reveal>
-        <div className="mt-14 grid gap-6 md:grid-cols-3">
-          {PLANS.map((p) => (
-            <GlassCard key={p.n} className={cn("flex flex-col p-8", p.hot && "gradient-border glow md:-translate-y-4")}>
-              {p.hot && <span className="mb-4 w-fit rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">Most popular</span>}
-              <h3 className="text-xl font-semibold">{p.n}</h3>
-              <p className="mt-4 font-display text-5xl font-bold">{p.m === null ? "Custom" : `$${yearly ? Math.round(p.m * 0.8) : p.m}`}{p.m !== null && <span className="text-base font-normal text-muted-foreground">/mo</span>}</p>
-              <p className="mt-2 text-sm text-muted-foreground">{p.d}</p>
-              <ul className="my-8 space-y-3 text-sm">{p.f.map((f) => <li key={f} className="flex gap-2"><Check className="h-4 w-4 text-accent" />{f}</li>)}</ul>
-              <Link to="/extract" className="mt-auto">{p.hot ? <GradientButton className="w-full">Start Pro trial</GradientButton> : <GhostButton className="w-full">{p.m === null ? "Contact sales" : "Start free"}</GhostButton>}</Link>
-            </GlassCard>
-          ))}
-        </div>
-      </section>
-
-      <section className="mx-auto grid max-w-7xl gap-6 px-6 py-10 md:grid-cols-3">
-        {([["We cut invoice entry from 3 days to 40 minutes.", "Priya Nair, AP Lead · Quanta"], ["Finally an OCR that doesn't dump the whole page on us.", "Marcus Lee, Controller · Vaultline"], ["Custom fields found our PO numbers on the first try.", "Elena Ruiz, CFO · Brightbooks"]] as [string, string][]).map(([q, a]) => (
-          <GlassCard key={a}><p className="text-lg">“{q}”</p><p className="mt-6 text-sm text-muted-foreground">{a}</p></GlassCard>
-        ))}
-      </section>
-
-      <section id="faq" className="mx-auto max-w-3xl px-6 py-28">
-        <h2 className="mb-10 text-center text-4xl font-bold">Questions</h2>
-        <Accordion type="single" collapsible>
-          {([["Which file types are supported?", "PDF, JPG and PNG, including scanned and photographed invoices."], ["How accurate is it?", "99%+ on standard fields, with a confidence score on every value."], ["Can I extract fields that aren't in the list?", "Yes. Type any field name and FieldIQ locates it."], ["Is my data secure?", "Encrypted in transit and at rest. Enterprise plans get a dedicated region."]] as [string, string][]).map(([q, a]) => (
-            <AccordionItem key={q} value={q}><AccordionTrigger className="text-left text-base">{q}</AccordionTrigger><AccordionContent className="text-muted-foreground">{a}</AccordionContent></AccordionItem>
-          ))}
-        </Accordion>
-      </section>
-
-      <section className="mx-auto max-w-7xl px-6 pb-24">
-        <div className="gradient-border relative overflow-hidden rounded-3xl px-8 py-14 md:py-16">
-          <GeometricBackground word="FIQ" />
-          <div className="relative grid items-center gap-10 md:grid-cols-[1.1fr_0.9fr]">
-            <div className="text-center md:text-left">
-              <h2 className="text-4xl font-bold md:text-5xl">You choose the fields.<br /><span className="text-gradient">We do the rest.</span></h2>
-              <Link to="/extract" className="mt-10 inline-block"><GradientButton>Start extracting free <ArrowRight className="h-4 w-4" /></GradientButton></Link>
-            </div>
-            <Mascot src={mascotComplete} alt="FieldIQ bear giving a thumbs-up with a completed invoice checklist" motion="bob" glow={false} fade={false} shadow className="mx-auto w-40 md:w-56" />
-          </div>
-        </div>
-      </section>
-
-      <footer className="border-t border-border">
-        <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-4">
-          <div><Logo /><p className="mt-4 text-sm text-muted-foreground">Field-level invoice OCR for finance teams.</p></div>
-          {[["Product", ["Features", "Pricing", "API"]], ["Company", ["About", "Careers", "Contact"]]].map(([h, ls]) => (
-            <div key={h as string}><p className="mb-4 font-semibold">{h}</p><ul className="space-y-2 text-sm text-muted-foreground">{(ls as string[]).map((l) => <li key={l}>{l}</li>)}</ul></div>
-          ))}
-          <form onSubmit={(e) => e.preventDefault()}><p className="mb-4 font-semibold">Newsletter</p><div className="glass flex rounded-full p-1"><input aria-label="Email" placeholder="you@company.com" className="min-w-0 flex-1 bg-transparent px-4 text-sm outline-none" /><GradientButton className="px-4 py-2">Join</GradientButton></div></form>
-        </div>
-        <p className="pb-8 text-center text-xs text-muted-foreground">© 2026 FieldIQ</p>
-      </footer>
+      <main className="relative z-10">
+        <Hero />
+        <WorksWith />
+        <DayWithTheBear />
+        <Features />
+        <Developers />
+        <Plans />
+        <Faq />
+        <Closing />
+      </main>
+      <Footer />
     </div>
   );
 }

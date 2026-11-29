@@ -21,9 +21,21 @@ npm i
 npm run dev
 ```
 
-## Backend
+## Bear Docs web panel
 
-The app talks to the extraction API in this repository (`../src`). Set `VITE_API_URL` (see `.env.example`, default `http://localhost:8000`) and start the backend with `docker compose up` from the repository root. The dev server runs on http://localhost:8080, which the backend's `APP__CORS_ORIGINS` allows.
+This is the Bear Docs web panel: the landing page, signup and login, the dashboard, uploads, document review, the developer guide, API keys and team members.
+
+- **Backend.** Every call goes to the accounts app (`../src/accounts`): `/api/*` with the user's JWT. Set `VITE_API_URL` (see `.env.example`, default `http://localhost:8001`) and start the stack with `docker compose up` from the repository root. The dev server runs on http://localhost:8080, which `ACCOUNTS_APP__CORS_ORIGINS` allows.
+- **The bear.** `src/components/bear/Bear.tsx` has five poses (`read`, `scan`, `review`, `upload`, `done`, WebP files in `src/assets/bear/`) and their moments: a sweeping scanner beam, a magnifier gleam, confetti, pages flying into the stack while a file is dragged (`catching`), snoozing when the user is idle (`sleepy` with `useIdle`), and a hop with a quip when poked. `PeekingBear` peeks over the login card. Motion respects `prefers-reduced-motion`.
+- **Theme.** Tokens live in `src/styles.css`: the FieldIQ violet taken deeper, gold accents, Fraunces for display type and Figtree for text.
+- **Production build.** `NITRO_PRESET=node-server npm run build`, then `node .output/server/index.mjs` (about 50 MB of RAM). `Dockerfile` does this; `npm run build` alone still targets Cloudflare for Lovable.
+
+## Tests
+
+```sh
+npm test              # vitest: API client, routing, the bear
+npx tsc --noEmit
+```
 
 ## Built with
 

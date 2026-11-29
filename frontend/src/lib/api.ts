@@ -1,7 +1,9 @@
 /**
- * Client for the extraction backend (FastAPI, see ../../README.md).
+ * Client for the Bear Docs accounts app (src/accounts, see ../../README.md).
  *
- * - One base URL, from VITE_API_URL (default http://localhost:8000).
+ * - One base URL, from VITE_API_URL (default http://localhost:8001, the accounts app).
+ *   The dashboard uses /api/*; customers integrate with the same routes under /v1
+ *   using an API key (see the Developers page).
  * - Dashboard auth: `Authorization: Bearer <access_token>`. On a 401 the client
  *   rotates the refresh token once (/api/auth/refresh) and retries the request.
  * - Every backend error is `{"error": {"code", "message", "details"?, "request_id"?}}`
@@ -10,7 +12,7 @@
 
 export const API_URL = (
   (import.meta.env["VITE_API_URL"] as string | undefined) ||
-  "http://localhost:8000"
+  "http://localhost:8001"
 ).replace(/\/+$/, "");
 
 // -- errors -------------------------------------------------------------------
@@ -101,7 +103,7 @@ export type Tokens = {
   expires_in: number;
 };
 
-const TOKENS_KEY = "fieldiq.tokens";
+const TOKENS_KEY = "beardocs.tokens";
 
 export function getTokens(): Tokens | null {
   if (typeof window === "undefined") return null;
@@ -208,100 +210,80 @@ async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   return (await res.json()) as T;
 }
 
-// -- types (mirror src/**/models on the backend) --------------------------------
+// -- types (mirror src/accounts/models and src/extraction/models/public.py) ------
 
-export type DocumentStatus =
-  "uploaded" | "queued" | "processing" | "extracted" | "failed" | "reviewed";
+export type ExtractionStatus =
+  "pending" | "queued" | "processing" | "completed" | "failed";
 
-export type DocumentInfo = {
-  id: string;
-  doc_type: string;
-  filename: string;
-  content_type: string;
-  size_bytes: number;
-  page_count: number;
-  status: DocumentStatus;
-  source: "dashboard" | "api";
-  template_id: string | null;
-  latest_extraction_id: string | null;
-  error: { code: string; message: string } | null;
-  created_at: string;
-  updated_at: string;
-};
-
-export type UploadResponse = DocumentInfo & { is_duplicate: boolean };
-export type DocumentList = {
-  items: DocumentInfo[];
-  next_cursor: string | null;
-};
-export type ExtractAccepted = {
-  document_id: string;
-  status: DocumentStatus;
-  job_id: string;
-  already_queued: boolean;
-};
+export type FieldSource = "model" | "qr" | "checksum" | "derived" | "user";
 
 export type FieldValue = {
   value: unknown;
   confidence: number;
-  source: "model" | "qr" | "checksum" | "derived" | "user";
-  original: unknown;
+  source: FieldSource;
+  original?: unknown;
 };
 
-export type ExtractionFields = {
-  document_id: string;
+export type ExtractionResult = {
   extraction_id: string;
-  doc_type: string;
-  status: "SUCCESS" | "PARTIAL_SUCCESS" | "ERROR";
-  message: string;
-  warnings: { code: string; message: string }[];
+  status: "SUCCESS" | "PARTIAL_SUCCESS";
   engine: string | null;
   model_version: string | null;
   extracted_at: string;
+  reviewed: boolean;
+  revision: number;
+  warnings: { code: string; message: string }[];
   fields: Record<string, FieldValue>;
   line_items: Record<string, FieldValue>[];
-  result: Record<string, unknown>;
+};
+
+export type Extraction = {
+  id: string;
+  object: "extraction";
+  doc_type: string;
+  status: ExtractionStatus;
+  file: {
+    filename: string;
+    content_type: string;
+    size_bytes: number;
+    page_count: number;
+  };
+  created_at: string;
+  updated_at: string;
+  result: ExtractionResult | null;
+  error: { code: string; message: string } | null;
+};
+
+export type ExtractionList = {
+  items: Extraction[];
+  next_cursor: string | null;
+};
+
+export type LineItemChange =
+  | { index: number; values: Record<string, unknown> }
+  | { index: number; remove: true }
+  | { values: Record<string, unknown> };
+
+export type CorrectionBody = {
+  fields?: Record<string, unknown>;
+  line_items?: LineItemChange[];
   revision: number;
-  corrections: {
-    at: string;
-    by: string | null;
-    changes: Record<string, unknown>[];
-  }[];
+};
+
+export type Role = "owner" | "admin" | "member";
+
+export type User = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  created_at: string;
+  last_login_at: string | null;
 };
 
 export type Me = {
-  user: { id: string; email: string; name: string; role: string };
-  tenant: { id: string; name: string; status: string };
-  plan: {
-    name: string;
-    display_name: string;
-    monthly_requests: number | null;
-    subscription_status: string | null;
-    cancel_at_period_end: boolean;
-  };
-  usage: {
-    period_start: string;
-    period_end: string;
-    requests_processed: number;
-    requests_in_progress: number;
-    requests_limit: number | null;
-    requests_remaining: number | null;
-    documents_processed: number;
-    pages_processed: number;
-  };
-};
-
-export type Template = {
-  id: string;
-  name: string;
-  doc_type: string;
-  description: string | null;
-  is_default: boolean;
-  fields: string[] | null;
-  line_item_fields: string[] | null;
-  labels: Record<string, string>;
-  review_threshold: number;
-  excluded_pans: string[];
+  user: User;
+  account: { id: string; name: string; status: string; plan: string };
 };
 
 export type ApiKey = {
@@ -311,101 +293,33 @@ export type ApiKey = {
   created_at: string;
   last_used_at: string | null;
 };
-export type ExportFormat = "json" | "csv" | "xlsx";
-
-/** Per-type route prefix, as listed by GET /api/doc-types (path without "/api/"). */
-export type DocTypePath = "invoices" | "bankdoc" | "payment-advices";
 
 export type DocTypeInfo = {
   name: string;
   label: string;
   description: string;
-  path: string;
   mime_types: string[];
   fields: string[];
   line_items_key: string;
   line_item_fields: string[];
 };
 
-/** "/api/bankdoc" -> "bankdoc" */
-export const slugOf = (t: Pick<DocTypeInfo, "path">) =>
-  t.path.replace(/^\/api\//, "") as DocTypePath;
-
-export type LineItemChange =
-  | { index: number; values: Record<string, unknown> }
-  | { index: number; remove: true }
-  | { values: Record<string, unknown> };
-
-export type TemplateInput = {
-  name: string;
-  doc_type: string;
-  description?: string | null;
-  is_default?: boolean;
-  excluded_pans?: string[];
-  fields?: string[] | null;
-  line_item_fields?: string[] | null;
-  labels?: Record<string, string>;
-  review_threshold?: number;
-};
-
-export type WebhookEvent = "extraction.completed" | "extraction.failed";
-export type Webhook = {
-  id: string;
-  url: string;
-  events: WebhookEvent[];
-  description: string;
-  active: boolean;
-  secret_hint: string;
-  created_at: string;
-  updated_at: string;
-};
-export type WebhookDelivery = {
-  id: string;
-  endpoint_id: string;
-  event_id: string;
-  event_type: string;
-  status: "pending" | "succeeded" | "failed";
-  attempts: {
-    at: string;
-    status_code: number | null;
-    error: string | null;
-    duration_ms: number;
-  }[];
-  next_attempt_at: string | null;
-  created_at: string;
-  delivered_at: string | null;
-};
-
-export type Plan = {
-  name: string;
-  display_name: string;
-  monthly_requests: number | null;
-  purchasable: boolean;
-  current: boolean;
-};
-
-export type UsageDay = {
-  day: string;
-  engine: string | null;
-  doc_type: string | null;
-  runs: number;
-  pages: number;
-  input_tokens: number;
-  output_tokens: number;
-  cost_usd: number;
-};
 export type Usage = {
-  current_period: Me["usage"];
-  start: string;
-  end: string;
-  breakdown: UsageDay[];
+  plan: string;
+  period_start: string;
+  period_end: string;
+  documents_used: number;
+  documents_limit: number | null;
+  documents_remaining: number | null;
+  pages_used: number;
 };
+
+export type ExportFormat = "json" | "csv" | "xlsx";
 
 // -- endpoints ----------------------------------------------------------------
 
 export const api = {
-  health: () =>
-    request<{ status: string }>("/api/public/health", { auth: false }),
+  health: () => request<{ status: string }>("/health", { auth: false }),
 
   auth: {
     async signup(body: {
@@ -421,9 +335,9 @@ export const api = {
       setTokens(tokens);
       return tokens;
     },
-    async login(body: { email: string; password: string }) {
+    async login(email: string, password: string) {
       const tokens = await request<Tokens>("/api/auth/login", {
-        json: body,
+        json: { email, password },
         auth: false,
       });
       setTokens(tokens);
@@ -442,71 +356,18 @@ export const api = {
 
   me: () => request<Me>("/api/me"),
 
-  docTypes: () => request<{ items: DocTypeInfo[] }>("/api/doc-types"),
-
-  documents: (type: DocTypePath = "invoices") => ({
-    upload(file: File) {
-      const form = new FormData();
-      form.append("file", file);
-      return request<UploadResponse>(`/api/${type}/upload`, { form });
-    },
-    list: (
-      query: {
-        cursor?: string;
-        limit?: number;
-        status?: DocumentStatus;
-        created_from?: string;
-        created_to?: string;
-      } = {},
-    ) => request<DocumentList>(`/api/${type}`, { query }),
-    get: (id: string) => request<DocumentInfo>(`/api/${type}/${id}`),
+  members: {
+    list: () => request<{ items: User[] }>("/api/members"),
+    add: (body: {
+      email: string;
+      name: string;
+      password: string;
+      role: "admin" | "member";
+    }) => request<User>("/api/members", { json: body }),
+    setRole: (id: string, role: "admin" | "member") =>
+      request<User>(`/api/members/${id}`, { method: "PATCH", json: { role } }),
     remove: (id: string) =>
-      request<void>(`/api/${type}/${id}`, { method: "DELETE" }),
-    extract: (id: string, templateId?: string) =>
-      request<ExtractAccepted>(`/api/${type}/${id}/extract`, {
-        json: templateId ? { template_id: templateId } : {},
-      }),
-    fields: (id: string) =>
-      request<ExtractionFields>(`/api/${type}/${id}/fields`),
-    correct: (
-      id: string,
-      body: {
-        fields?: Record<string, unknown>;
-        line_items?: LineItemChange[];
-        revision: number;
-      },
-    ) =>
-      request<ExtractionFields>(`/api/${type}/${id}/fields`, {
-        method: "PATCH",
-        json: body,
-      }),
-    async export(
-      id: string,
-      format: ExportFormat,
-    ): Promise<{ blob: Blob; filename: string }> {
-      const res = await raw(`/api/${type}/${id}/export`, { query: { format } });
-      const disposition = res.headers.get("Content-Disposition") ?? "";
-      const filename =
-        /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `${id}.${format}`;
-      return { blob: await res.blob(), filename };
-    },
-  }),
-
-  templates: {
-    list: (docType?: string) =>
-      request<{ items: Template[] }>("/api/templates", {
-        query: { doc_type: docType },
-      }),
-    get: (id: string) => request<Template>(`/api/templates/${id}`),
-    create: (body: TemplateInput) =>
-      request<Template>("/api/templates", { json: body }),
-    update: (id: string, body: Partial<Omit<TemplateInput, "doc_type">>) =>
-      request<Template>(`/api/templates/${id}`, {
-        method: "PATCH",
-        json: body,
-      }),
-    remove: (id: string) =>
-      request<void>(`/api/templates/${id}`, { method: "DELETE" }),
+      request<void>(`/api/members/${id}`, { method: "DELETE" }),
   },
 
   apiKeys: {
@@ -517,100 +378,82 @@ export const api = {
       request<void>(`/api/api-keys/${id}`, { method: "DELETE" }),
   },
 
-  webhooks: {
-    list: () => request<{ items: Webhook[] }>("/api/webhooks"),
-    events: () => request<WebhookEvent[]>("/api/webhooks/events"),
-    create: (body: {
-      url: string;
-      events: WebhookEvent[];
-      description?: string;
-    }) =>
-      request<Webhook & { secret: string }>("/api/webhooks", { json: body }),
-    update: (
-      id: string,
-      body: {
-        url?: string;
-        events?: WebhookEvent[];
-        description?: string;
-        active?: boolean;
-      },
-    ) =>
-      request<Webhook>(`/api/webhooks/${id}`, { method: "PATCH", json: body }),
+  docTypes: () => request<{ items: DocTypeInfo[] }>("/api/doc-types"),
+
+  usage: () => request<Usage>("/api/usage"),
+
+  extractions: {
+    upload(file: File, docType = "invoice") {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("doc_type", docType);
+      return request<Extraction>("/api/extractions", { form });
+    },
+    list: (
+      query: {
+        cursor?: string | undefined;
+        limit?: number | undefined;
+        doc_type?: string | undefined;
+      } = {},
+    ) => request<ExtractionList>("/api/extractions", { query }),
+    get: (id: string) => request<Extraction>(`/api/extractions/${id}`),
+    correct: (id: string, body: CorrectionBody) =>
+      request<Extraction>(`/api/extractions/${id}/fields`, {
+        method: "PATCH",
+        json: body,
+      }),
     remove: (id: string) =>
-      request<void>(`/api/webhooks/${id}`, { method: "DELETE" }),
-    rotateSecret: (id: string) =>
-      request<Webhook & { secret: string }>(
-        `/api/webhooks/${id}/rotate-secret`,
-        {
-          method: "POST",
-        },
-      ),
-    test: (id: string) =>
-      request<WebhookDelivery>(`/api/webhooks/${id}/test`, { method: "POST" }),
-    deliveries: (id: string) =>
-      request<{ items: WebhookDelivery[] }>(`/api/webhooks/${id}/deliveries`),
+      request<void>(`/api/extractions/${id}`, { method: "DELETE" }),
+    async export(
+      id: string,
+      format: ExportFormat,
+    ): Promise<{ blob: Blob; filename: string }> {
+      const res = await raw(`/api/extractions/${id}/export`, {
+        query: { format },
+      });
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const filename =
+        /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `${id}.${format}`;
+      return { blob: await res.blob(), filename };
+    },
   },
-
-  billing: {
-    plans: () => request<{ items: Plan[] }>("/api/billing/plans"),
-    checkout: (plan: string) =>
-      request<{ url: string }>("/api/billing/checkout", { json: { plan } }),
-    portal: () =>
-      request<{ url: string }>("/api/billing/portal", { method: "POST" }),
-  },
-
-  usage: (query: { start?: string; end?: string } = {}) =>
-    request<Usage>("/api/usage", { query }),
 };
 
 // -- extraction flow ------------------------------------------------------------
 
-const DONE: DocumentStatus[] = ["extracted", "reviewed", "failed"];
+export const isDone = (s: ExtractionStatus) =>
+  s === "completed" || s === "failed";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
- * Upload a file, start an extraction and wait for the worker to finish.
- * Returns the document and, unless it failed, its extracted fields.
+ * Upload a file and wait for the worker to finish it. The upload starts the
+ * extraction; a file uploaded before comes back as the existing extraction.
  */
-export async function uploadAndExtract(
+export async function uploadAndWait(
   file: File,
   opts: {
-    type?: DocTypePath;
-    templateId?: string;
-    onStatus?: (s: DocumentStatus) => void;
+    docType?: string;
+    onStatus?: (s: ExtractionStatus) => void;
     timeoutMs?: number;
   } = {},
-): Promise<{ document: DocumentInfo; fields: ExtractionFields | null }> {
-  const docs = api.documents(opts.type);
-  const uploaded = await docs.upload(file);
-  opts.onStatus?.(uploaded.status);
-
-  // A duplicate upload that is already extracted needs no new (billable) run.
-  let document: DocumentInfo = uploaded;
-  if (!(
-    uploaded.is_duplicate &&
-    (uploaded.status === "extracted" || uploaded.status === "reviewed")
-  )) {
-    const accepted = await docs.extract(uploaded.id, opts.templateId);
-    opts.onStatus?.(accepted.status);
-    const deadline = Date.now() + (opts.timeoutMs ?? 5 * 60_000);
-    let delay = 1000;
-    for (;;) {
-      document = await docs.get(uploaded.id);
-      opts.onStatus?.(document.status);
-      if (DONE.includes(document.status)) break;
-      if (Date.now() > deadline)
-        throw new ApiError(
-          408,
-          "timeout",
-          "Extraction is taking longer than expected. Check back later.",
-        );
-      await sleep(delay);
-      delay = Math.min(delay * 1.5, 4000);
-    }
+): Promise<Extraction> {
+  let extraction = await api.extractions.upload(file, opts.docType);
+  opts.onStatus?.(extraction.status);
+  const deadline = Date.now() + (opts.timeoutMs ?? 5 * 60_000);
+  let delay = 800;
+  while (!isDone(extraction.status)) {
+    if (Date.now() > deadline)
+      throw new ApiError(
+        408,
+        "timeout",
+        "This one is taking a while. It will show up in Documents when it is done.",
+      );
+    await sleep(delay);
+    delay = Math.min(delay * 1.4, 4000);
+    extraction = await api.extractions.get(extraction.id);
+    opts.onStatus?.(extraction.status);
   }
-  if (document.status === "failed") return { document, fields: null };
-  return { document, fields: await docs.fields(uploaded.id) };
+  return extraction;
 }
 
 export function saveBlob(blob: Blob, filename: string) {
