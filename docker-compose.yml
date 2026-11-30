@@ -150,7 +150,8 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       ENDPOINT: http://s3:8333
       BUCKET: ${STORAGE__BUCKET:-extraction-documents}
-    entrypoint: ["/bin/sh", "/init/create-bucket.sh"]
+    # tr drops CR characters, so a Windows checkout with CRLF line endings still runs.
+    entrypoint: ["/bin/sh", "-c", "tr -d '\\r' < /init/create-bucket.sh | sh -s"]
     volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
 
   # Frontend, built as a Node server (frontend/Dockerfile). The browser calls the accounts app
