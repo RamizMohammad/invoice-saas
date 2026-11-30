@@ -1,0 +1,12 @@
+# Files that run inside Linux containers keep LF line endings on every checkout,
+# including Windows with core.autocrlf=true (a CRLF shell script fails with exit 2).
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.sql text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.png binary
+*.webp binary
+*.ico binary
+*.lockb binary
