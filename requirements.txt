@@ -15,7 +15,7 @@ argon2-cffi==25.1.0
 email-validator==2.3.0
 filetype==1.2.0
 PyMuPDF==1.28.0
-# Extraction (phase 3): Gemini on Vertex, QR decoding, PDF signature check, in-house engine HTTP.
+# Extraction (phase 3): Gemini on Vertex, QR decoding, PDF signature check, our model over HTTP.
 google-genai==3.3.0
 httpx2==2.16.0
 opencv-python-headless==5.0.0.93

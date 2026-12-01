@@ -5,8 +5,7 @@ from __future__ import annotations
 from src.common.resources import Resources
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.document_service import DocumentService
-from src.extraction.engines.slots import configured_engine_names
-from src.extraction.registry import built_extractor, get_extractor
+from src.extraction.doc_types import built_extractor, configured_engine_names, get_extractor
 from src.extraction.repositories.extraction_repository import ExtractionRepository
 from src.extraction.services.extraction_service import ExtractionService
 

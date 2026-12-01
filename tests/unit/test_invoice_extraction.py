@@ -4,13 +4,11 @@ import json
 
 import pytest
 
-from src.common.config.settings import Environment, GeminiSettings
+from src.common.config.settings import GeminiSettings
 from src.common.llm.gemini import CostCalculator, GeminiCallResult
-from src.document_types.invoice.extraction.gemini_engine import GeminiInvoiceEngine
-from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
-from src.document_types.invoice.qr.file_processor import FileProcessor
-from src.extraction.engines.router import EngineRouter, EngineSlot
+from src.extraction.extraction import InvoiceEngine, InvoiceExtractor
 from src.extraction.models.outcome import ExtractionStatus, FieldSource
+from src.extraction.postprocess.qr import FileProcessor
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FS_BLOCK, INVOICE_BLOCK, ITEMS_BLOCK, FakeEngine, blocks, request
 
@@ -35,10 +33,8 @@ class FakeGeminiClient:
         return GeminiCallResult(dict(data), 1_000_000, 100_000, 0, json.dumps(data))
 
 
-def _engine(client: FakeGeminiClient) -> GeminiInvoiceEngine:
-    return GeminiInvoiceEngine(
-        client, CostCalculator(GeminiSettings()), application="Extraction Platform", environment=Environment.TEST
-    )
+def _engine(client: FakeGeminiClient) -> InvoiceEngine:
+    return InvoiceEngine("gemini", client, cost=CostCalculator(GeminiSettings()), labels={"caller_app": "invoice"})
 
 
 async def test_gemini_engine_runs_three_calls_like_the_base():
@@ -84,7 +80,7 @@ async def test_gemini_items_and_fs_are_soft_failures_invoice_is_hard():
 
 
 def _extractor(engine: FakeEngine) -> InvoiceExtractor:
-    return InvoiceExtractor(EngineRouter([EngineSlot(engine, 5)]), FileProcessor(), default_confidence=0.85)
+    return InvoiceExtractor([engine], FileProcessor(), default_confidence=0.85)
 
 
 async def test_pipeline_success_maps_and_normalises():

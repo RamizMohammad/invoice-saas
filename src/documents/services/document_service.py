@@ -59,7 +59,7 @@ class DocumentService:
         never returned for a later identical upload. A caller that keeps its
         own owners (the accounts app) uses this so two owners never share one.
         """
-        from src.extraction.registry import get_document_type
+        from src.extraction.doc_types import get_document_type
 
         RequestContext.set_function_type(f"{doc_type.upper()}-UPLOAD")
         validated = await validate_upload(data, self._upload, get_document_type(doc_type).mime_types)

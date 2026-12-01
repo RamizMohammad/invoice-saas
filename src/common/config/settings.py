@@ -144,9 +144,9 @@ class WorkerSettings(BaseModel):
 
 class GeminiSettings(BaseModel):
     """
-    Gemini on Vertex AI, the fallback engine. Same model, prices and call
-    settings as the base project. Enabled when a service-account key is given,
-    either inline (GEMINI__CREDENTIALS_JSON) or as a file path.
+    Gemini on Vertex AI, the fallback when our model is down. Same model,
+    prices and call settings as the base project. Enabled when a
+    service-account key is given, inline (GEMINI__CREDENTIALS_JSON) or as a file path.
     """
 
     project_id: str | None = None  # defaults to the key's project_id
@@ -163,44 +163,14 @@ class GeminiSettings(BaseModel):
         return bool(self.credentials_json or self.credentials_file)
 
 
-class InHouseEngineSettings(BaseModel):
-    """
-    The in-house OCR model, tried first when `url` is set. The request and
-    response contract is in src/extraction/engines/inhouse.py.
-    """
-
-    url: str | None = None
-    api_key: SecretStr | None = None
-    timeout_seconds: float = 120.0
-    # Below this mean field confidence the result is checked against the next engine.
-    min_confidence: float = 0.8
-
-    @property
-    def enabled(self) -> bool:
-        return bool(self.url)
-
-
 class LightOcrSettings(BaseModel):
     """
-    light-ocr (github.com/arcships/light-ocr) running as the `lightocr` sidecar.
-    The engine OCRs each page locally, rebuilds the layout as text and asks
-    Gemini to structure that text (a text-only call, far cheaper than vision).
-    It needs Gemini configured too. Contract: src/extraction/engines/lightocr.py.
+    Our extraction model, served by services/lightocr. It gets a prompt and the
+    file and answers with the extracted JSON. Contract: src/extraction/model_client.py.
     """
 
     url: str | None = None  # e.g. http://lightocr:3000
     timeout_seconds: float = 120.0
-    # PDF pages are rendered at this DPI before OCR; 200 reads 8 pt print reliably.
-    pdf_dpi: int = 200
-    # Longer documents go straight to the next engine (Gemini reads them natively).
-    max_pages: int = 15
-    # Pages sent to the sidecar at once; match the sidecar's QUEUE_CAPACITY.
-    concurrency: int = 2
-    # Below this mean OCR line confidence the scan is treated as unreadable.
-    min_ocr_confidence: float = 0.6
-    # Below this mean field confidence (how well the fields are grounded in the OCR text),
-    # the result is checked against the next engine.
-    min_confidence: float = 0.75
 
     @property
     def enabled(self) -> bool:
@@ -208,15 +178,11 @@ class LightOcrSettings(BaseModel):
 
 
 class ExtractionSettings(BaseModel):
-    # Engines in the order they are tried. Unconfigured engines are skipped.
-    engine_order: list[str] = Field(default_factory=lambda: ["lightocr", "inhouse", "gemini"])
-    # Confidence given to a value an engine returned when it reports none (Gemini).
+    # Confidence given to a value the model returned when it reports none.
     default_confidence: float = 0.85
     # QR scan: same render DPI as the base. None scans every page, like the base.
     qr_pdf_dpi: int = 300
     qr_max_pages: int | None = None
-    # Delay of the "loadtest" canned engine (src/extraction/engines/canned.py).
-    loadtest_delay_seconds: float = 0.5
 
 
 class ApiSettings(BaseModel):
@@ -260,7 +226,6 @@ class Settings(BaseSettings):
     upload: UploadSettings = Field(default_factory=UploadSettings)
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
-    inhouse: InHouseEngineSettings = Field(default_factory=InHouseEngineSettings)
     lightocr: LightOcrSettings = Field(default_factory=LightOcrSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)

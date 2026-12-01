@@ -7,7 +7,7 @@ import copy
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.extraction.engines.base import EngineCall, EngineOutput, EngineRequest
+from src.extraction.models.outcome import EngineCall, EngineOutput, EngineRequest
 
 INVOICE_BLOCK: dict[str, Any] = {
     "extracted_gstin": "27AAPFU0939F1ZV",

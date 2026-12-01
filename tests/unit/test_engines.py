@@ -1,105 +1,121 @@
+"""Our model first, Gemini when it is down; the model's HTTP contract."""
+
 from __future__ import annotations
 
 import json
 
 import httpx2
 import pytest
-from pydantic import SecretStr
 
-from src.common.config.settings import InHouseEngineSettings
+from src.common.config.settings import LightOcrSettings, Settings
 from src.common.errors.classify import classify_exception
-from src.extraction.engines.base import EngineError
-from src.extraction.engines.inhouse import InHouseEngine
-from src.extraction.engines.router import AllEnginesFailedError, EngineRouter, EngineSlot
-from tests.fakes import FakeEngine, blocks, request
+from src.extraction.doc_types import configured_engine_names
+from src.extraction.extraction import InvoiceEngine, InvoiceExtractor, build_invoice_extractor
+from src.extraction.model_client import ModelClient
+from src.extraction.models.outcome import EngineError, ExtractionStatus
+from src.extraction.postprocess.qr import FileProcessor
+from tests.factories import make_pdf
+from tests.fakes import FS_BLOCK, INVOICE_BLOCK, ITEMS_BLOCK, FakeEngine, request
 
 
-async def test_first_engine_answers():
-    first, second = FakeEngine("inhouse"), FakeEngine("gemini")
-    output, attempts = await EngineRouter([EngineSlot(first, 5), EngineSlot(second, 5)]).run(request())
-    assert output.engine == "inhouse"
-    assert [a.outcome for a in attempts] == ["ok"]
-    assert second.calls == 0
+def _extractor(*engines: FakeEngine) -> InvoiceExtractor:
+    return InvoiceExtractor(list(engines), FileProcessor(pdf_dpi=100), default_confidence=0.85)
 
 
-async def test_falls_back_on_error_and_timeout():
-    broken = FakeEngine("inhouse", raises=EngineError("inhouse_http_error", "boom"))
-    slow = FakeEngine("slow", delay=1)
-    good = FakeEngine("gemini")
-    router = EngineRouter([EngineSlot(broken, 5), EngineSlot(slow, 0.05), EngineSlot(good, 5)])
-    output, attempts = await router.run(request())
-    assert output.engine == "gemini"
-    assert [(a.engine, a.outcome, a.error_code) for a in attempts] == [
-        ("inhouse", "error", "inhouse_http_error"),
-        ("slow", "timeout", "engine_timeout"),
+async def test_model_answers_and_gemini_is_not_called():
+    model, gemini = FakeEngine("lightocr"), FakeEngine("gemini")
+    outcome = await _extractor(model, gemini).extract(request(file_bytes=make_pdf("x")))
+    assert outcome.engine == "lightocr"
+    assert [a.outcome for a in outcome.attempts] == ["ok"]
+    assert gemini.calls == 0
+
+
+async def test_model_down_falls_back_to_gemini():
+    model = FakeEngine("lightocr", raises=EngineError("model_unavailable", "The extraction model is unreachable."))
+    outcome = await _extractor(model, FakeEngine("gemini")).extract(request(file_bytes=make_pdf("x")))
+    assert outcome.status is ExtractionStatus.SUCCESS
+    assert outcome.engine == "gemini"
+    assert [(a.engine, a.outcome, a.error_code) for a in outcome.attempts] == [
+        ("lightocr", "error", "model_unavailable"),
         ("gemini", "ok", None),
     ]
 
 
-async def test_low_confidence_tries_next_and_keeps_result_if_next_fails():
-    unsure = FakeEngine("inhouse", confidence={"invoice.invoice_number": 0.5, "gstin": 0.6})
-    good = FakeEngine("gemini")
-    output, attempts = await EngineRouter([EngineSlot(unsure, 5, 0.8), EngineSlot(good, 5)]).run(request())
-    assert output.engine == "gemini"
-    assert attempts[0].outcome == "low_confidence"
-    assert attempts[0].mean_confidence == 0.55
+async def test_both_down_is_an_error_and_none_configured_too():
+    down = _extractor(FakeEngine("lightocr", raises=TimeoutError()), FakeEngine("gemini", raises=TimeoutError()))
+    outcome = await down.extract(request(file_bytes=make_pdf("x")))
+    assert outcome.status is ExtractionStatus.ERROR
+    assert [a.outcome for a in outcome.attempts] == ["timeout", "timeout"]
 
-    failing = FakeEngine("gemini", raises=RuntimeError("down"))
-    output, attempts = await EngineRouter([EngineSlot(unsure, 5, 0.8), EngineSlot(failing, 5)]).run(request())
-    assert output.engine == "inhouse"
-    assert [a.outcome for a in attempts] == ["low_confidence", "error"]
+    none = await _extractor().extract(request(file_bytes=make_pdf("x")))
+    assert none.status is ExtractionStatus.ERROR
+    assert none.error_code == "no_engine_configured"
 
 
-async def test_all_failed_and_none_configured():
-    with pytest.raises(AllEnginesFailedError) as failed:
-        await EngineRouter([EngineSlot(FakeEngine(raises=TimeoutError()), 5)]).run(request())
-    assert failed.value.error_code == "timeout"
-    assert len(failed.value.attempts) == 1
-
-    with pytest.raises(AllEnginesFailedError) as none:
-        await EngineRouter([]).run(request())
-    assert none.value.error_code == "no_engine_configured"
+def test_engines_come_from_settings():
+    assert configured_engine_names(Settings()) == []
+    settings = Settings(lightocr={"url": "http://lightocr:3000"})
+    assert configured_engine_names(settings) == ["lightocr"]
+    assert build_invoice_extractor(settings).engine_names == ["lightocr"]
 
 
-def _inhouse(handler) -> InHouseEngine:
-    settings = InHouseEngineSettings(url="https://ocr.internal/extract", api_key=SecretStr("secret-key"))
-    return InHouseEngine(settings, transport=httpx2.MockTransport(handler))
+# --------------------------------------------------------------------------
+# The model's HTTP contract (src/extraction/model_client.py)
+# --------------------------------------------------------------------------
 
 
-async def test_inhouse_engine_contract():
-    seen = {}
+def _client(handler) -> ModelClient:
+    return ModelClient(LightOcrSettings(url="http://lightocr:3000/"), transport=httpx2.MockTransport(handler))
+
+
+async def test_model_gets_prompt_schema_and_file_and_returns_json():
+    seen: list[httpx2.Request] = []
+    # Answer by the schema sent: each of the three prompts has its own.
+    answers = {"fs_supplier_info": FS_BLOCK, "item_info": ITEMS_BLOCK, "extracted_gstin": INVOICE_BLOCK}
 
     def handler(req: httpx2.Request) -> httpx2.Response:
-        seen["auth"] = req.headers["authorization"]
-        seen["body"] = json.loads(req.content)
-        return httpx2.Response(
-            200,
-            json={"model_version": "ocr-1", "blocks": blocks(), "confidence": {"invoice.invoice_number": 1.4}},
-        )
+        seen.append(req)
+        schema = req.content.decode("latin-1").split('name="schema"')[1]
+        data = next(v for k, v in answers.items() if k in schema)
+        return httpx2.Response(200, json=data, headers={"X-Model-Version": "ocr-2026-12"})
 
-    output = await _inhouse(handler).extract(request(excluded_pans=["AAAPL1234C"]))
-    assert seen["auth"] == "Bearer secret-key"
-    assert seen["body"]["doc_type"] == "invoice"
-    assert seen["body"]["options"] == {"excluded_pans": ["AAAPL1234C"]}
-    assert seen["body"]["file_base64"]
-    assert output.model_version == "ocr-1"
-    assert output.blocks["invoice"]["invoice_number"] == "SE/25-26/1741"
-    assert output.confidence == {"invoice.invoice_number": 1.0}  # clamped to 0..1
+    engine = InvoiceEngine("lightocr", _client(handler))
+    output = await engine.extract(request())
+
+    assert len(seen) == 3
+    assert {str(r.url) for r in seen} == {"http://lightocr:3000/api/v1/extract"}
+    body = seen[0].content.decode("latin-1")
+    for part in ('name="file"', 'name="prompt"', 'name="schema"', "application/pdf", "%PDF-1.4 fake"):
+        assert part in body
+    assert output.engine == "lightocr" and output.model_version == "ocr-2026-12"
+    assert output.blocks["invoice"]["invoice_number"] == INVOICE_BLOCK["invoice_number"]
+    assert output.cost_usd == 0
 
 
 @pytest.mark.parametrize(
-    ("response", "code"),
+    ("answer", "code"),
     [
-        (httpx2.Response(500, text="oops"), "inhouse_http_error"),
-        (httpx2.Response(200, text="not json"), "inhouse_bad_response"),
-        (httpx2.Response(200, json={"blocks": {"invoice": None}}), "inhouse_empty_result"),
+        (httpx2.Response(500, text="oops"), "model_http_error"),
+        (httpx2.Response(200, text="not json"), "model_bad_response"),
+        (httpx2.Response(200, json=[1, 2]), "model_bad_response"),
     ],
 )
-async def test_inhouse_engine_errors(response, code):
+def test_model_errors(answer, code):
     with pytest.raises(EngineError) as error:
-        await _inhouse(lambda _: response).extract(request())
+        _client(lambda _: answer).generate_json(
+            file_bytes=b"x", mime_type="application/pdf", prompt="p", response_schema={}
+        )
     assert error.value.error_code == code
     assert classify_exception(error.value)[1] == code
+
+
+def test_model_unreachable():
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("refused")
+
+    with pytest.raises(EngineError) as error:
+        _client(handler).generate_json(file_bytes=b"x", mime_type="application/pdf", prompt="p", response_schema={})
+    assert error.value.error_code == "model_unavailable"
 
 
 def test_classify_genai_errors_by_status():

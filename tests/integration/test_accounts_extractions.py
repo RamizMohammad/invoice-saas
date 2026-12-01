@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.extraction.engines.base import EngineError
+from src.extraction.models.outcome import EngineError
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import PASSWORD, bearer, engines, login, row, run_platform_worker, signup
