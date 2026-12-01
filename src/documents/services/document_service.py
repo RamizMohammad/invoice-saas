@@ -13,14 +13,14 @@ from collections.abc import Awaitable, Callable, Sequence
 
 from fastapi import UploadFile
 
-from src.common.config.settings import UploadSettings
-from src.common.context.request_context import RequestContext
-from src.common.db.repository import Document, DuplicateError
-from src.common.errors.exceptions import BadRequestError, NotFoundError, PayloadTooLargeError
-from src.common.storage.base import StorageBackend, object_key
+from src.config import UploadSettings
+from src.db.repository import Document, DuplicateError
 from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.upload_validation import validate_upload
+from src.storage.base import StorageBackend, object_key
+from src.utils.context import RequestContext
+from src.utils.errors import BadRequestError, NotFoundError, PayloadTooLargeError
 
 logger = logging.getLogger(__name__)
 

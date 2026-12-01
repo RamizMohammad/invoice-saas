@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import func, insert, or_, select, update
 
 from src.accounts.repositories.tables import api_keys
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.db.repository import Document, Repository, new_id, utcnow
 
 _c = api_keys.c
 

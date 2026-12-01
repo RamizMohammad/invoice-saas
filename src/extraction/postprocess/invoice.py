@@ -16,8 +16,6 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from src.common.india.dates import normalize_date
-from src.common.india.gstin import fix_gstin_checksum
 from src.extraction.models.invoice import (
     AdditionalCharges,
     InvoiceData,
@@ -42,6 +40,8 @@ from src.extraction.models.outcome import (
     Warning,
 )
 from src.extraction.postprocess.confidence import flatten
+from src.extraction.postprocess.dates import normalize_date
+from src.extraction.postprocess.gstin import fix_gstin_checksum
 from src.extraction.postprocess.signature import name_matches_supplier
 
 logger = logging.getLogger(__name__)

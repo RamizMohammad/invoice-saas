@@ -20,9 +20,9 @@ from src.accounts.repositories.user_repository import UserRepository
 from src.accounts.security.passwords import hash_password, needs_rehash, verify_password
 from src.accounts.security.tokens import TokenService, hash_refresh_token
 from src.accounts.settings import AuthSettings
-from src.common.context.request_context import RequestContext
-from src.common.db.repository import Document, DuplicateError, utcnow
-from src.common.errors.exceptions import BadRequestError, ConflictError, ForbiddenError, UnauthorizedError
+from src.db.repository import Document, DuplicateError, utcnow
+from src.utils.context import RequestContext
+from src.utils.errors import BadRequestError, ConflictError, ForbiddenError, UnauthorizedError
 
 logger = logging.getLogger(__name__)
 

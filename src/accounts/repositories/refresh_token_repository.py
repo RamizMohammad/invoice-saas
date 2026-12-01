@@ -5,7 +5,7 @@ from datetime import datetime
 from sqlalchemy import delete, insert, select, update
 
 from src.accounts.repositories.tables import refresh_tokens
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.db.repository import Document, Repository, new_id, utcnow
 
 _c = refresh_tokens.c
 

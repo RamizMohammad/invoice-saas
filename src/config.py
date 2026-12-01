@@ -100,7 +100,7 @@ class StorageSettings(BaseModel):
     # LOCAL backend: directory that holds objects.
     local_root: str = "./var/storage"
     # PIXELVAULT backend (github.com/RamizMohammad/PixelVault): files go to its /files API and the
-    # key -> file_id map lives in the storage_objects table. See src/common/storage/pixelvault.py.
+    # key -> file_id map lives in the storage_objects table. See src/storage/pixelvault.py.
     pixelvault_url: str | None = None
     pixelvault_user_id: str = "bear-docs"
     pixelvault_timeout_seconds: float = 60.0
@@ -197,8 +197,8 @@ class ApiSettings(BaseModel):
 
 
 class SecuritySettings(BaseModel):
-    """Encryption at rest (src/common/security/crypto.py). Generate a key with
-    python -c "from src.common.security.crypto import generate_key; print(generate_key())"."""
+    """Encryption at rest (src/utils/crypto.py). Generate a key with
+    python -c "from src.utils.crypto import generate_key; print(generate_key())"."""
 
     encryption_keys: dict[str, SecretStr] = Field(default_factory=dict)
     active_key_id: str | None = None

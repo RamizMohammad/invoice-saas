@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import time
 
-from src.common.health.service import HealthService, HealthStatus
+from src.utils.health import HealthService, HealthStatus
 
 
 def test_health_ok_when_all_dependencies_respond(make_client):

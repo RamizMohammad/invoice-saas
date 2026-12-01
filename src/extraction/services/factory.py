@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from src.common.resources import Resources
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.document_service import DocumentService
 from src.extraction.doc_types import built_extractor, configured_engine_names, get_extractor
 from src.extraction.repositories.extraction_repository import ExtractionRepository
 from src.extraction.services.extraction_service import ExtractionService
+from src.resources import Resources
 
 
 def build_extraction_service(resources: Resources) -> ExtractionService:

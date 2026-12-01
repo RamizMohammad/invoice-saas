@@ -4,7 +4,7 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
-from src.common.db.repository import Document
+from src.db.repository import Document
 
 
 class TokenResponse(BaseModel):

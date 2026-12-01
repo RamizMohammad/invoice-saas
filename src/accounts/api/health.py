@@ -5,8 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Response, status
 
 from src.accounts.api.deps import ResourcesDep
-from src.common.health.service import HealthService, HealthStatus
 from src.routes import CheckResponse, HealthResponse
+from src.utils.health import HealthService, HealthStatus
 
 router = APIRouter()
 

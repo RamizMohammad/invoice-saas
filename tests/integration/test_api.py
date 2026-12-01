@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import SecretStr
 
-from src.common.config.settings import ApiSettings
+from src.config import ApiSettings
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import create, engines

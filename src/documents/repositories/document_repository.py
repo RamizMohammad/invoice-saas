@@ -18,8 +18,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import JSONB
 
-from src.common.db.metadata import metadata
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.db.metadata import metadata
+from src.db.repository import Document, Repository, new_id, utcnow
 from src.documents.models.document import DocumentStatus, allowed_sources
 
 documents = Table(

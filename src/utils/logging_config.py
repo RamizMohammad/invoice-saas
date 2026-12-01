@@ -38,7 +38,7 @@ Environment variables
     LOG_DEBUG_MODULES  comma-separated logger prefixes to force to DEBUG,
                        e.g. "src.extraction.extraction"
     LOG_REDACT_PII   1|0  mask GSTIN, PAN, Aadhaar, e-mail, phone and account
-                     numbers in every line (default 1; src/common/security/redaction.py)
+                     numbers in every line (default 1; src/utils/redaction.py)
 """
 
 import json
@@ -100,7 +100,7 @@ def _component(name: str) -> str:
     Collapse a dotted logger name to the flow it belongs to.
 
     src.extraction.extraction                      -> extraction
-    src.common.db.database                         -> common
+    src.db.database                         -> common
     uvicorn.access                                 -> uvicorn
     """
     parts = name.split(".")
@@ -128,7 +128,7 @@ class ContextFilter(logging.Filter):
         trace_id = None
         function_type = None
         try:
-            from src.common.context.request_context import RequestContext
+            from src.utils.context import RequestContext
 
             request_id = RequestContext.get_request_id()
             trace_id = RequestContext.get_trace_id()
@@ -281,7 +281,7 @@ def setup_logging(force: bool = False) -> None:
 
     context_filter = ContextFilter()
     redaction_filter = None
-    from src.common.security.redaction import RedactionFilter, enabled
+    from src.utils.redaction import RedactionFilter, enabled
 
     if enabled():
         redaction_filter = RedactionFilter()

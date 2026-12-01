@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy import Executable
 from sqlalchemy.exc import IntegrityError
 
-from src.common.db.database import Database
+from src.db.database import Database
 
 Document = dict[str, Any]
 

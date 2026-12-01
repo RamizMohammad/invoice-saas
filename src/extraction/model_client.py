@@ -24,9 +24,9 @@ from typing import Any
 
 import httpx2
 
-from src.common.config.settings import LightOcrSettings
-from src.common.context.request_context import RequestContext
+from src.config import LightOcrSettings
 from src.extraction.models.outcome import EngineError
+from src.utils.context import RequestContext
 
 
 @dataclass(frozen=True)

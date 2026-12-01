@@ -19,7 +19,7 @@ from typing import Any, Protocol, get_args
 
 from pydantic import BaseModel
 
-from src.common.config.settings import Settings
+from src.config import Settings
 from src.extraction.models.invoice import InvoiceExtraction, LineItem
 from src.extraction.models.outcome import EngineRequest, ExtractionOutcome
 

@@ -4,9 +4,9 @@ import logging
 
 import pytest
 
-from src.common.security.crypto import Cipher, DecryptionError, EncryptedStorage, generate_key
-from src.common.security.redaction import RedactionFilter, redact
-from src.common.storage.local import LocalStorage
+from src.storage.local import LocalStorage
+from src.utils.crypto import Cipher, DecryptionError, EncryptedStorage, generate_key
+from src.utils.redaction import RedactionFilter, redact
 
 
 @pytest.mark.parametrize(

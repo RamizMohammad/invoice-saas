@@ -18,11 +18,7 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from src.common.context.request_context import RequestContext
-from src.common.db.repository import Document, utcnow
-from src.common.errors.exceptions import ConflictError, NotFoundError, ServiceUnavailableError
-from src.common.queue.redis_queue import JobQueue
-from src.common.storage.base import ObjectNotFoundError, StorageBackend
+from src.db.repository import Document, utcnow
 from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
 from src.extraction.doc_types import Extractor, get_result_schema
@@ -30,6 +26,10 @@ from src.extraction.models.outcome import EngineRequest, ExtractionOutcome, Extr
 from src.extraction.repositories.extraction_repository import ExtractionRepository
 from src.extraction.services.corrections import CorrectionRequest, apply_corrections
 from src.extraction.services.export import MEDIA_TYPES, Exporter, ExportFormat, export_filename
+from src.redis.queue import JobQueue
+from src.storage.base import ObjectNotFoundError, StorageBackend
+from src.utils.context import RequestContext
+from src.utils.errors import ConflictError, NotFoundError, ServiceUnavailableError
 
 logger = logging.getLogger(__name__)
 

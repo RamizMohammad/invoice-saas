@@ -29,9 +29,9 @@ from sqlalchemy import (
 from sqlalchemy import update as sql_update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from src.common.db.database import json_dumps
-from src.common.db.metadata import metadata
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.db.database import json_dumps
+from src.db.metadata import metadata
+from src.db.repository import Document, Repository, new_id, utcnow
 
 extractions = Table(
     "extractions",

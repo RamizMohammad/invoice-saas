@@ -18,8 +18,8 @@ from dataclasses import dataclass
 import filetype
 import pymupdf
 
-from src.common.config.settings import UploadSettings
-from src.common.errors.exceptions import AppError, BadRequestError, PayloadTooLargeError
+from src.config import UploadSettings
+from src.utils.errors import AppError, BadRequestError, PayloadTooLargeError
 
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 CSV = "text/csv"

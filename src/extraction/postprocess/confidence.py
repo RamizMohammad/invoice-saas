@@ -23,8 +23,8 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from src.common.india.gstin import is_valid_gstin
 from src.extraction.models.outcome import FieldSource, FieldValue
+from src.extraction.postprocess.gstin import is_valid_gstin
 
 _PAN = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")

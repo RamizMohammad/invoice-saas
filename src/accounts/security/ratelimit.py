@@ -13,7 +13,7 @@ import time
 
 from redis.asyncio import Redis
 
-from src.common.errors.exceptions import RateLimitedError
+from src.utils.errors import RateLimitedError
 
 logger = logging.getLogger(__name__)
 

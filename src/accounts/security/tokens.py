@@ -20,7 +20,7 @@ from datetime import UTC, datetime, timedelta
 import jwt
 
 from src.accounts.settings import AuthSettings
-from src.common.errors.exceptions import UnauthorizedError
+from src.utils.errors import UnauthorizedError
 
 _ALGORITHM = "HS256"
 _ACCESS_TYPE = "access"

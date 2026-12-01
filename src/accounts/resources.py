@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 
 from src.accounts.extraction_client import ExtractionClient
 from src.accounts.settings import AccountsSettings
-from src.common.db.database import Database
+from src.db.database import Database
 
 logger = logging.getLogger(__name__)
 

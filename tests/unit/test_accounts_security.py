@@ -6,8 +6,8 @@ from pydantic import SecretStr
 from src.accounts.security.passwords import hash_password, verify_password
 from src.accounts.security.tokens import TokenService, hash_refresh_token
 from src.accounts.settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
-from src.common.config.settings import Environment
-from src.common.errors.exceptions import UnauthorizedError
+from src.config import Environment
+from src.utils.errors import UnauthorizedError
 
 
 async def test_password_round_trip_and_unknown_user():

@@ -8,9 +8,9 @@ from pathlib import Path
 import httpx2
 from pydantic import SecretStr
 
-from src.common.config.settings import RetentionSettings, SecuritySettings
-from src.common.security.crypto import generate_key
+from src.config import RetentionSettings, SecuritySettings
 from src.extraction.services.factory import build_extraction_service
+from src.utils.crypto import generate_key
 from src.worker import retention
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, MetaData, String, Table, text
 
-from src.common.db.metadata import NAMING
+from src.db.metadata import NAMING
 
 metadata = MetaData(naming_convention=NAMING)
 

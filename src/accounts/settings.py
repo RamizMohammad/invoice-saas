@@ -16,7 +16,7 @@ from functools import lru_cache
 from pydantic import BaseModel, Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from src.common.config.settings import AppSettings, DatabaseSettings, Environment, RedisSettings
+from src.config import AppSettings, DatabaseSettings, Environment, RedisSettings
 
 _DEV_SECRET = "dev-only-insecure-secret-change-me"
 
