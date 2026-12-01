@@ -25,7 +25,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from src.extraction.registry import ResultSchema
+from src.extraction.doc_types import ResultSchema
 
 REVIEW_THRESHOLD = 0.8
 

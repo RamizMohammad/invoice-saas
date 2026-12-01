@@ -53,28 +53,3 @@ def make_pdf_with_image(image: bytes, *lines: str) -> bytes:
     data = document.tobytes()
     document.close()
     return data
-
-
-def make_xlsx(rows: list[list[object]], title: str = "Statement") -> bytes:
-    import io
-
-    from openpyxl import Workbook
-
-    workbook = Workbook()
-    sheet = workbook.active
-    sheet.title = title
-    for row in rows:
-        sheet.append(row)
-    buffer = io.BytesIO()
-    workbook.save(buffer)
-    return buffer.getvalue()
-
-
-STATEMENT_ROWS: list[list[object]] = [
-    ["Account Name", "ACME TRADERS"],
-    ["Account No", "XXXX1234"],
-    ["Date", "Narration", "Ref", "Withdrawal", "Deposit", "Balance"],
-    ["01/10/2026", "Opening Balance", "", "", "", 10000],
-    ["03/10/2026", "NEFT-ABC LTD", "UTR001", "", 5000, 15000],
-    ["05/10/2026", "UPI-RENT", "UTR002", 2000, "", 13000],
-]

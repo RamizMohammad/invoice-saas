@@ -36,7 +36,7 @@ Environment variables
     LOG_FILE         path to also write plain logs to (default: none)
     LOG_NOISY_LEVEL  level for chatty third-party libs (default WARNING)
     LOG_DEBUG_MODULES  comma-separated logger prefixes to force to DEBUG,
-                       e.g. "src.document_types.invoice.services"
+                       e.g. "src.extraction.extraction"
     LOG_REDACT_PII   1|0  mask GSTIN, PAN, Aadhaar, e-mail, phone and account
                      numbers in every line (default 1; src/common/security/redaction.py)
 """
@@ -99,14 +99,11 @@ def _component(name: str) -> str:
     """
     Collapse a dotted logger name to the flow it belongs to.
 
-    src.document_types.invoice.extraction.pipeline -> invoice
-    src.extraction.engines.router                  -> extraction
+    src.extraction.extraction                      -> extraction
     src.common.db.database                         -> common
     uvicorn.access                                 -> uvicorn
     """
     parts = name.split(".")
-    if parts[0] == "src" and len(parts) > 2 and parts[1] == "document_types":
-        return parts[2]
     if parts[0] == "src" and len(parts) > 1:
         return parts[1]
     return parts[0]
@@ -320,7 +317,7 @@ def setup_logging(force: bool = False) -> None:
         logging.getLogger(name).setLevel(noisy_level)
 
     # Targeted debugging without turning the whole app to DEBUG.
-    #   LOG_DEBUG_MODULES=src.document_types.invoice.services
+    #   LOG_DEBUG_MODULES=src.extraction.extraction
     # A child logger's own level decides whether the record is emitted; the
     # root handler still writes it, so root can stay at INFO.
     for prefix in os.getenv("LOG_DEBUG_MODULES", "").split(","):

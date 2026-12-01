@@ -21,9 +21,7 @@ x-app-env: &app-env
   STORAGE__BACKEND: pixelvault
   STORAGE__PIXELVAULT_URL: ${STORAGE__PIXELVAULT_URL:-http://pixelvault:8006}
   LOG_LEVEL: INFO
-  # Load testing without Gemini: EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up
-  EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["lightocr","inhouse","gemini"]}
-  # light-ocr sidecar (services/lightocr): local OCR, then a text-only Gemini call.
+  # Our extraction model (services/lightocr). Gemini is the fallback when it is down.
   LIGHTOCR__URL: http://lightocr:3000
   # Small-server defaults: 2 concurrent jobs per worker (scale with more workers), glibc arenas capped.
   WORKER__MAX_JOBS: ${WORKER__MAX_JOBS:-2}

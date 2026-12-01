@@ -25,9 +25,8 @@ from src.common.queue.redis_queue import JobQueue
 from src.common.storage.base import ObjectNotFoundError, StorageBackend
 from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
-from src.extraction.engines.base import EngineRequest
-from src.extraction.models.outcome import ExtractionOutcome, ExtractionStatus
-from src.extraction.registry import Extractor, get_result_schema
+from src.extraction.doc_types import Extractor, get_result_schema
+from src.extraction.models.outcome import EngineRequest, ExtractionOutcome, ExtractionStatus
 from src.extraction.repositories.extraction_repository import ExtractionRepository
 from src.extraction.services.corrections import CorrectionRequest, apply_corrections
 from src.extraction.services.export import MEDIA_TYPES, Exporter, ExportFormat, export_filename

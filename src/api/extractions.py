@@ -29,8 +29,8 @@ from src.common.db.repository import Document
 from src.common.errors.exceptions import BadRequestError
 from src.documents.models.document import DocumentStatus
 from src.documents.services.document_service import DocumentService
+from src.extraction.doc_types import registered_doc_types
 from src.extraction.models.public import PublicExtraction, PublicStatus, document_statuses
-from src.extraction.registry import registered_doc_types
 from src.extraction.services.corrections import CorrectionRequest
 from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService

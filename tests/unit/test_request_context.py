@@ -46,7 +46,7 @@ def test_mutation_is_visible_across_the_store_and_cleared_after_end():
 
 
 def test_log_records_carry_request_and_function():
-    record = logging.LogRecord("src.document_types.invoice.services.x", logging.INFO, __file__, 1, "hello", None, None)
+    record = logging.LogRecord("src.extraction.extraction", logging.INFO, __file__, 1, "hello", None, None)
     token = RequestContext.start("abcdef1234567890")
     try:
         RequestContext.set_function_type("INVOICE-EXTRACT")
@@ -54,5 +54,5 @@ def test_log_records_carry_request_and_function():
     finally:
         RequestContext.end(token)
 
-    assert record.component == "invoice"
+    assert record.component == "extraction"
     assert record.context == "req=abcdef12 fn=INVOICE-EXTRACT"

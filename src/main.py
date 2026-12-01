@@ -27,10 +27,9 @@ from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
 from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
-from src.document_types import load_document_types  # noqa: E402
 
 API_DESCRIPTION = """
-Extract structured data from invoices, bank statements and payment advice.
+Extract structured data from invoices.
 
 1. `POST /v1/extractions` with the file and `doc_type`. The response (202) carries the extraction `id`.
 2. Poll `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
@@ -45,7 +44,6 @@ logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None, resources: Resources | None = None) -> FastAPI:
-    load_document_types()
     settings = settings or get_settings()
     resources = resources or Resources.from_settings(settings)
 

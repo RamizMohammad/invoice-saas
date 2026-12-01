@@ -37,10 +37,9 @@ from src.common.config.settings import (
     Settings,
     StorageSettings,
 )
-from src.document_types.invoice.extraction.pipeline import InvoiceExtractor
-from src.document_types.invoice.qr.file_processor import FileProcessor
-from src.extraction.engines.router import EngineRouter, EngineSlot
-from src.extraction.registry import override_extractor
+from src.extraction.doc_types import override_extractor
+from src.extraction.extraction import InvoiceExtractor
+from src.extraction.postprocess.qr import FileProcessor
 from src.extraction.services.factory import build_extraction_service
 from src.main import create_app
 from tests.fakes import FakeEngine
@@ -173,9 +172,7 @@ def api(make_api) -> TestClient:
 @contextmanager
 def engines(*fakes: FakeEngine):
     """Run invoices through these fake engines, in fallback order."""
-    extractor = InvoiceExtractor(
-        EngineRouter([EngineSlot(fake, 5) for fake in fakes]), FileProcessor(pdf_dpi=100), default_confidence=0.85
-    )
+    extractor = InvoiceExtractor(list(fakes), FileProcessor(pdf_dpi=100), default_confidence=0.85)
     with override_extractor("invoice", extractor):
         yield
 

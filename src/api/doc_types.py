@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from src.extraction.registry import document_types
+from src.extraction.doc_types import document_types
 
 router = APIRouter()
 

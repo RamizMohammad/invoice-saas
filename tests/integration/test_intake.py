@@ -95,7 +95,7 @@ def test_bad_files_are_rejected(make_api):
 def test_unknown_doc_type_is_400(api):
     response = create(api, make_pdf("x"), doc_type="nope")
     assert response.status_code == 400
-    assert response.json()["error"]["details"]["supported"] == ["bank_statement", "invoice", "payment_advice"]
+    assert response.json()["error"]["details"]["supported"] == ["invoice"]
 
 
 def test_filename_is_reduced_to_a_safe_display_name(api):
@@ -117,7 +117,6 @@ def test_list_is_paginated_newest_first_and_filterable(api):
     assert len(api.get("/v1/extractions?status=queued").json()["items"]) == 3
     assert api.get("/v1/extractions?status=completed").json()["items"] == []
     assert len(api.get("/v1/extractions?doc_type=invoice").json()["items"]) == 3
-    assert api.get("/v1/extractions?doc_type=bank_statement").json()["items"] == []
     assert api.get("/v1/extractions?status=bogus").status_code == 422
     assert api.get("/v1/extractions?doc_type=nope").status_code == 400
     assert api.get("/v1/extractions?cursor=nope").status_code == 400

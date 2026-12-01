@@ -1,8 +1,8 @@
 """
 Document domain: document types, statuses and the allowed status transitions.
 
-A document is one uploaded file of one registered type (invoice, bank
-statement, payment advice, ...; see src/extraction/registry.py). Its lifecycle:
+A document is one uploaded file of one supported type (invoice; see
+src/extraction/doc_types.py). Its lifecycle:
 
     uploaded ──► queued ──► processing ──► extracted ──► reviewed
                    ▲            │              │             │

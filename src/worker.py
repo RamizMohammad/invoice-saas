@@ -29,12 +29,9 @@ from src.common.context.request_context import RequestContext  # noqa: E402
 from src.common.memory import release_memory  # noqa: E402
 from src.common.queue.redis_queue import arq_redis_settings  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
-from src.document_types import load_document_types  # noqa: E402
 from src.documents.repositories.document_repository import DocumentRepository  # noqa: E402
 from src.documents.services.retention import apply_retention  # noqa: E402
 from src.extraction.services.factory import build_extraction_service  # noqa: E402
-
-load_document_types()
 
 logger = logging.getLogger(__name__)
 

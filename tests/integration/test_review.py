@@ -9,7 +9,7 @@ import uuid
 
 from openpyxl import load_workbook
 
-from src.extraction.registry import get_result_schema
+from src.extraction.doc_types import get_result_schema
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, blocks
 from tests.integration.conftest import create, engines, row, run_worker

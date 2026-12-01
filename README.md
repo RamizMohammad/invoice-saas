@@ -1,8 +1,8 @@
 # Bear Docs
 
-Document extraction for CAs, startups and small finance teams that don't run much infrastructure. Upload an invoice, bank statement or payment advice from the **web panel**, or send it from your own software with an **API key**, and get back structured fields with a confidence score for each. The whole stack idles under 1 GB of RAM (see [Memory](#memory)).
+Document extraction for CAs, startups and small finance teams that don't run much infrastructure. Upload an invoice from the **web panel**, or send it from your own software with an **API key**, and get back structured fields with a confidence score for each. The whole stack idles under 1 GB of RAM (see [Memory](#memory)).
 
-A worker does the extraction: [light-ocr](https://github.com/arcships/light-ocr) reads the pages locally and Gemini structures the text, with Gemini vision as the fallback for scans OCR can't read (see [light-ocr](#light-ocr)). The API stores the file, queues the job and serves the result.
+A worker does the extraction: our model (served by `services/lightocr`) gets each prompt and the file and answers with the fields, and Gemini takes over when the model is down (see [Extraction](#extraction)). The API stores the file, queues the job and serves the result.
 
 The extraction service is the same for every caller: there are no users, accounts or tenants in it. People live in a separate **accounts app** (`src/accounts/`, its own process and database) that handles signup, login and roles, and will later own documents, customer API keys, usage limits and billing by calling the extraction service over HTTP (see [Accounts app](#accounts-app)). The earlier multi-tenant version is kept on the `saas-full` branch.
 
@@ -50,13 +50,13 @@ POST /v1/extractions ──► queued ──worker──► processing ──►
 5. Date normalisation, charges, transport and line items.
 6. Status: `SUCCESS`, `PARTIAL_SUCCESS` (items or FS failed, listed in `warnings`) or `ERROR` (the document is `failed` with `error.code`).
 
-**Engines** are tried in `EXTRACTION__ENGINE_ORDER` (default `["lightocr", "inhouse", "gemini"]`; unconfigured ones are skipped). light-ocr goes first when `LIGHTOCR__URL` is set and Gemini is configured (see [light-ocr](#light-ocr)). The in-house model is next when `INHOUSE__URL` is set; its contract is in `src/extraction/engines/inhouse.py`. Gemini follows when a Vertex key is set. The next engine is tried on an error, on a timeout, or when the in-house mean confidence is below `INHOUSE__MIN_CONFIDENCE`. Every try is recorded in `engine_attempts`. Gemini makes the base's three parallel calls (invoice, FS, items) with the base prompts, schemas, settings and JSON repair. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
+**Engines.** Our model goes first when `LIGHTOCR__URL` is set; Gemini follows only when the model fails (down, timeout, an error status or a body that isn't JSON) and a Vertex key is set. Both get the same three prompts (invoice, FS, items) from `src/extraction/prompts/invoice.py` with the schemas in `src/extraction/schemas/invoice.py`, run in parallel. The model's HTTP contract is in `src/extraction/model_client.py`: `POST {LIGHTOCR__URL}/api/v1/extract` with `file`, `prompt` and `schema`, answered with the JSON. Every try is recorded in `engine_attempts`. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
 
 **Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
 
-**Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in Postgres. The field names map from the base keys as listed in `src/document_types/invoice/extraction/models.py`. Missing text is `null`, not `""`.
+**Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in Postgres. The field names map from the base keys as listed in `src/extraction/models/invoice.py`. Missing text is `null`, not `""`.
 
-**Confidence.** The in-house model reports a confidence per field; Gemini reports none. The rules are in `src/document_types/invoice/extraction/confidence.py`:
+**Confidence.** The rules are in `src/extraction/postprocess/confidence.py`:
 
 - QR values score 0.99.
 - Values the engine did not score get `EXTRACTION__DEFAULT_CONFIDENCE` (0.85).
@@ -79,25 +79,7 @@ Values a spreadsheet would run as formulas are escaped.
 
 ## Document types
 
-A document type is **one package under `src/document_types/` with a `doc_type.py`** that calls `register_document_type(DocumentTypeSpec(...))`. `src/document_types/__init__.py` discovers every such package at startup. The API then accepts it as `doc_type`, with corrections, export and an entry in `GET /v1/doc-types`, and no edits elsewhere.
-
-| `doc_type` | Formats | Result |
-| --- | --- | --- |
-| `invoice` | PDF, images | the ported invoice pipeline (QR, signature, three Gemini calls) |
-| `bank_statement` | PDF, images, Excel, CSV | account, period, balances, every transaction |
-| `payment_advice` | PDF, images, Excel, CSV | payer, payee, UTR, settled invoices with TDS and deductions |
-
-- **Schema-driven extraction.** Types other than invoices are described by a pydantic result model, a short prompt and an optional check hook. `src/extraction/generic/` does the rest:
-  - **Format layer.** Excel sheets and CSV become tab-separated text for the engine.
-  - **Gemini schema.** The response schema is derived from the model.
-  - **Coercion.** Values like `"1,20,000.00 Cr"` become `120000.0` and `"(500)"` becomes `-500`.
-  - **India rules.** Dates become YYYY-MM-DD, and any `*gstin` field gets its check character repaired.
-  - **Same confidence rules** as invoices.
-- **Checks catch misreads that no single field shows.**
-  - **Bank statements.** The running balance is checked row by row, opening plus credits minus debits must equal the closing balance, and the printed totals must match the rows.
-  - **Payment advice.** Each line's gross minus TDS and deductions must equal the amount paid, and the lines must add up to the total paid.
-  - **On failure** the check adds a warning and caps the confidence of the fields involved at 0.5.
-- **In-house engine.** It serves every type: the block in its response is named after `doc_type` (for example `"bank_statement"`). Spreadsheets reach it as text, like Gemini.
+Only invoices for now (`doc_type=invoice`, PDF and images). The doc type only picks the prompt, schema and result model; the model itself never sees it. The list lives in `src/extraction/doc_types.py`, which `GET /v1/doc-types` reads.
 
 ## Security and operations
 
@@ -111,7 +93,7 @@ A document type is **one package under `src/document_types/` with a `doc_type.py
   - **What it does not cover.** Postgres data relies on the database's own encryption at rest (on by default in RDS, Cloud SQL and most managed Postgres), set in the deployment.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
 - **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`. Expired Idempotency-Key records are purged by another daily cron (03:00 UTC).
-- **Load test.** `scripts/loadtest.py` drives a running stack through `/v1/extractions`: concurrent uploads, polling and latency percentiles. Set `EXTRACTION__ENGINE_ORDER='["loadtest"]'` to use the canned engine (refused in production) so no model is called.
+- **Load test.** `scripts/loadtest.py` drives a running stack through `/v1/extractions`: concurrent uploads, polling and latency percentiles.
   - **Measured here.** One worker (10 concurrent jobs) with encryption on did 32 extractions in 19.6 s. Create took 188 ms at p50 and 230 ms at p95.
   - **Bottleneck.** The 300 DPI QR scan, not the API, so scale workers on CPU.
 - **CI and deploy.**
@@ -128,7 +110,7 @@ Everything is read from environment variables (or `.env`; copy `.env.example`). 
 | Redis | `REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` | `ACCOUNTS_REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` |
 | File storage (PixelVault) | `STORAGE__PIXELVAULT_URL` | Needs `SECURITY__ENCRYPTION_KEYS` outside development; see [Storage](#storage) |
 | API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
-| Engines | `INHOUSE__URL`, `INHOUSE__API_KEY`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
+| Engines | `LIGHTOCR__URL`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
 | Encryption at rest | `SECURITY__ENCRYPTION_KEYS`, `SECURITY__ACTIVE_KEY_ID` | |
 
 The two apps use separate variables even when they share a server, so each can get its own database user. Staging and production refuse to start without `API__KEY` and `ACCOUNTS_AUTH__JWT_SECRET`.
@@ -155,12 +137,12 @@ curl localhost:8000/health
 curl localhost:8001/health
 ```
 
-The stack has eleven services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up` runs it with the canned engine):
+The stack has these services:
 
 - `api` serves the extraction service on :8000.
 - `accounts` serves the accounts app on :8001.
 - `worker` is the arq worker that consumes the job queue.
-- `lightocr` is the light-ocr sidecar (`services/lightocr`), reached only by the worker.
+- `lightocr` serves our extraction model (`services/lightocr`), reached only by the worker.
 - `frontend` is the Bear Docs web panel on :8080 (`frontend/`).
 - `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
 - `migrate` applies both apps' migrations and exits.
@@ -179,26 +161,9 @@ uvicorn src.accounts.main:app --reload --port 8001
 arq src.worker.WorkerSettings
 ```
 
-## light-ocr
+## Our model (services/lightocr)
 
-[light-ocr](https://github.com/arcships/light-ocr) (PP-OCRv6 on ONNX Runtime, Apache-2.0) runs as a sidecar, `services/lightocr`: the upstream `light-ocr-server` (vendored, see its `NOTICE`) on the `@arcships/light-ocr` npm package. The `lightocr` engine (`src/extraction/engines/lightocr.py`) works like this:
-
-1. **Pages.** PDFs are rendered with PyMuPDF at `LIGHTOCR__PDF_DPI` (200). JPEG and PNG pass through; other images become PNG.
-2. **OCR.** Each page goes to `POST /api/v1/ocr`. Pages share one semaphore per worker process (`LIGHTOCR__CONCURRENCY`, matching the sidecar's `QUEUE_CAPACITY`), and a busy sidecar (429) is retried with backoff.
-3. **Layout text.** Lines are grouped into rows and placed in columns, so tables keep their shape.
-4. **Structuring.** The text goes to the document type's own Gemini engine (same prompts, schemas and JSON repair) as `text/plain`: a text call instead of a vision call.
-5. **Grounding.** Every returned value is looked up in the OCR lines. Found, it scores that line's OCR confidence; not found, 0.55. Invoice paths are mapped to the output fields (`invoice_output_path`).
-
-**Hand-offs to the next engine** (Gemini reading the file itself):
-
-- the sidecar errors or stays busy past 45 s;
-- there are more than `LIGHTOCR__MAX_PAGES` (15) pages;
-- no text is found, or the mean OCR confidence is below `LIGHTOCR__MIN_OCR_CONFIDENCE` (0.6);
-- the mean grounding score is below `LIGHTOCR__MIN_CONFIDENCE` (0.75).
-
-Spreadsheets skip OCR and go straight to the text call. The model loads in the sidecar's child process on the first page (about one second) and that process exits after `IDLE_UNLOAD_SECONDS` (120) without work, because ONNX Runtime keeps its ~320 MB after `close()`.
-
-Measured here: a one-page invoice PDF completes in about 3 seconds end to end. A deliberately blurred scan was refused by light-ocr (`lightocr_unreadable`) and read by the vision fallback.
+`services/lightocr` is where our extraction model runs. Today that folder still holds the vendored [light-ocr](https://github.com/arcships/light-ocr) server, which only has `POST /api/v1/ocr` (text lines, no fields), so until the model is in place every call answers 404 and Gemini does the extraction. Once the model serves `POST /api/v1/extract` as described in `src/extraction/model_client.py`, it is used first with no code change.
 
 ## Storage
 
@@ -265,16 +230,15 @@ src/
   db_tables.py         every table of the extraction service, for migrations
   api/                 the /v1 routes, the API key check, idempotency, /health
   accounts/            the accounts app, run on its own (main.py): login, members and roles, account-scoped extractions
-  document_types/      one package per document type, discovered at startup (__init__.py)
-    invoice/           doc_type.py, extraction (prompts, schemas, engine, pipeline), qr, utils
-    bank_statement/    doc_type.py, models, balance checks
-    payment_advice/    doc_type.py, models, total checks
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
-    engines/           ExtractionEngine contract, light-ocr engine, in-house HTTP engine, fallback router,
-                       slots (engine order from settings), canned load-test engine
-    generic/           schema-driven types: format layer (Excel/CSV), Gemini schema from the model, extractor
-    registry.py        DocumentTypeSpec registry: name, extractor, result schema, formats
+    extraction.py      our model first, Gemini when it is down; QR scan; then postprocess
+    model_client.py    HTTP client and contract for our model (services/lightocr)
+    doc_types.py       the supported types (invoice), their result schema and formats
+    prompts/           invoice.py: the three invoice prompts, ported from the base project
+    schemas/           invoice.py: the JSON schema each prompt answers with
+    models/            invoice.py (result fields), outcome.py (engine and outcome types)
+    postprocess/       invoice.py (QR corrections, GSTIN repair, dates), qr.py, signature.py, confidence.py
     models/public.py   the extraction resource the API returns
     services/          extraction lifecycle (queue, run), corrections, export, service factory
   common/
@@ -287,14 +251,14 @@ src/
     storage/           StorageBackend: PixelVault or local, validated keys
     health/            concurrent, time-bounded dependency checks
     llm/               Gemini client, JSON cleaner and repair, cost calculator
-    india/             GSTIN checksum and date normalisation, shared by every type
+    india/             GSTIN checksum and date normalisation
     security/          PII redaction for logs, AES-GCM encryption at rest
     logging_config.py  ported from the base project
     memory.py          gives freed memory back to the OS after each worker job
     resources.py       owns every connection (and the cipher)
 migrations/extraction/  Alembic history of the extraction database
 migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
-services/lightocr/     light-ocr sidecar (Node): vendored light-ocr-server, model loaded on demand
+services/lightocr/     where our extraction model runs (today: the vendored light-ocr server)
 frontend/              Bear Docs web panel (TanStack Start, React, Tailwind)
 scripts/loadtest.py    load test through the /v1 API
 .github/workflows/     CI
@@ -310,7 +274,7 @@ tests/unit/, tests/integration/
 - **Storage keys are validated** segment by segment (`documents/<id>/original.pdf`), so a crafted id cannot point outside its own folder.
 - **`/health` never returns error details.** Failures are logged; the response shows only `ok` or `down` with latency.
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
-- **A new document type** is one package with a `doc_type.py`: a result model, a prompt and optional checks (see `src/document_types/bank_statement/`). The API, export and the worker pick it up.
+- **A new document type** is a prompt file, a schema file, a result model and an entry in `src/extraction/doc_types.py`.
 
 ## Accounts app
 

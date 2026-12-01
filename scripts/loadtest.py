@@ -1,8 +1,7 @@
 """
 Load test for a running stack, through the /v1 API, the way an integration uses it.
 
-    # stack with the canned engine, so no Gemini spend:
-    EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up --build
+    docker compose up --build
     python scripts/loadtest.py --base-url http://localhost:8000 --docs 200 --concurrency 50
 
 What it does

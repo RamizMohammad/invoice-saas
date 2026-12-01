@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from arq.jobs import Job
 
-from src.extraction.engines.base import EngineError
+from src.extraction.models.outcome import EngineError
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FakeEngine
 from tests.integration.conftest import count, create, engines, row, rows, run_worker
@@ -86,14 +86,14 @@ def test_duplicate_of_a_completed_document_is_not_extracted_again(api):
     assert engine.calls == 1
 
 
-def test_in_house_falls_back_to_gemini(api):
-    with engines(FakeEngine("inhouse", raises=TimeoutError()), FakeEngine("gemini")):
+def test_model_down_falls_back_to_gemini(api):
+    with engines(FakeEngine("lightocr", raises=TimeoutError()), FakeEngine("gemini")):
         doc_id = create(api, make_pdf("Tax Invoice")).json()["id"]
         run_worker(api, doc_id)
     assert api.get(f"/v1/extractions/{doc_id}").json()["result"]["engine"] == "gemini"
     record = row(api, "extractions", document_id=doc_id)
     assert [(a["engine"], a["outcome"]) for a in record["engine_attempts"]] == [
-        ("inhouse", "timeout"),
+        ("lightocr", "timeout"),
         ("gemini", "ok"),
     ]
 
