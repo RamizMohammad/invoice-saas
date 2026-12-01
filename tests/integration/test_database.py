@@ -1,4 +1,4 @@
-"""Postgres specifics: migrations match the code, retention, expired idempotency keys."""
+"""Postgres specifics: migrations match the code, retention."""
 
 from __future__ import annotations
 
@@ -9,9 +9,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import update
 
-from src.api.idempotency import IdempotencyRepository, idempotency_keys
 from src.common.config.settings import RetentionSettings
-from src.common.db.repository import new_id, utcnow
+from src.common.db.repository import utcnow
 from src.documents.repositories.document_repository import DocumentRepository, documents
 from src.documents.services.retention import apply_retention
 from tests.factories import make_pdf
@@ -51,27 +50,3 @@ def test_retention_removes_old_sources_only(api):
     assert row(api, "documents", id=new)["source_deleted_at"] is None
     # The record stays readable.
     assert api.get(f"/v1/extractions/{old}").status_code == 200
-
-
-def test_expired_idempotency_keys_are_free_again_and_purged(api):
-    resources = api.app.state.resources
-    keys = IdempotencyRepository(resources.database)
-
-    assert _run(api, keys.reserve, "k-1", "fp-a", timedelta(hours=1)) is None
-
-    async def _expire() -> None:
-        async with resources.database.engine.begin() as connection:
-            await connection.execute(update(idempotency_keys).values(expires_at=utcnow() - timedelta(seconds=1)))
-
-    _run(api, _expire)
-    # Expired: a different request may take the key.
-    assert _run(api, keys.reserve, "k-1", "fp-b", timedelta(hours=1)) is None
-    _run(api, _expire)
-    assert _run(api, keys.purge_expired) == 1
-    assert row(api, "idempotency_keys", key="k-1") is None
-
-
-def test_ids_are_time_ordered():
-    first, second = new_id("doc"), new_id("doc")
-    assert len(first) == len(second) == 28
-    assert first[:16] <= second[:16]

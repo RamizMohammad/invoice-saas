@@ -1,43 +1,171 @@
 """
-The extraction API, version 1. One resource per uploaded document:
+Every route of the extraction API (FastAPI). Wired up in src/main.py.
 
+    GET    /health                      dependency health, no API key
     POST   /v1/extractions              upload a file (+ doc_type) and start extracting it -> 202
     GET    /v1/extractions              recent extractions, newest first (?ids=a,b,c for a batch)
     GET    /v1/extractions/{id}         status; the result once completed
-    PATCH  /v1/extractions/{id}/fields  correct fields (keeps the engine's value and an audit trail)
+    PATCH  /v1/extractions/{id}/fields  correct fields (keeps the model's value and an audit trail)
     GET    /v1/extractions/{id}/export  ?format=json|csv|xlsx
     DELETE /v1/extractions/{id}         delete the document, its file and its results
+    GET    /v1/doc-types                supported document types and their fields
 
-POST accepts an `Idempotency-Key` header: retrying with the same key returns
-the first response instead of starting again. Uploading the same file twice
-also never extracts it twice, unless the upload says `dedupe=false`.
+Every /v1 route needs `X-API-Key` when API__KEY is set (require_api_key).
+Uploading the same file twice never extracts it twice, unless the upload says
+`dedupe=false`.
 """
 
 from __future__ import annotations
 
-import hashlib
+import hmac
 import logging
-from datetime import timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, File, Form, Header, Query, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse
+from fastapi.security import APIKeyHeader
+from pydantic import BaseModel
 
-from src.api.deps import DocumentServiceDep, ExtractionServiceDep, ResourcesDep
-from src.api.idempotency import IdempotencyRepository, check_key
 from src.common.db.repository import Document
-from src.common.errors.exceptions import BadRequestError
+from src.common.errors.exceptions import BadRequestError, UnauthorizedError
+from src.common.health.service import HealthService, HealthStatus
+from src.common.resources import Resources, get_resources
 from src.documents.models.document import DocumentStatus
 from src.documents.services.document_service import DocumentService
-from src.extraction.doc_types import registered_doc_types
+from src.extraction.doc_types import document_types, registered_doc_types
 from src.extraction.models.public import PublicExtraction, PublicStatus, document_statuses
 from src.extraction.services.corrections import CorrectionRequest
 from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService
+from src.extraction.services.factory import build_document_service, build_extraction_service
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter()
+health_router = APIRouter()  # /health, open
+router = APIRouter()  # /v1, behind require_api_key
+
+
+# --------------------------------------------------------------------------
+# API key check and services
+# --------------------------------------------------------------------------
+
+_api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+
+ResourcesDep = Annotated[Resources, Depends(get_resources)]
+
+
+async def require_api_key(resources: ResourcesDep, key: Annotated[str | None, Depends(_api_key_header)] = None) -> None:
+    expected = resources.settings.api.key
+    if expected is None:
+        return
+    if not key or not hmac.compare_digest(key.encode(), expected.get_secret_value().encode()):
+        raise UnauthorizedError("A valid API key is required (X-API-Key header).")
+
+
+def get_document_service(resources: ResourcesDep) -> DocumentService:
+    return build_document_service(resources)
+
+
+def get_extraction_service(resources: ResourcesDep) -> ExtractionService:
+    return build_extraction_service(resources)
+
+
+DocumentServiceDep = Annotated[DocumentService, Depends(get_document_service)]
+ExtractionServiceDep = Annotated[ExtractionService, Depends(get_extraction_service)]
+
+
+# --------------------------------------------------------------------------
+# GET /health
+# --------------------------------------------------------------------------
+
+
+class CheckResponse(BaseModel):
+    status: HealthStatus
+    latency_ms: float
+
+
+class HealthResponse(BaseModel):
+    status: HealthStatus
+    version: str
+    checks: dict[str, CheckResponse]
+
+
+def get_health_service(resources: Annotated[Resources, Depends(get_resources)]) -> HealthService:
+    return HealthService(
+        checks={
+            "database": resources.database.ping,
+            "queue": resources.queue.ping,
+            "storage": resources.storage.ping,
+        },
+        timeout_seconds=resources.settings.app.health_check_timeout,
+    )
+
+
+@health_router.get(
+    "/health",
+    response_model=HealthResponse,
+    responses={503: {"model": HealthResponse, "description": "One or more dependencies are down"}},
+    summary="Service health",
+)
+async def health(
+    response: Response,
+    service: Annotated[HealthService, Depends(get_health_service)],
+    resources: Annotated[Resources, Depends(get_resources)],
+) -> HealthResponse:
+    report = await service.run()
+    if report.status is not HealthStatus.OK:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return HealthResponse(
+        status=report.status,
+        version=resources.settings.app.version,
+        checks={
+            name: CheckResponse(status=result.status, latency_ms=result.latency_ms)
+            for name, result in report.checks.items()
+        },
+    )
+
+
+# --------------------------------------------------------------------------
+# GET /v1/doc-types
+# --------------------------------------------------------------------------
+
+
+class DocTypeInfo(BaseModel):
+    name: str
+    label: str
+    description: str
+    mime_types: list[str]
+    fields: list[str]
+    line_items_key: str
+    line_item_fields: list[str]
+
+
+class DocTypeListResponse(BaseModel):
+    items: list[DocTypeInfo]
+
+
+@router.get("/doc-types", response_model=DocTypeListResponse, summary="Supported document types and their fields")
+async def list_doc_types() -> DocTypeListResponse:
+    return DocTypeListResponse(
+        items=[
+            DocTypeInfo(
+                name=spec.name,
+                label=spec.label,
+                description=spec.description,
+                mime_types=list(spec.mime_types),
+                fields=spec.result_schema.field_paths(),
+                line_items_key=spec.result_schema.line_items_key,
+                line_item_fields=spec.result_schema.line_item_fields(),
+            )
+            for spec in document_types()
+        ]
+    )
+
+
+# --------------------------------------------------------------------------
+# /v1/extractions
+# --------------------------------------------------------------------------
+
 
 # A duplicate upload in one of these states is (re)queued; otherwise its current state is returned.
 _START_FROM = (DocumentStatus.UPLOADED, DocumentStatus.FAILED)
@@ -103,29 +231,11 @@ async def create_extraction(
     dedupe: Annotated[
         bool, Form(description="Return the existing extraction for an identical file (default). false: always new.")
     ] = True,
-    idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
 ) -> Response:
     _check_doc_type(doc_type)
     data = await documents.read_capped(file)
 
-    if idempotency_key is None:
-        return _json(*await _create(documents, extractions, doc_type, data, file.filename, dedupe))
-
-    key = check_key(idempotency_key)
-    fingerprint = hashlib.sha256(f"{doc_type}\n{dedupe}\n".encode() + hashlib.sha256(data).digest()).hexdigest()
-    keys = IdempotencyRepository(resources.database)
-    ttl = timedelta(hours=resources.settings.api.idempotency_ttl_hours)
-    stored = await keys.reserve(key, fingerprint, ttl)
-    if stored is not None:
-        return JSONResponse(stored["body"], status_code=stored["status_code"], headers={"Idempotent-Replayed": "true"})
-    try:
-        resource, started = await _create(documents, extractions, doc_type, data, file.filename, dedupe)
-    except BaseException:
-        await keys.release(key)
-        raise
-    response = _json(resource, started)
-    await keys.complete(key, response.status_code, resource.model_dump(mode="json"))
-    return response
+    return _json(*await _create(documents, extractions, doc_type, data, file.filename, dedupe))
 
 
 @router.get("/extractions", summary="List extractions, newest first")

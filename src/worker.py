@@ -9,7 +9,6 @@ Tasks:
     extract_document(document_id)   one extraction, any document type
     ping()                                     queue smoke test
     retention (cron, daily 02:30 UTC)          RETENTION__DELETE_SOURCE_AFTER_DAYS
-    purge_idempotency_keys (cron, 03:00 UTC)  removes expired Idempotency-Key records
 """
 
 from __future__ import annotations
@@ -23,7 +22,6 @@ from typing import Any, ClassVar  # noqa: E402
 
 from arq import cron  # noqa: E402
 
-from src.api.idempotency import IdempotencyRepository  # noqa: E402
 from src.common.config.settings import get_settings  # noqa: E402
 from src.common.context.request_context import RequestContext  # noqa: E402
 from src.common.memory import release_memory  # noqa: E402
@@ -80,13 +78,6 @@ async def retention(ctx: dict[str, Any]) -> int:
     return await apply_retention(documents, resources.storage, resources.settings.retention)
 
 
-async def purge_idempotency_keys(ctx: dict[str, Any]) -> int:
-    RequestContext.set_function_type("IDEMPOTENCY-PURGE")
-    removed = await IdempotencyRepository(ctx["resources"].database).purge_expired()
-    logger.info("Expired idempotency keys purged | count=%d", removed)
-    return removed
-
-
 async def ping(ctx: dict[str, Any]) -> str:
     """Smoke-test task: proves the queue round trip works."""
     logger.info("ping task ran")
@@ -97,7 +88,6 @@ class WorkerSettings:
     functions: ClassVar[list[Any]] = [extract_document, ping]
     cron_jobs: ClassVar[list[Any]] = [
         cron(retention, hour=2, minute=30, run_at_startup=False, unique=True),
-        cron(purge_idempotency_keys, hour=3, minute=0, run_at_startup=False, unique=True),
     ]
     on_startup = startup
     on_shutdown = shutdown

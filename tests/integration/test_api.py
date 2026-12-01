@@ -1,4 +1,4 @@
-"""The /v1 API as a client sees it: the API key, idempotency and the OpenAPI document."""
+"""The /v1 API as a client sees it: the API key and the OpenAPI document."""
 
 from __future__ import annotations
 
@@ -30,18 +30,6 @@ def test_api_key_is_required_when_set(make_api):
 def test_no_key_configured_lets_calls_through(api):
     assert api.get("/v1/doc-types").status_code == 200
     assert api.get("/v1/extractions").status_code == 200
-
-
-def test_idempotency_key(api):
-    pdf = make_pdf("A")
-    with engines(FakeEngine("gemini")):
-        first = create(api, pdf, headers={"Idempotency-Key": "order-1"})
-        replay = create(api, pdf, headers={"Idempotency-Key": "order-1"})
-        reused = create(api, make_pdf("B"), headers={"Idempotency-Key": "order-1"})
-    assert first.status_code == 202
-    assert replay.status_code == 202 and replay.headers["Idempotent-Replayed"] == "true"
-    assert replay.json() == first.json()
-    assert reused.status_code == 422 and reused.json()["error"]["code"] == "idempotency_key_reused"
 
 
 def test_openapi_lists_only_the_extraction_api(api):

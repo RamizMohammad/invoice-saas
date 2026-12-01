@@ -10,7 +10,7 @@ The extraction service is the same for every caller: there are no users, account
 
 | Route | What it does |
 | --- | --- |
-| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `dedupe`, optional `Idempotency-Key` header) and start extracting it; 202, or 200 for a file already uploaded |
+| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `dedupe`) and start extracting it; 202, or 200 for a file already uploaded |
 | `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=`, or `?ids=a,b,c` (up to 100) for a batch |
 | `GET /v1/extractions/{id}` | status, then the result |
 | `PATCH /v1/extractions/{id}/fields` | correct fields |
@@ -22,12 +22,12 @@ The extraction service is the same for every caller: there are no users, account
 
 ```bash
 curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
-     -H "Idempotency-Key: order-1042" http://localhost:8000/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
+     http://localhost:8000/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
 curl -H "X-API-Key: $API_KEY" http://localhost:8000/v1/extractions/doc_...     # poll until completed or failed
 ```
 
 - **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
-- **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. `dedupe=false` opts out: the upload is always a new extraction and is never matched later (the accounts app uses this so two accounts never share one). An `Idempotency-Key` replays the first response for 24 hours (`Idempotent-Replayed: true`). The same key with a different file gets 422, and a key whose first request is still running gets 409.
+- **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. `dedupe=false` opts out: the upload is always a new extraction and is never matched later (the accounts app uses this so two accounts never share one).
 - **Results are polled.** Clients call `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
 - **API key.** One static key in `API__KEY`, sent as `X-API-Key`. See [Security and operations](#security-and-operations).
 
@@ -92,7 +92,7 @@ Only invoices for now (`doc_type=invoice`, PDF and images). The doc type only pi
   - **Older data.** Files stored before encryption was turned on still read.
   - **What it does not cover.** Postgres data relies on the database's own encryption at rest (on by default in RDS, Cloud SQL and most managed Postgres), set in the deployment.
 - **Trace ids.** Each worker job carries the id of the API request that queued it (`trace=` in its log lines, `trace_id` in JSON logs and on the extraction record). Grepping one request id shows both the request and the job.
-- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`. Expired Idempotency-Key records are purged by another daily cron (03:00 UTC).
+- **Retention.** `RETENTION__DELETE_SOURCE_AFTER_DAYS` removes stored originals older than N days in a daily worker cron (02:30 UTC). Results stay, and a re-extract answers `source_missing`.
 - **Load test.** `scripts/loadtest.py` drives a running stack through `/v1/extractions`: concurrent uploads, polling and latency percentiles.
   - **Measured here.** One worker (10 concurrent jobs) with encryption on did 32 extractions in 19.6 s. Create took 188 ms at p50 and 230 ms at p95.
   - **Bottleneck.** The 300 DPI QR scan, not the API, so scale workers on CPU.
@@ -120,7 +120,7 @@ The two apps use separate variables even when they share a server, so each can g
 Both apps use PostgreSQL through SQLAlchemy's async engine on asyncpg. Each has its own database and its own Alembic history:
 
 ```bash
-alembic -n extraction upgrade head     # documents, extractions, idempotency_keys
+alembic -n extraction upgrade head     # documents, extractions, storage_objects
 alembic -n accounts upgrade head       # accounts, users, refresh_tokens
 ```
 
@@ -228,7 +228,7 @@ src/
   main.py              API entry point: middleware, error handlers, routers, lifespan
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_tables.py         every table of the extraction service, for migrations
-  api/                 the /v1 routes, the API key check, idempotency, /health
+  routes.py            every route: /health, /v1/extractions, /v1/doc-types, the API key check
   accounts/            the accounts app, run on its own (main.py): login, members and roles, account-scoped extractions
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
