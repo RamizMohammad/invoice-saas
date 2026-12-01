@@ -126,7 +126,8 @@ Everything is read from environment variables (or `.env`; copy `.env.example`). 
 | --- | --- | --- |
 | Postgres | `DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` | `ACCOUNTS_DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` |
 | Redis | `REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` | `ACCOUNTS_REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` |
-| Object storage (S3) | `STORAGE__ACCESS_KEY_ID`, `STORAGE__SECRET_ACCESS_KEY`, `STORAGE__BUCKET`, `STORAGE__ENDPOINT_URL` | |
+| File storage (PixelVault) | `STORAGE__PIXELVAULT_URL` | Needs `SECURITY__ENCRYPTION_KEYS` outside development; see [Storage](#storage) |
+| Object storage (S3, optional) | `STORAGE__ACCESS_KEY_ID`, `STORAGE__SECRET_ACCESS_KEY`, `STORAGE__BUCKET`, `STORAGE__ENDPOINT_URL` | With `STORAGE__BACKEND=s3` |
 | API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
 | Engines | `INHOUSE__URL`, `INHOUSE__API_KEY`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
 | Encryption at rest | `SECURITY__ENCRYPTION_KEYS`, `SECURITY__ACTIVE_KEY_ID` | |
@@ -164,15 +165,14 @@ The stack has eleven services (`EXTRACTION__ENGINE_ORDER='["loadtest"]' docker c
 - `frontend` is the Bear Docs web panel on :8080 (`frontend/`).
 - `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
 - `migrate` applies both apps' migrations and exits.
-- `s3` is local S3-compatible storage on :8333.
-- `s3-init` creates the bucket and exits.
+- `pixelvault` is the file store on :8006 ([PixelVault](https://github.com/RamizMohammad/PixelVault), built from a pinned commit).
 
 Without Docker:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-cp .env.example .env            # STORAGE__BACKEND=local needs no S3; point DATABASE__* at a Postgres
+cp .env.example .env            # STORAGE__BACKEND=local needs no PixelVault; point DATABASE__* at a Postgres
 createdb extraction && createdb accounts
 alembic -n extraction upgrade head && alembic -n accounts upgrade head
 uvicorn src.main:app --reload
@@ -201,6 +201,21 @@ Spreadsheets skip OCR and go straight to the text call. The model loads in the s
 
 Measured here: a one-page invoice PDF completes in about 3 seconds end to end. A deliberately blurred scan was refused by light-ocr (`lightocr_unreadable`) and read by the vision fallback.
 
+## Storage
+
+Files are stored through `StorageBackend` (`src/common/storage/`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
+
+- **`pixelvault`** (docker compose default): [PixelVault](https://github.com/RamizMohammad/PixelVault)'s `/files` API. PixelVault names files itself, so the key → `file_id` map lives in the `storage_objects` table of the extraction database. Every file is uploaded under one PixelVault user, `STORAGE__PIXELVAULT_USER_ID` (default `bear-docs`). Deleting a document deletes its PixelVault file; a file already gone from PixelVault counts as deleted.
+- **`local`**: a directory, for development and single-server setups.
+- **`s3`**: any S3-compatible bucket (AWS S3, R2, GCS interop, MinIO).
+
+**PixelVault does not authenticate file downloads.** Anyone who can reach it and knows a `file_id` can read or delete that file. So:
+
+- keep it on a private network (a Docker network, or behind nginx with no public `/files` route);
+- set `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID`. Files are then encrypted with AES-256-GCM before they leave the app, and PixelVault only holds ciphertext.
+
+Staging and production refuse to start with `pixelvault` and no encryption key.
+
 ## Web panel
 
 `frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the accounts app only (`VITE_API_URL`, default `http://localhost:8001`). The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
@@ -223,7 +238,7 @@ What keeps it there:
 - **The worker trims.** After each job it returns freed memory to the OS (`src/common/memory.py`); 300 DPI QR scans otherwise leave it at 300 MB or more.
 - **Peak follows concurrency.** It is set mostly by `WORKER__MAX_JOBS`, since each job's QR scan holds large page images. Scale with more workers on bigger machines.
 
-The local `s3` container (SeaweedFS) was not part of these measurements. On a small server, use `STORAGE__BACKEND=local` or an external bucket (R2, S3, GCS) instead.
+With PixelVault as the file store the stack idles at **579 MB** two minutes after work (PixelVault itself: 70 MB), measured on 2026-12-01.
 
 ## Tests and lint
 
@@ -271,7 +286,7 @@ src/
     errors/            AppError types, one JSON error envelope, base error catalogue
     db/                Postgres engine (SQLAlchemy async, asyncpg), repository base, Alembic runner
     queue/             arq job queue (API enqueues, worker consumes)
-    storage/           StorageBackend: local or S3, validated keys
+    storage/           StorageBackend: local, PixelVault or S3, validated keys
     health/            concurrent, time-bounded dependency checks
     llm/               Gemini client, JSON cleaner and repair, cost calculator
     india/             GSTIN checksum and date normalisation, shared by every type

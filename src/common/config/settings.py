@@ -31,6 +31,7 @@ class Environment(StrEnum):
 class StorageBackendKind(StrEnum):
     LOCAL = "local"
     S3 = "s3"
+    PIXELVAULT = "pixelvault"
 
 
 class AppSettings(BaseModel):
@@ -105,6 +106,11 @@ class StorageSettings(BaseModel):
     region: str = "us-east-1"
     access_key_id: SecretStr | None = None
     secret_access_key: SecretStr | None = None
+    # PIXELVAULT backend (github.com/RamizMohammad/PixelVault): files go to its /files API and the
+    # key -> file_id map lives in the storage_objects table. See src/common/storage/pixelvault.py.
+    pixelvault_url: str | None = None
+    pixelvault_user_id: str = "bear-docs"
+    pixelvault_timeout_seconds: float = 60.0
 
 
 class UploadSettings(BaseModel):
@@ -266,6 +272,21 @@ class Settings(BaseSettings):
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)
+
+    @model_validator(mode="after")
+    def _check_pixelvault(self) -> Settings:
+        if self.storage.backend is StorageBackendKind.PIXELVAULT:
+            if not self.storage.pixelvault_url:
+                raise ValueError("STORAGE__PIXELVAULT_URL is required when STORAGE__BACKEND=pixelvault")
+            # PixelVault's file API has no authentication, so it must only ever hold ciphertext.
+            if self.app.environment in (Environment.STAGING, Environment.PRODUCTION) and not (
+                self.security.encryption_keys and self.security.active_key_id
+            ):
+                raise ValueError(
+                    "STORAGE__BACKEND=pixelvault needs SECURITY__ENCRYPTION_KEYS and SECURITY__ACTIVE_KEY_ID "
+                    "outside development: PixelVault does not authenticate file downloads"
+                )
+        return self
 
     @model_validator(mode="after")
     def _require_api_key_outside_development(self) -> Settings:
