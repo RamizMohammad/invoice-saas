@@ -30,7 +30,6 @@ class Environment(StrEnum):
 
 class StorageBackendKind(StrEnum):
     LOCAL = "local"
-    S3 = "s3"
     PIXELVAULT = "pixelvault"
 
 
@@ -100,12 +99,6 @@ class StorageSettings(BaseModel):
     backend: StorageBackendKind = StorageBackendKind.LOCAL
     # LOCAL backend: directory that holds objects.
     local_root: str = "./var/storage"
-    # S3 backend (AWS S3, MinIO, or any S3-compatible store such as GCS interop).
-    bucket: str = "extraction-documents"
-    endpoint_url: str | None = None
-    region: str = "us-east-1"
-    access_key_id: SecretStr | None = None
-    secret_access_key: SecretStr | None = None
     # PIXELVAULT backend (github.com/RamizMohammad/PixelVault): files go to its /files API and the
     # key -> file_id map lives in the storage_objects table. See src/common/storage/pixelvault.py.
     pixelvault_url: str | None = None

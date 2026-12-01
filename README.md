@@ -127,7 +127,6 @@ Everything is read from environment variables (or `.env`; copy `.env.example`). 
 | Postgres | `DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` | `ACCOUNTS_DATABASE__HOST`, `__PORT`, `__USER`, `__PASSWORD`, `__NAME`, `__SSL_MODE` |
 | Redis | `REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` | `ACCOUNTS_REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` |
 | File storage (PixelVault) | `STORAGE__PIXELVAULT_URL` | Needs `SECURITY__ENCRYPTION_KEYS` outside development; see [Storage](#storage) |
-| Object storage (S3, optional) | `STORAGE__ACCESS_KEY_ID`, `STORAGE__SECRET_ACCESS_KEY`, `STORAGE__BUCKET`, `STORAGE__ENDPOINT_URL` | With `STORAGE__BACKEND=s3` |
 | API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
 | Engines | `INHOUSE__URL`, `INHOUSE__API_KEY`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
 | Encryption at rest | `SECURITY__ENCRYPTION_KEYS`, `SECURITY__ACTIVE_KEY_ID` | |
@@ -207,7 +206,6 @@ Files are stored through `StorageBackend` (`src/common/storage/`) under keys lik
 
 - **`pixelvault`** (docker compose default): [PixelVault](https://github.com/RamizMohammad/PixelVault)'s `/files` API. PixelVault names files itself, so the key → `file_id` map lives in the `storage_objects` table of the extraction database. Every file is uploaded under one PixelVault user, `STORAGE__PIXELVAULT_USER_ID` (default `bear-docs`). Deleting a document deletes its PixelVault file; a file already gone from PixelVault counts as deleted.
 - **`local`**: a directory, for development and single-server setups.
-- **`s3`**: any S3-compatible bucket (AWS S3, R2, GCS interop, MinIO).
 
 **PixelVault does not authenticate file downloads.** Anyone who can reach it and knows a `file_id` can read or delete that file. So:
 
@@ -286,7 +284,7 @@ src/
     errors/            AppError types, one JSON error envelope, base error catalogue
     db/                Postgres engine (SQLAlchemy async, asyncpg), repository base, Alembic runner
     queue/             arq job queue (API enqueues, worker consumes)
-    storage/           StorageBackend: local, PixelVault or S3, validated keys
+    storage/           StorageBackend: PixelVault or local, validated keys
     health/            concurrent, time-bounded dependency checks
     llm/               Gemini client, JSON cleaner and repair, cost calculator
     india/             GSTIN checksum and date normalisation, shared by every type
