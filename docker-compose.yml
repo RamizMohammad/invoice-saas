@@ -29,6 +29,17 @@ x-app-env: &app-env
   WORKER__MAX_JOBS: ${WORKER__MAX_JOBS:-2}
   MALLOC_ARENA_MAX: "2"
 
+# One backend image for api, accounts, worker and migrate: built once, tagged once.
+x-backend: &backend
+  build: { context: ., dockerfile: docker/Dockerfile }
+  image: bear-docs-backend:local
+
+# Container logs are capped (3 x 10 MB per service) so a long-running server doesn't fill its disk.
+x-logging: &logging
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
 x-env-file: &env-file
   - path: .env
     required: false
@@ -41,7 +52,7 @@ x-app-depends: &app-depends
 services:
   # Applies both apps' migrations, then exits; the apps wait for it.
   migrate:
-    build: { context: ., dockerfile: docker/Dockerfile }
+    <<: [*backend, *logging]
     command: sh -c "alembic -n extraction upgrade head && alembic -n accounts upgrade head"
     env_file: *env-file
     environment:
@@ -51,17 +62,22 @@ services:
       postgres: { condition: service_healthy }
 
   api:
-    build: { context: ., dockerfile: docker/Dockerfile }
-    command: uvicorn src.main:app --host 0.0.0.0 --port 8000
+    <<: [*backend, *logging]
+    # The image's default command: uvicorn src.main:app on :8000.
     env_file: *env-file
     environment: *app-env
     ports: ["8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
     depends_on: *app-depends
     restart: unless-stopped
 
   accounts:
-    build: { context: ., dockerfile: docker/Dockerfile }
-    command: uvicorn src.accounts.main:app --host 0.0.0.0 --port 8001
+    <<: [*backend, *logging]
+    command: uvicorn src.accounts.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
     env_file: *env-file
     environment:
       ACCOUNTS_APP__ENVIRONMENT: development
@@ -75,14 +91,15 @@ services:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
       interval: 30s
       timeout: 5s
+      start_period: 20s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-      api: { condition: service_started }
+      api: { condition: service_healthy }
     restart: unless-stopped
 
   worker:
-    build: { context: ., dockerfile: docker/Dockerfile }
+    <<: [*backend, *logging]
     command: arq src.worker.WorkerSettings
     env_file: *env-file
     environment: *app-env
@@ -96,6 +113,7 @@ services:
   # light-ocr sidecar: PP-OCRv6 on CPU. The model (~320 MB) loads on the first page and is
   # unloaded after IDLE_UNLOAD_SECONDS without work, so the sidecar idles at ~50 MB.
   lightocr:
+    <<: *logging
     build: { context: ./services/lightocr }
     environment:
       QUEUE_CAPACITY: "2"
@@ -105,6 +123,7 @@ services:
 
   # One server, two databases: extraction (POSTGRES_DB) and accounts (init script).
   postgres:
+    <<: *logging
     image: postgres:16-alpine
     # Sized for a small server: the whole stack idles under 1 GB (see README, "Memory").
     command: >-
@@ -114,7 +133,8 @@ services:
       POSTGRES_USER: ${DATABASE__USER:-postgres}
       POSTGRES_PASSWORD: ${DATABASE__PASSWORD:-postgres}
       POSTGRES_DB: ${DATABASE__NAME:-extraction}
-    ports: ["5432:5432"]
+    # Reachable from this machine only (for psql and migrations without Docker), never from outside.
+    ports: ["127.0.0.1:5432:5432"]
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-accounts.sql:ro
@@ -123,28 +143,34 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+    restart: unless-stopped
 
   redis:
+    <<: *logging
     image: redis:7-alpine
     command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
-    ports: ["6379:6379"]
+    ports: ["127.0.0.1:6379:6379"]
     volumes: [redis_data:/data]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
 
   # PixelVault (github.com/RamizMohammad/PixelVault), pinned to a commit. Files are stored
   # byte-for-byte; its admin panel on :8006/admin needs GOOGLE_CLIENT_ID and
   # ADMIN_ALLOWED_EMAILS in .env.
   pixelvault:
+    <<: *logging
     build: https://github.com/RamizMohammad/PixelVault.git#8239d60652ed7decd2136bf06280d137ff6128af
     env_file: *env-file
     environment:
       PYTHONUNBUFFERED: "1"
       COOKIE_SECURE: ${PIXELVAULT_COOKIE_SECURE:-false}
-    ports: ["8006:8006"]
+    # PixelVault's file API has no authentication: this machine only. The apps reach it over the
+    # compose network as http://pixelvault:8006.
+    ports: ["127.0.0.1:8006:8006"]
     volumes:
       - pixelvault_storage:/app/storage
       - pixelvault_meta:/app/meta
@@ -158,12 +184,14 @@ services:
   # Frontend, built as a Node server (frontend/Dockerfile). The browser calls the accounts app
   # directly, so VITE_API_URL is its host-facing address. For hot reload: cd frontend && npm run dev
   frontend:
+    <<: *logging
     build:
       context: ./frontend
       args:
         VITE_API_URL: ${VITE_API_URL:-http://localhost:8001}
     ports: ["8080:8080"]
-    depends_on: [accounts]
+    depends_on:
+      accounts: { condition: service_healthy }
     restart: unless-stopped
 
 volumes:

@@ -13,11 +13,6 @@ def build_storage(settings: StorageSettings, database: Database | None = None) -
             raise ValueError("The pixelvault backend keeps its key map in the database; pass the Database")
         return PixelVaultStorage(settings, database)
 
-    if settings.backend is StorageBackendKind.S3:
-        from src.common.storage.s3 import S3Storage
-
-        return S3Storage(settings)
-
     from src.common.storage.local import LocalStorage
 
     return LocalStorage(settings.local_root)

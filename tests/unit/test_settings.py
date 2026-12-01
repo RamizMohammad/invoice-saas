@@ -8,7 +8,8 @@ def test_nested_settings_read_from_environment(monkeypatch):
     monkeypatch.setenv("DATABASE__PASSWORD", "s3cret/with@chars")
     monkeypatch.setenv("REDIS__HOST", "cache.internal")
     monkeypatch.setenv("REDIS__PASSWORD", "redis-pass")
-    monkeypatch.setenv("STORAGE__BACKEND", "s3")
+    monkeypatch.setenv("STORAGE__BACKEND", "pixelvault")
+    monkeypatch.setenv("STORAGE__PIXELVAULT_URL", "http://pixelvault:8006")
     monkeypatch.setenv("APP__CORS_ORIGINS", '["https://app.example.com"]')
 
     settings = Settings(_env_file=None)
@@ -17,7 +18,7 @@ def test_nested_settings_read_from_environment(monkeypatch):
     url = settings.database.url()
     assert (url.database, url.password) == ("extraction_test", "s3cret/with@chars")
     assert settings.redis.url == "redis://:redis-pass@cache.internal:6379/0"
-    assert settings.storage.backend is StorageBackendKind.S3
+    assert settings.storage.backend is StorageBackendKind.PIXELVAULT
     assert settings.app.cors_origins == ["https://app.example.com"]
 
 

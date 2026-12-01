@@ -1,9 +1,25 @@
+# Build context of the backend image (docker/Dockerfile). It only needs alembic.ini,
+# migrations/, src/ and requirements.txt; everything else stays out so builds stay fast.
 .git
+.github
 .venv
 venv
-var
 .env
+.env.*
+!.env.example
+var
+dump.rdb
 __pycache__
+*.pyc
 .pytest_cache
 .ruff_cache
+.mypy_cache
+.idea
+.vscode
 tests
+scripts
+# Built by their own Dockerfiles, from their own folders.
+frontend
+services
+docker-compose.yml
+README.md
