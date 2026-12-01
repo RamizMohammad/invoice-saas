@@ -6,7 +6,7 @@ from sqlalchemy import delete, insert, select, update
 
 from src.accounts.models.roles import AccountStatus
 from src.accounts.repositories.tables import accounts
-from src.common.db.repository import Document, Repository, new_id, utcnow
+from src.db.repository import Document, Repository, new_id, utcnow
 
 
 class AccountRepository(Repository):

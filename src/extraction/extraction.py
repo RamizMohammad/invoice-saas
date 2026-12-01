@@ -30,9 +30,9 @@ from datetime import datetime
 from typing import Any, Protocol
 from zoneinfo import ZoneInfo
 
-from src.common.config.settings import Settings
-from src.common.errors.classify import classify_exception
-from src.common.llm.gemini import CostCalculator, GeminiClient, gcp_labels, schema_to_prompt_string
+from src.config import Settings
+from src.extraction.errors import classify_exception
+from src.extraction.gemini import CostCalculator, GeminiClient, gcp_labels, schema_to_prompt_string
 from src.extraction.models.outcome import (
     EngineAttempt,
     EngineCall,
@@ -69,7 +69,7 @@ _REFERENCE_TZ = ZoneInfo("Asia/Kolkata")
 
 
 class JsonModel(Protocol):
-    """ModelClient (src/extraction/model_client.py) or GeminiClient (src/common/llm/gemini.py)."""
+    """ModelClient (src/extraction/model_client.py) or GeminiClient (src/extraction/gemini.py)."""
 
     model: str
 

@@ -8,10 +8,10 @@ import uuid
 import httpx2
 import pytest
 
-from src.common.config.settings import Settings, StorageBackendKind, StorageSettings
-from src.common.security.crypto import Cipher, EncryptedStorage, generate_key
-from src.common.storage.base import ObjectNotFoundError
-from src.common.storage.pixelvault import PixelVaultError, PixelVaultStorage
+from src.config import Settings, StorageBackendKind, StorageSettings
+from src.storage.base import ObjectNotFoundError
+from src.storage.pixelvault import PixelVaultError, PixelVaultStorage
+from src.utils.crypto import Cipher, EncryptedStorage, generate_key
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import _query, create, engines, run_worker

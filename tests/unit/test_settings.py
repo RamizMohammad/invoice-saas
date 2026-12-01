@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.common.config.settings import Settings, StorageBackendKind
+from src.config import Settings, StorageBackendKind
 
 
 def test_nested_settings_read_from_environment(monkeypatch):
@@ -32,7 +32,7 @@ def test_production_needs_an_api_key():
     import pytest
     from pydantic import SecretStr
 
-    from src.common.config.settings import ApiSettings, AppSettings, Environment
+    from src.config import ApiSettings, AppSettings, Environment
 
     with pytest.raises(ValueError, match="API__KEY"):
         Settings(_env_file=None, app=AppSettings(environment=Environment.PRODUCTION))

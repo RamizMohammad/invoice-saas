@@ -14,11 +14,11 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from src.common.config.settings import RetentionSettings
-from src.common.db.repository import utcnow
-from src.common.storage.base import StorageBackend
+from src.config import RetentionSettings
+from src.db.repository import utcnow
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.document_service import document_prefix
+from src.storage.base import StorageBackend
 
 logger = logging.getLogger(__name__)
 

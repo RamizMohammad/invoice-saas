@@ -85,7 +85,7 @@ Only invoices for now (`doc_type=invoice`, PDF and images). The doc type only pi
 
 - **API key.** Set `API__KEY` and every `/v1` call needs `X-API-Key` with that value (compared in constant time). Unset, no key is checked, which is for local development only: staging and production refuse to start without a key of at least 32 characters. `/health` and `/docs` stay open.
 - **PII redaction in logs** (`LOG_REDACT_PII=1`, the default). GSTIN, PAN, Aadhaar, e-mail, phone and long account numbers are masked in every message and traceback before it is written. Platform ids and amounts are left alone.
-- **Encryption at rest** (AES-256-GCM, `src/common/security/crypto.py`).
+- **Encryption at rest** (AES-256-GCM, `src/utils/crypto.py`).
   - **What is covered.** With `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID` set, every stored file is encrypted.
   - **Key binding.** The storage key is the associated data, so an object copied under another key fails to decrypt.
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
@@ -167,7 +167,7 @@ arq src.worker.WorkerSettings
 
 ## Storage
 
-Files are stored through `StorageBackend` (`src/common/storage/`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
+Files are stored through `StorageBackend` (`src/storage/`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
 
 - **`pixelvault`** (docker compose default): [PixelVault](https://github.com/RamizMohammad/PixelVault)'s `/files` API. PixelVault names files itself, so the key → `file_id` map lives in the `storage_objects` table of the extraction database. Every file is uploaded under one PixelVault user, `STORAGE__PIXELVAULT_USER_ID` (default `bear-docs`). Deleting a document deletes its PixelVault file; a file already gone from PixelVault counts as deleted.
 - **`local`**: a directory, for development and single-server setups.
@@ -198,7 +198,7 @@ What keeps it there:
 
 - **light-ocr unloads.** The model is unloaded after `IDLE_UNLOAD_SECONDS`; raise that for faster first pages, lower it for a smaller footprint.
 - **The API never extracts.** It checks for a configured engine from settings (`configured_engine_names`) and imports the invoice pipeline lazily, so OpenCV and the Gemini SDK stay out of it (about 45 MB saved).
-- **The worker trims.** After each job it returns freed memory to the OS (`src/common/memory.py`); 300 DPI QR scans otherwise leave it at 300 MB or more.
+- **The worker trims.** After each job it returns freed memory to the OS (`src/utils/memory.py`); 300 DPI QR scans otherwise leave it at 300 MB or more.
 - **Peak follows concurrency.** It is set mostly by `WORKER__MAX_JOBS`, since each job's QR scan holds large page images. Scale with more workers on bigger machines.
 
 With PixelVault as the file store the stack idles at **579 MB** two minutes after work (PixelVault itself: 70 MB), measured on 2026-12-01.
@@ -229,33 +229,28 @@ src/
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_tables.py         every table of the extraction service, for migrations
   routes.py            every route: /health, /v1/extractions, /v1/doc-types, the API key check
+  config.py            typed settings (env vars, nested with __, e.g. DATABASE__HOST)
+  resources.py         owns every connection (and the cipher)
+  db/                  Postgres engine (SQLAlchemy async, asyncpg), table metadata, repository base, Alembic runner
+  redis/queue.py       arq job queue on Redis (API enqueues, worker consumes)
+  storage/             StorageBackend: PixelVault or a local folder, validated keys
+  utils/               context.py (request id + its middleware), errors.py (one JSON error envelope),
+                       logging_config.py, redaction.py (PII in logs), crypto.py (AES-GCM at rest),
+                       health.py (dependency checks), memory.py (returns freed memory after each job)
   accounts/            the accounts app, run on its own (main.py): login, members and roles, account-scoped extractions
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
     extraction.py      our model first, Gemini when it is down; QR scan; then postprocess
     model_client.py    HTTP client and contract for our model (services/lightocr)
+    gemini.py          Gemini client and cost calculator; json_cleaner.py repairs its JSON
+    errors.py          turns model failures into stable error codes
     doc_types.py       the supported types (invoice), their result schema and formats
     prompts/           invoice.py: the three invoice prompts, ported from the base project
     schemas/           invoice.py: the JSON schema each prompt answers with
-    models/            invoice.py (result fields), outcome.py (engine and outcome types)
-    postprocess/       invoice.py (QR corrections, GSTIN repair, dates), qr.py, signature.py, confidence.py
-    models/public.py   the extraction resource the API returns
+    models/            invoice.py (result fields), outcome.py (engine and outcome types), public.py (API resource)
+    postprocess/       invoice.py (QR corrections, GSTIN repair, dates), qr.py, signature.py, confidence.py,
+                       gstin.py, dates.py
     services/          extraction lifecycle (queue, run), corrections, export, service factory
-  common/
-    config/            typed settings (env vars, nested with __, e.g. DATABASE__HOST)
-    context/           RequestContext: request_id, trace_id, function_type
-    middleware/        pure ASGI middleware that opens the context, sets X-Request-ID
-    errors/            AppError types, one JSON error envelope, base error catalogue
-    db/                Postgres engine (SQLAlchemy async, asyncpg), repository base, Alembic runner
-    queue/             arq job queue (API enqueues, worker consumes)
-    storage/           StorageBackend: PixelVault or local, validated keys
-    health/            concurrent, time-bounded dependency checks
-    llm/               Gemini client, JSON cleaner and repair, cost calculator
-    india/             GSTIN checksum and date normalisation
-    security/          PII redaction for logs, AES-GCM encryption at rest
-    logging_config.py  ported from the base project
-    memory.py          gives freed memory back to the OS after each worker job
-    resources.py       owns every connection (and the cipher)
 migrations/extraction/  Alembic history of the extraction database
 migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
 services/lightocr/     where our extraction model runs (today: the vendored light-ocr server)

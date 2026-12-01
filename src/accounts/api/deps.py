@@ -32,8 +32,8 @@ from src.accounts.services.auth_service import AuthService
 from src.accounts.services.extraction_access import ExtractionAccessService
 from src.accounts.services.member_service import Caller, MemberService
 from src.accounts.services.usage_service import UsageService
-from src.common.db.repository import utcnow
-from src.common.errors.exceptions import ForbiddenError, UnauthorizedError
+from src.db.repository import utcnow
+from src.utils.errors import ForbiddenError, UnauthorizedError
 
 _bearer = HTTPBearer(auto_error=False)
 

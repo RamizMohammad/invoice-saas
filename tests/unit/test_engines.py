@@ -7,9 +7,9 @@ import json
 import httpx2
 import pytest
 
-from src.common.config.settings import LightOcrSettings, Settings
-from src.common.errors.classify import classify_exception
+from src.config import LightOcrSettings, Settings
 from src.extraction.doc_types import configured_engine_names
+from src.extraction.errors import classify_exception
 from src.extraction.extraction import InvoiceEngine, InvoiceExtractor, build_invoice_extractor
 from src.extraction.model_client import ModelClient
 from src.extraction.models.outcome import EngineError, ExtractionStatus

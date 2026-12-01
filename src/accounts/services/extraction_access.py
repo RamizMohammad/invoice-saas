@@ -29,8 +29,8 @@ from src.accounts.models.roles import Role
 from src.accounts.repositories.owned_extraction_repository import OwnedExtractionRepository
 from src.accounts.services.member_service import Caller, require_role
 from src.accounts.services.usage_service import UsageService
-from src.common.db.repository import Document, DuplicateError
-from src.common.errors.exceptions import BadRequestError, NotFoundError
+from src.db.repository import Document, DuplicateError
+from src.utils.errors import BadRequestError, NotFoundError
 
 logger = logging.getLogger(__name__)
 

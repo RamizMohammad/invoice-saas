@@ -9,8 +9,8 @@ from src.accounts.models.roles import Role
 from src.accounts.repositories.api_key_repository import ApiKeyRepository
 from src.accounts.security.api_keys import KEY_PREFIX, generate_api_key, hash_api_key
 from src.accounts.services.member_service import Caller, require_role
-from src.common.db.repository import Document
-from src.common.errors.exceptions import ConflictError, NotFoundError
+from src.db.repository import Document
+from src.utils.errors import ConflictError, NotFoundError
 
 logger = logging.getLogger(__name__)
 

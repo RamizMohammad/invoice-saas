@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from src.common.config.settings import DatabaseSettings
+from src.config import DatabaseSettings
 
 logger = logging.getLogger(__name__)
 

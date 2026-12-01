@@ -8,7 +8,7 @@ and Resources. Module-level `app` is what uvicorn serves.
 from __future__ import annotations
 
 # Configure central logging first, before any other import logs anything.
-from src.common.logging_config import setup_logging
+from src.utils.logging_config import setup_logging
 
 setup_logging()
 
@@ -19,11 +19,11 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.common.config.settings import Settings, get_settings  # noqa: E402
-from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
-from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
-from src.common.resources import Resources  # noqa: E402
+from src.config import Settings, get_settings  # noqa: E402
+from src.resources import Resources  # noqa: E402
 from src.routes import health_router, require_api_key, router  # noqa: E402
+from src.utils.context import RequestContextMiddleware  # noqa: E402
+from src.utils.errors import register_exception_handlers  # noqa: E402
 
 API_DESCRIPTION = """
 Extract structured data from invoices.

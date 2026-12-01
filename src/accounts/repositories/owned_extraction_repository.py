@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy import delete, insert, select
 
 from src.accounts.repositories.tables import owned_extractions
-from src.common.db.repository import Document, Repository, utcnow
+from src.db.repository import Document, Repository, utcnow
 
 _c = owned_extractions.c
 

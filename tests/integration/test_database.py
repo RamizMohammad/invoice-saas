@@ -9,8 +9,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import update
 
-from src.common.config.settings import RetentionSettings
-from src.common.db.repository import utcnow
+from src.config import RetentionSettings
+from src.db.repository import utcnow
 from src.documents.repositories.document_repository import DocumentRepository, documents
 from src.documents.services.retention import apply_retention
 from tests.factories import make_pdf

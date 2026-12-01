@@ -7,7 +7,7 @@ import os
 import shutil
 from pathlib import Path
 
-from src.common.storage.base import ObjectNotFoundError, StorageBackend
+from src.storage.base import ObjectNotFoundError, StorageBackend
 
 
 class LocalStorage(StorageBackend):

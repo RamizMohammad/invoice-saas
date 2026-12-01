@@ -14,9 +14,12 @@ Fields:
 
 from __future__ import annotations
 
+import re
 import uuid
 from contextvars import ContextVar, Token
 from typing import Any
+
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 _STORE: ContextVar[dict[str, Any] | None] = ContextVar("request_context_store", default=None)
 
@@ -79,3 +82,49 @@ class RequestContext:
     @classmethod
     def get_function_type(cls) -> str | None:
         return cls._get("function_type")
+
+
+# --------------------------------------------------------------------------
+# RequestContextMiddleware: pure ASGI (no BaseHTTPMiddleware), so it adds no extra task
+# or response buffering and the route, the logging filter and this middleware share one context.
+# --------------------------------------------------------------------------
+
+REQUEST_ID_HEADER = "x-request-id"
+# Accept a caller-supplied id only if it is short and safe to log.
+_VALID_REQUEST_ID = re.compile(r"^[A-Za-z0-9_\-]{8,64}$")
+
+
+class RequestContextMiddleware:
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        incoming = _header(scope, REQUEST_ID_HEADER)
+        request_id = incoming if incoming and _VALID_REQUEST_ID.match(incoming) else None
+
+        token = RequestContext.start(request_id)
+        resolved_id = RequestContext.get_request_id() or ""
+
+        async def send_with_request_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                headers.append((REQUEST_ID_HEADER.encode(), resolved_id.encode()))
+                message["headers"] = headers
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_request_id)
+        finally:
+            RequestContext.end(token)
+
+
+def _header(scope: Scope, name: str) -> str | None:
+    target = name.encode()
+    for key, value in scope.get("headers", []):
+        if key.lower() == target:
+            return value.decode("latin-1")
+    return None

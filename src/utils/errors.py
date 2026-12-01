@@ -22,7 +22,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.common.context.request_context import RequestContext
+from src.utils.context import RequestContext
 
 logger = logging.getLogger(__name__)
 

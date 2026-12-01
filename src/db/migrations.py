@@ -19,7 +19,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
-from src.common.config.settings import DatabaseSettings
+from src.config import DatabaseSettings
 
 
 def database_settings(env_prefix: str, default_name: str) -> DatabaseSettings:

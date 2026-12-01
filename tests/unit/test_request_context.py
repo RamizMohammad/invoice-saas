@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import logging
 
-from src.common.context.request_context import RequestContext
-from src.common.logging_config import ContextFilter
+from src.utils.context import RequestContext
+from src.utils.logging_config import ContextFilter
 
 
 def test_response_carries_generated_request_id(make_client):

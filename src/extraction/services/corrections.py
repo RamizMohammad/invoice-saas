@@ -15,9 +15,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from src.common.errors.exceptions import BadRequestError, UnprocessableError
 from src.extraction.doc_types import ResultSchema
 from src.extraction.models.outcome import FieldSource, FieldValue, OriginalValue
+from src.utils.errors import BadRequestError, UnprocessableError
 
 
 class LineItemChange(BaseModel):

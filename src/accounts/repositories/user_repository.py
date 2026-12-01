@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import delete, exists, insert, select, update
 
 from src.accounts.repositories.tables import users
-from src.common.db.repository import Document, Repository, new_id, only, utcnow
+from src.db.repository import Document, Repository, new_id, only, utcnow
 
 _c = users.c
 _UPDATABLE = {"name", "password_hash", "role", "last_login_at"}

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.common.config.settings import UploadSettings
+from src.config import UploadSettings
 from tests.factories import make_pdf, make_png
 from tests.fakes import FakeEngine
 from tests.integration.conftest import count, create, engines, row

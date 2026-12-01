@@ -15,7 +15,7 @@ from arq.connections import ArqRedis
 from arq.connections import RedisSettings as ArqRedisSettings
 from arq.jobs import Job
 
-from src.common.config.settings import RedisSettings
+from src.config import RedisSettings
 
 logger = logging.getLogger(__name__)
 

@@ -27,11 +27,11 @@ import httpx2
 from sqlalchemy import BigInteger, Column, DateTime, String, Table, delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from src.common.config.settings import StorageSettings
-from src.common.db.database import Database
-from src.common.db.metadata import metadata
-from src.common.db.repository import utcnow
-from src.common.storage.base import ObjectNotFoundError, StorageBackend
+from src.config import StorageSettings
+from src.db.database import Database
+from src.db.metadata import metadata
+from src.db.repository import utcnow
+from src.storage.base import ObjectNotFoundError, StorageBackend
 
 logger = logging.getLogger(__name__)
 

@@ -7,7 +7,7 @@ Accounts app entry point, served on its own:
 
 from __future__ import annotations
 
-from src.common.logging_config import setup_logging
+from src.utils.logging_config import setup_logging
 
 setup_logging()
 
@@ -24,8 +24,8 @@ from src.accounts.api.health import router as health_router  # noqa: E402
 from src.accounts.api.routes import account_router, auth_router  # noqa: E402
 from src.accounts.resources import AccountsResources  # noqa: E402
 from src.accounts.settings import AccountsSettings, get_accounts_settings  # noqa: E402
-from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
-from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
+from src.utils.context import RequestContextMiddleware  # noqa: E402
+from src.utils.errors import register_exception_handlers  # noqa: E402
 
 logger = logging.getLogger(__name__)
 

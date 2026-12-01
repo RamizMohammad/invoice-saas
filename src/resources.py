@@ -15,12 +15,12 @@ from functools import cached_property
 
 from fastapi import Request
 
-from src.common.config.settings import Settings
-from src.common.db.database import Database
-from src.common.queue.redis_queue import JobQueue
-from src.common.security.crypto import Cipher, EncryptedStorage
-from src.common.storage.base import StorageBackend
-from src.common.storage.factory import build_storage
+from src.config import Settings
+from src.db.database import Database
+from src.redis.queue import JobQueue
+from src.storage.base import StorageBackend
+from src.storage.factory import build_storage
+from src.utils.crypto import Cipher, EncryptedStorage
 
 logger = logging.getLogger(__name__)
 

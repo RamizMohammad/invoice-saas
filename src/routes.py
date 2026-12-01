@@ -26,10 +26,7 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
-from src.common.db.repository import Document
-from src.common.errors.exceptions import BadRequestError, UnauthorizedError
-from src.common.health.service import HealthService, HealthStatus
-from src.common.resources import Resources, get_resources
+from src.db.repository import Document
 from src.documents.models.document import DocumentStatus
 from src.documents.services.document_service import DocumentService
 from src.extraction.doc_types import document_types, registered_doc_types
@@ -38,6 +35,9 @@ from src.extraction.services.corrections import CorrectionRequest
 from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService
 from src.extraction.services.factory import build_document_service, build_extraction_service
+from src.resources import Resources, get_resources
+from src.utils.errors import BadRequestError, UnauthorizedError
+from src.utils.health import HealthService, HealthStatus
 
 logger = logging.getLogger(__name__)
 

@@ -29,7 +29,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
 
-from src.common.config.settings import (
+from src.config import (
     AppSettings,
     DatabaseSettings,
     Environment,
@@ -286,7 +286,7 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
         ExtractionServiceSettings,
         PlanSettings,
     )
-    from src.common.config.settings import ApiSettings
+    from src.config import ApiSettings
 
     with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:
         extraction_app = create_app(

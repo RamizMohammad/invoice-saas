@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
-import src.common.storage.pixelvault
-import src.documents.repositories.document_repository
-import src.extraction.repositories.extraction_repository  # noqa: F401
-from src.common.db.metadata import metadata
+from src.db.metadata import metadata
+from src.documents.repositories import document_repository
+from src.extraction.repositories import extraction_repository
+from src.storage import pixelvault
+
+# Imported for their side effect: each module adds its tables to `metadata`.
+TABLE_MODULES = (document_repository, extraction_repository, pixelvault)
 
 __all__ = ["metadata"]

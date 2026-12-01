@@ -22,8 +22,8 @@ from src.accounts.repositories.user_repository import UserRepository
 from src.accounts.security.passwords import hash_password
 from src.accounts.services.auth_service import EMAIL_TAKEN, check_password_length
 from src.accounts.settings import AuthSettings
-from src.common.db.repository import Document, DuplicateError
-from src.common.errors.exceptions import BadRequestError, ConflictError, ForbiddenError, NotFoundError
+from src.db.repository import Document, DuplicateError
+from src.utils.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 
 logger = logging.getLogger(__name__)
 

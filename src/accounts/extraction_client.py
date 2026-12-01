@@ -15,7 +15,7 @@ from typing import Any
 import httpx2
 
 from src.accounts.settings import ExtractionServiceSettings
-from src.common.errors.exceptions import AppError, ServiceUnavailableError
+from src.utils.errors import AppError, ServiceUnavailableError
 
 logger = logging.getLogger(__name__)
 

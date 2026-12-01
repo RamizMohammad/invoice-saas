@@ -13,10 +13,10 @@ from collections.abc import Awaitable, Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from src.common.config.settings import AppSettings, Environment, Settings
-from src.common.resources import Resources
-from src.common.storage.local import LocalStorage
+from src.config import AppSettings, Environment, Settings
 from src.main import create_app
+from src.resources import Resources
+from src.storage.local import LocalStorage
 
 
 class FakeDependency:
