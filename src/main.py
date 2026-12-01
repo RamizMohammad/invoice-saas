@@ -19,14 +19,11 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.api.deps import require_api_key  # noqa: E402
-from src.api.doc_types import router as doc_types_router  # noqa: E402
-from src.api.extractions import router as extractions_router  # noqa: E402
-from src.api.health import router as health_router  # noqa: E402
 from src.common.config.settings import Settings, get_settings  # noqa: E402
 from src.common.errors.exceptions import register_exception_handlers  # noqa: E402
 from src.common.middleware.request_context import RequestContextMiddleware  # noqa: E402
 from src.common.resources import Resources  # noqa: E402
+from src.routes import health_router, require_api_key, router  # noqa: E402
 
 API_DESCRIPTION = """
 Extract structured data from invoices.
@@ -84,9 +81,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     register_exception_handlers(app)
 
     app.include_router(health_router, tags=["Health"])
-    protected = [Depends(require_api_key)]
-    app.include_router(extractions_router, prefix="/v1", tags=["Extractions"], dependencies=protected)
-    app.include_router(doc_types_router, prefix="/v1", tags=["Document types"], dependencies=protected)
+    app.include_router(router, prefix="/v1", tags=["Extractions"], dependencies=[Depends(require_api_key)])
 
     return app
 

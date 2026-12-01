@@ -60,7 +60,6 @@ async def main(args: argparse.Namespace) -> int:
                 started = time.perf_counter()
                 response = await client.post(
                     "/v1/extractions",
-                    headers={"Idempotency-Key": f"{run}-{n}"},
                     files={"file": (f"{n}.pdf", make_pdf(f"Invoice {run}-{n}"), "application/pdf")},
                 )
                 upload_ms.append((time.perf_counter() - started) * 1000)

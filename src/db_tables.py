@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import src.api.idempotency
 import src.common.storage.pixelvault
 import src.documents.repositories.document_repository
 import src.extraction.repositories.extraction_repository  # noqa: F401

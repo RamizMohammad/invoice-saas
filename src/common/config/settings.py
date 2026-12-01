@@ -195,9 +195,6 @@ class ApiSettings(BaseModel):
     def _empty_is_unset(cls, value: object) -> object:
         return None if value == "" else value
 
-    # Stored Idempotency-Key responses are replayed for this long.
-    idempotency_ttl_hours: int = 24
-
 
 class SecuritySettings(BaseModel):
     """Encryption at rest (src/common/security/crypto.py). Generate a key with
