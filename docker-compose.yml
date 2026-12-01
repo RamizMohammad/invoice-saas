@@ -1,5 +1,5 @@
 # Bear Docs stack: extraction API, accounts app, worker, light-ocr sidecar, PostgreSQL, Redis,
-# S3-compatible storage and the web panel. Idles under 1 GB of RAM (README, "Memory").
+# PixelVault (file storage) and the web panel. Idles under 1 GB of RAM (README, "Memory").
 #   cp .env.example .env
 #   docker compose up --build
 #   curl localhost:8000/health          (extraction service)
@@ -15,8 +15,11 @@ x-app-env: &app-env
   APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
   DATABASE__HOST: postgres
   REDIS__HOST: redis
-  STORAGE__BACKEND: s3
-  STORAGE__ENDPOINT_URL: http://s3:8333
+  # Files go to PixelVault. Point STORAGE__PIXELVAULT_URL at your own instance to use it instead
+  # of the container below. Set SECURITY__ENCRYPTION_KEYS in .env: PixelVault doesn't
+  # authenticate downloads, so it should only ever hold ciphertext.
+  STORAGE__BACKEND: pixelvault
+  STORAGE__PIXELVAULT_URL: ${STORAGE__PIXELVAULT_URL:-http://pixelvault:8006}
   LOG_LEVEL: INFO
   # Load testing without Gemini: EXTRACTION__ENGINE_ORDER='["loadtest"]' docker compose up
   EXTRACTION__ENGINE_ORDER: ${EXTRACTION__ENGINE_ORDER:-["lightocr","inhouse","gemini"]}
@@ -33,7 +36,7 @@ x-env-file: &env-file
 x-app-depends: &app-depends
   migrate: { condition: service_completed_successfully }
   redis: { condition: service_healthy }
-  s3-init: { condition: service_completed_successfully }
+  pixelvault: { condition: service_healthy }
 
 services:
   # Applies both apps' migrations, then exits; the apps wait for it.
@@ -132,27 +135,25 @@ services:
       timeout: 3s
       retries: 10
 
-  # S3-compatible object storage for local development (SeaweedFS S3 gateway).
-  # Production points the same settings at AWS S3, GCS interop, R2 or MinIO.
-  s3:
-    image: chrislusf/seaweedfs:3.97
-    command: server -dir=/data -s3 -s3.port=8333
-    ports: ["8333:8333"]
-    volumes: [s3_data:/data]
-
-  # Creates the bucket once S3 answers, then exits; api and worker wait for it.
-  s3-init:
-    image: amazon/aws-cli:2.27.0
-    depends_on: [s3]
+  # PixelVault (github.com/RamizMohammad/PixelVault), pinned to a commit. Files are stored
+  # byte-for-byte; its admin panel on :8006/admin needs GOOGLE_CLIENT_ID and
+  # ADMIN_ALLOWED_EMAILS in .env.
+  pixelvault:
+    build: https://github.com/RamizMohammad/PixelVault.git#8239d60652ed7decd2136bf06280d137ff6128af
+    env_file: *env-file
     environment:
-      AWS_ACCESS_KEY_ID: ${STORAGE__ACCESS_KEY_ID:-local}
-      AWS_SECRET_ACCESS_KEY: ${STORAGE__SECRET_ACCESS_KEY:-local}
-      AWS_DEFAULT_REGION: us-east-1
-      ENDPOINT: http://s3:8333
-      BUCKET: ${STORAGE__BUCKET:-extraction-documents}
-    # tr drops CR characters, so a Windows checkout with CRLF line endings still runs.
-    entrypoint: ["/bin/sh", "-c", "tr -d '\\r' < /init/create-bucket.sh | sh -s"]
-    volumes: ["./docker/create-bucket.sh:/init/create-bucket.sh:ro"]
+      PYTHONUNBUFFERED: "1"
+      COOKIE_SECURE: ${PIXELVAULT_COOKIE_SECURE:-false}
+    ports: ["8006:8006"]
+    volumes:
+      - pixelvault_storage:/app/storage
+      - pixelvault_meta:/app/meta
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
 
   # Frontend, built as a Node server (frontend/Dockerfile). The browser calls the accounts app
   # directly, so VITE_API_URL is its host-facing address. For hot reload: cd frontend && npm run dev
@@ -168,4 +169,5 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  s3_data:
+  pixelvault_storage:
+  pixelvault_meta:

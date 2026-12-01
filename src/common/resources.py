@@ -35,12 +35,11 @@ class Resources:
     @classmethod
     def from_settings(cls, settings: Settings) -> Resources:
         cipher = build_cipher(settings)
-        storage = build_storage(settings.storage)
+        database = Database(settings.database)
+        storage = build_storage(settings.storage, database)
         if cipher.enabled:
             storage = EncryptedStorage(storage, cipher)
-        return cls(
-            settings=settings, database=Database(settings.database), queue=JobQueue(settings.redis), storage=storage
-        )
+        return cls(settings=settings, database=database, queue=JobQueue(settings.redis), storage=storage)
 
     @cached_property
     def cipher(self) -> Cipher:
