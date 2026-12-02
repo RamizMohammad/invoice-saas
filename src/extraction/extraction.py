@@ -6,8 +6,8 @@ Invoice extraction.
          ──► QR scan + PDF signature check        in parallel with the model
          ──► utils/fix_invoice.py               QR corrections, GSTIN repair, dates, confidence
 
-The three prompts (src/extraction/prompts.py), each with its JSON
-schema (src/extraction/gemini_schema.py):
+The three prompts (src/extraction/prompts/invoice.py), each with its JSON
+schema (src/extraction/schemas/invoice.py):
 
   invoice  INVOICE_PROMPT          header, totals, charges   hard fail
   fs       BULK_FS_INVOICE_PROMPT  parties, flags, GST, signature   soft fail
@@ -45,13 +45,13 @@ from src.extraction.models.outcome import (
 from src.extraction.utils.fix_invoice import post_process
 from src.extraction.utils.qr import FileProcessor
 from src.extraction.utils.signature import has_pdf_digital_signature
-from src.extraction.prompts import (
+from src.extraction.prompts.invoice import (
     BULK_FS_INVOICE_PROMPT,
     INVOICE_PROMPT,
     ITEM_EXTRACTION_PROMPT,
     excluded_pan_rules,
 )
-from src.extraction.gemini_schema import (
+from src.extraction.schemas.invoice import (
     fs_invoice_response_schema,
     invoice_response_schema,
     item_response_schema,

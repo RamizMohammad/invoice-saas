@@ -69,7 +69,7 @@ POST /v1/extractions ──► queued ──worker──► processing ──►
 **Engines.** The worker in the app sends the file to the extraction container (`ENGINE__URL`), which tries its engines in order:
 
 1. **light-ocr + rules** (`src/extraction/rules/`), when `LIGHTOCR__URL` is set. PDF pages are rendered at 200 DPI and read by light-ocr; the OCR lines are grouped into rows and a rules extractor reads the fields: labels found on the same line or in the cell below ("Invoice No.", "Dated", "Grand Total", ...), GSTINs and PANs by pattern with OCR repairs (`O→0`, `I→1` by position, then the checksum), the supplier from the header, the bill-to and ship-to blocks (side by side or stacked), GST rates, charges, transport, the e-way bill page and the item table (header detection, wrapped descriptions). No AI call is made. Each field's confidence is the OCR confidence of the text it came from; signature and stamp flags, which OCR cannot see, are left false at 0.3.
-2. **Gemini vision**, when a Vertex key is set, only if light-ocr fails: unreachable or busy past its retries, a scan too blurry (mean OCR confidence under `LIGHTOCR__MIN_OCR_CONFIDENCE`, 0.6), or a required field missing (`invoice_number`, `invoice_total`, `supplier_gstin`, line items) or line items that add up to more than the total. It gets the three prompts (invoice, FS, items) from `src/extraction/prompts.py` with the schemas in `src/extraction/gemini_schema.py`.
+2. **Gemini vision**, when a Vertex key is set, only if light-ocr fails: unreachable or busy past its retries, a scan too blurry (mean OCR confidence under `LIGHTOCR__MIN_OCR_CONFIDENCE`, 0.6), or a required field missing (`invoice_number`, `invoice_total`, `supplier_gstin`, line items) or line items that add up to more than the total. It gets the three prompts (invoice, FS, items) from `src/extraction/prompts/invoice.py` with the schemas in `src/extraction/schemas/invoice.py`.
 
 Every try is recorded in `engine_attempts`, with the reason light-ocr was passed over (`lightocr_incomplete`, `missing=...`). With neither configured, uploads answer 503 and the document stays `pending`.
 
@@ -266,8 +266,8 @@ src/
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
     extraction.py      the flow: light-ocr + rules first, Gemini when they fall short; QR scan; then utils/fix_invoice.py
-    prompts.py         the three invoice prompts, ported from the base project
-    gemini_schema.py   the JSON schema each prompt answers with
+    prompts/           one file per document type: invoice.py (the three invoice prompts, from the base project)
+    schemas/           one file per document type: invoice.py (the JSON schema each prompt answers with)
     gemini.py          Gemini client and cost calculator; json_cleaner.py repairs its JSON
     rules/             the light-ocr path: ocr.py (light-ocr client, pages, rows), invoice.py (field rules), engine.py
     remote.py          the app's client for the extraction container (retries, timeouts)
@@ -299,7 +299,7 @@ tests/unit/, tests/integration/
 - **Storage keys are validated** segment by segment (`documents/<id>/original.pdf`), so a crafted id cannot point outside its own folder.
 - **`/health` never returns error details.** Failures are logged; the response shows only `ok` or `down` with latency.
 - **Extraction error details stay internal.** An API response carries the base `error_code` and its readable message; the raw exception text is stored on the extraction record for debugging only.
-- **A new document type** is a prompt, a Gemini schema, a result model and an entry in `src/extraction/doc_types.py`.
+- **A new document type** is a file in prompts/, a file in schemas/, a result model and an entry in `src/extraction/doc_types.py`.
 
 ## Accounts app
 

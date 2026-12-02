@@ -2,7 +2,7 @@
 Invoice fields from OCR rows, by rule: the light-ocr engine's extraction step.
 
 The output is the same three blocks Gemini returns for the invoice prompts
-(src/extraction/gemini_schema.py), so post-processing doesn't care which
+(src/extraction/schemas/invoice.py), so post-processing doesn't care which
 engine read the document:
 
   invoice  header: number, date, PO, total, charges, transport, e-way bill
