@@ -68,7 +68,7 @@ _c = extractions.c
 _CORRECTABLE = {"result", "fields", "line_items"}
 
 
-class ExtractionRepository(Repository):
+class ExtractionDB(Repository):
     async def create(self, record: dict[str, Any]) -> Document:
         values = {"id": new_id("ext"), **record, "created_at": utcnow()}
         return await self._insert(insert(extractions).values(**values).returning(extractions))

@@ -5,8 +5,8 @@ from __future__ import annotations
 from src.documents.repositories.document_repository import DocumentRepository
 from src.documents.services.document_service import DocumentService
 from src.extraction.doc_types import built_extractor, configured_engine_names, get_extractor
-from src.extraction.repositories.extraction_repository import ExtractionRepository
-from src.extraction.services.extraction_service import ExtractionService
+from src.extraction.database import ExtractionDB
+from src.extraction.service import ExtractionService
 from src.resources import Resources
 
 
@@ -14,7 +14,7 @@ def build_extraction_service(resources: Resources) -> ExtractionService:
     database = resources.database
     return ExtractionService(
         documents=DocumentRepository(database),
-        extractions=ExtractionRepository(database),
+        extractions=ExtractionDB(database),
         storage=resources.storage,
         queue=resources.queue,
         extractor_for=lambda doc_type: get_extractor(doc_type, resources.settings),

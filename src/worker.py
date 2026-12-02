@@ -25,7 +25,7 @@ from arq import cron  # noqa: E402
 from src.config import get_settings  # noqa: E402
 from src.documents.repositories.document_repository import DocumentRepository  # noqa: E402
 from src.documents.services.retention import apply_retention  # noqa: E402
-from src.extraction.services.factory import build_extraction_service  # noqa: E402
+from src.extraction.setup import build_extraction_service  # noqa: E402
 from src.redis.queue import arq_redis_settings  # noqa: E402
 from src.resources import Resources  # noqa: E402
 from src.utils.context import RequestContext  # noqa: E402

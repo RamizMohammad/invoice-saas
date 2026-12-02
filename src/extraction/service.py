@@ -23,9 +23,9 @@ from src.documents.models.document import DocumentStatus
 from src.documents.repositories.document_repository import DocumentRepository
 from src.extraction.doc_types import Extractor, get_result_schema
 from src.extraction.models.outcome import EngineRequest, ExtractionOutcome, ExtractionStatus
-from src.extraction.repositories.extraction_repository import ExtractionRepository
-from src.extraction.services.corrections import CorrectionRequest, apply_corrections
-from src.extraction.services.export import MEDIA_TYPES, Exporter, ExportFormat, export_filename
+from src.extraction.database import ExtractionDB
+from src.extraction.corrections import CorrectionRequest, apply_corrections
+from src.extraction.export import MEDIA_TYPES, Exporter, ExportFormat, export_filename
 from src.redis.queue import JobQueue
 from src.storage.base import ObjectNotFoundError, StorageBackend
 from src.utils.context import RequestContext
@@ -41,7 +41,7 @@ class ExtractionService:
         self,
         *,
         documents: DocumentRepository,
-        extractions: ExtractionRepository,
+        extractions: ExtractionDB,
         storage: StorageBackend,
         queue: JobQueue,
         extractor_for: Callable[[str], Extractor],

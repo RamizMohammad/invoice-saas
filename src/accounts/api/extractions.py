@@ -30,7 +30,7 @@ from fastapi.responses import JSONResponse
 from src.accounts.api.deps import ExtractionAccessDep, ResourcesDep, UsageServiceDep
 from src.accounts.models.responses import UsageResponse
 from src.accounts.services.member_service import Caller
-from src.extraction.postprocess.products import parse_products
+from src.extraction.utils.products import parse_products
 from src.utils.errors import PayloadTooLargeError
 
 _CHUNK = 1024 * 1024

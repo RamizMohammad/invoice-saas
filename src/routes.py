@@ -31,11 +31,11 @@ from src.documents.models.document import DocumentStatus
 from src.documents.services.document_service import DocumentService
 from src.extraction.doc_types import document_types, registered_doc_types
 from src.extraction.models.public import PublicExtraction, PublicStatus, document_statuses
-from src.extraction.postprocess.products import parse_products
-from src.extraction.services.corrections import CorrectionRequest
-from src.extraction.services.export import MEDIA_TYPES, ExportFormat
-from src.extraction.services.extraction_service import ExtractionService
-from src.extraction.services.factory import build_document_service, build_extraction_service
+from src.extraction.utils.products import parse_products
+from src.extraction.corrections import CorrectionRequest
+from src.extraction.export import MEDIA_TYPES, ExportFormat
+from src.extraction.service import ExtractionService
+from src.extraction.setup import build_document_service, build_extraction_service
 from src.resources import Resources, get_resources
 from src.utils.errors import BadRequestError, UnauthorizedError
 from src.utils.health import HealthService, HealthStatus

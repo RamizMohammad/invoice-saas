@@ -9,7 +9,7 @@ from src.extraction.doc_types import configured_engine_names
 from src.extraction.errors import classify_exception
 from src.extraction.extraction import InvoiceExtractor, build_invoice_extractor
 from src.extraction.models.outcome import EngineError, ExtractionStatus
-from src.extraction.postprocess.qr import FileProcessor
+from src.extraction.utils.qr import FileProcessor
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, request
 

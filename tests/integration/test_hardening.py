@@ -9,7 +9,7 @@ import httpx2
 from pydantic import SecretStr
 
 from src.config import RetentionSettings, SecuritySettings
-from src.extraction.services.factory import build_extraction_service
+from src.extraction.setup import build_extraction_service
 from src.utils.crypto import generate_key
 from src.worker import retention
 from tests.factories import make_pdf

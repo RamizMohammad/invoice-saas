@@ -10,7 +10,7 @@ from src.engine_main import create_engine_app
 from src.extraction.doc_types import configured_engine_names, get_extractor, override_extractor
 from src.extraction.extraction import InvoiceExtractor
 from src.extraction.models.outcome import ExtractionStatus
-from src.extraction.postprocess.qr import FileProcessor
+from src.extraction.utils.qr import FileProcessor
 from src.extraction.remote import RemoteExtractor
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, request

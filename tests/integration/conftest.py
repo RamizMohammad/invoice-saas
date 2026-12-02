@@ -39,8 +39,8 @@ from src.config import (
 )
 from src.extraction.doc_types import override_extractor
 from src.extraction.extraction import InvoiceExtractor
-from src.extraction.postprocess.qr import FileProcessor
-from src.extraction.services.factory import build_extraction_service
+from src.extraction.utils.qr import FileProcessor
+from src.extraction.setup import build_extraction_service
 from src.main import create_app
 from tests.fakes import FakeEngine
 

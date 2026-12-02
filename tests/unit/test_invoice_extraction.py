@@ -8,7 +8,7 @@ from src.config import GeminiSettings
 from src.extraction.extraction import InvoiceEngine, InvoiceExtractor
 from src.extraction.gemini import CostCalculator, GeminiCallResult
 from src.extraction.models.outcome import ExtractionStatus, FieldSource
-from src.extraction.postprocess.qr import FileProcessor
+from src.extraction.utils.qr import FileProcessor
 from tests.factories import make_einvoice_qr_png, make_pdf, make_pdf_with_image
 from tests.fakes import FS_BLOCK, INVOICE_BLOCK, ITEMS_BLOCK, FakeEngine, blocks, request
 

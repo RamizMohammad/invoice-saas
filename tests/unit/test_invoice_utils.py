@@ -5,9 +5,9 @@ import json
 import pytest
 
 from src.extraction.json_cleaner import safe_json_loads
-from src.extraction.postprocess.dates import normalize_date
-from src.extraction.postprocess.gstin import calculate_gstin_checksum, fix_gstin_checksum, is_valid_gstin
-from src.extraction.postprocess.signature import name_matches_supplier, normalise_company_name
+from src.extraction.utils.dates import normalize_date
+from src.extraction.utils.gstin import calculate_gstin_checksum, fix_gstin_checksum, is_valid_gstin
+from src.extraction.utils.signature import name_matches_supplier, normalise_company_name
 
 VALID = "27AAPFU0939F1ZV"
 

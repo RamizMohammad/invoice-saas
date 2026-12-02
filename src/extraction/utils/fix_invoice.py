@@ -1,5 +1,5 @@
 """
-Invoice post-processing: everything after the model answered, whichever
+Invoice fixes after the model answers (same as the base code): everything after the model answered, whichever
 model it was. Ported from the base project's BulkExtractionService.
 
   STAGE 4  null guard on the invoice block      ERROR if missing
@@ -41,11 +41,11 @@ from src.extraction.models.outcome import (
     Usage,
     Warning,
 )
-from src.extraction.postprocess.confidence import flatten
-from src.extraction.postprocess.dates import normalize_date
-from src.extraction.postprocess.gstin import fix_gstin_checksum
-from src.extraction.postprocess.products import match_products
-from src.extraction.postprocess.signature import name_matches_supplier
+from src.extraction.utils.confidence import flatten
+from src.extraction.utils.dates import normalize_date
+from src.extraction.utils.gstin import fix_gstin_checksum
+from src.extraction.utils.products import match_products
+from src.extraction.utils.signature import name_matches_supplier
 
 logger = logging.getLogger(__name__)
 

@@ -13,8 +13,8 @@ from src.config import LightOcrSettings
 from src.extraction.extraction import InvoiceExtractor
 from src.extraction.models.invoice import LineItem
 from src.extraction.models.outcome import EngineError, ExtractionStatus, outcome_from_dict, outcome_to_dict
-from src.extraction.postprocess.products import match_products, similarity
-from src.extraction.postprocess.qr import FileProcessor
+from src.extraction.utils.products import match_products, similarity
+from src.extraction.utils.qr import FileProcessor
 from src.extraction.rules.engine import LightOcrRulesEngine
 from src.extraction.rules.invoice import amount, extract_blocks, fix_gstin, gstins_in, parse_date
 from src.extraction.rules.ocr import OcrClient, OcrLine, Page, group_rows
