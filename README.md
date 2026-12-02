@@ -14,8 +14,8 @@ It runs as three containers, plus Postgres, Redis and PixelVault:
                           └─► Postgres, Redis, PixelVault
 ```
 
-- **app** (`src/app_main.py`) is everything customer-facing, in one process: the accounts app (`src/accounts/`), the documents API (`src/main.py`, mounted in memory) and the job worker. It is the only container with a public port and the only one that touches PixelVault and the databases.
-- **extraction** (`src/engine_main.py`) chooses the engine and returns the result. It gets the file bytes from the app with `X-Engine-Key`, holds no data and has no public port.
+- **app** (`src/app/main.py`) is everything customer-facing, in one process: the customer API (`src/app/customer_api.py`), the documents API (`src/app/documents_api.py`, mounted in memory) and the job worker. It is the only container with a public port and the only one that touches PixelVault and the databases.
+- **extraction** (`src/extraction/main.py`) chooses the engine and returns the result. It gets the file bytes from the app with `X-Engine-Key`, holds no data and has no public port.
 - **lightocr** (`services/lightocr`) only reads text off pages. Only extraction calls it.
 
 The web panel (`frontend/`) is its own service on Vercel and calls the app over HTTPS (see [Web panel](#web-panel)). The earlier multi-tenant version is kept on the `saas-full` branch.
@@ -42,7 +42,7 @@ curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
 curl -H "X-API-Key: $API_KEY" http://localhost:8001/v1/extractions/doc_...     # poll until completed or failed
 ```
 
-- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
+- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/app/results.py`.
 - **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. `dedupe=false` opts out: the upload is always a new extraction and is never matched later (the accounts app uses this so two accounts never share one).
 - **Results are polled.** Clients call `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
 - **API key.** One static key in `API__KEY`, sent as `X-API-Key`. See [Security and operations](#security-and-operations).
@@ -108,7 +108,7 @@ Only invoices for now (`doc_type=invoice`, PDF and images). The doc type only pi
 
 - **API key.** Set `API__KEY` and every `/v1` call needs `X-API-Key` with that value (compared in constant time). Unset, no key is checked, which is for local development only: staging and production refuse to start without a key of at least 32 characters. `/health` and `/docs` stay open.
 - **PII redaction in logs** (`LOG_REDACT_PII=1`, the default). GSTIN, PAN, Aadhaar, e-mail, phone and long account numbers are masked in every message and traceback before it is written. Platform ids and amounts are left alone.
-- **Encryption at rest** (AES-256-GCM, `src/utils/crypto.py`).
+- **Encryption at rest** (AES-256-GCM, `src/common/crypto.py`).
   - **What is covered.** With `SECURITY__ENCRYPTION_KEYS` and `SECURITY__ACTIVE_KEY_ID` set, every stored file is encrypted.
   - **Key binding.** The storage key is the associated data, so an object copied under another key fails to decrypt.
   - **Rotation.** Keys rotate by adding a key and moving the active id; old objects still decrypt.
@@ -150,7 +150,7 @@ alembic -n extraction upgrade head     # documents, extractions, storage_objects
 alembic -n accounts upgrade head       # accounts, users, refresh_tokens
 ```
 
-The apps never create tables on startup; run the migrations first (Compose does it in its `migrate` service). Tables are declared next to their repository (for example `src/documents/repositories/document_repository.py`). After changing one, generate a migration with `alembic -n extraction revision --autogenerate -m "..."`, review it, and commit it. A test fails if the tables in code and the migrations drift apart.
+The apps never create tables on startup; run the migrations first (Compose does it in its `migrate` service). Tables are declared next to their repository (for example `src/app/document_tables.py`). After changing one, generate a migration with `alembic -n extraction revision --autogenerate -m "..."`, review it, and commit it. A test fails if the tables in code and the migrations drift apart.
 
 Repositories return plain dicts, so services never see SQL. Ids are prefixed and time-ordered (`doc_019ac…`), and list endpoints page by id. Results, fields and corrections are `JSONB` columns.
 
@@ -181,8 +181,8 @@ pip install -r requirements-dev.txt
 cp .env.example .env            # STORAGE__BACKEND=local needs no PixelVault; point DATABASE__* at a Postgres
 createdb extraction && createdb accounts
 alembic -n extraction upgrade head && alembic -n accounts upgrade head
-uvicorn src.engine_main:app --port 8002                     # with LIGHTOCR__URL and/or Gemini set
-ENGINE__URL=http://localhost:8002 uvicorn src.app_main:app --reload --port 8001
+uvicorn src.extraction.main:app --port 8002                     # with LIGHTOCR__URL and/or Gemini set
+ENGINE__URL=http://localhost:8002 uvicorn src.app.main:app --reload --port 8001
 ```
 
 ## light-ocr (services/lightocr)
@@ -191,7 +191,7 @@ ENGINE__URL=http://localhost:8002 uvicorn src.app_main:app --reload --port 8001
 
 ## Storage
 
-Files are stored through `StorageBackend` (`src/storage/`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
+Files are stored through `StorageBackend` (`src/app/storage.py`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
 
 - **`pixelvault`** (docker compose default): [PixelVault](https://github.com/RamizMohammad/PixelVault)'s `/files` API. PixelVault names files itself, so the key → `file_id` map lives in the `storage_objects` table of the extraction database. Every file is uploaded under one PixelVault user, `STORAGE__PIXELVAULT_USER_ID` (default `bear-docs`). Deleting a document deletes its PixelVault file; a file already gone from PixelVault counts as deleted.
 - **`local`**: a directory, for development and single-server setups.
@@ -222,7 +222,7 @@ What keeps it there:
 
 - **light-ocr unloads.** The model is unloaded after `IDLE_UNLOAD_SECONDS`; raise that for faster first pages, lower it for a smaller footprint.
 - **The app never extracts.** It sends files to the extraction container, so OpenCV, PyMuPDF rendering and the Gemini SDK are not loaded in it.
-- **The extraction container trims.** After each request it returns freed memory to the OS (`src/utils/memory.py`).
+- **The extraction container trims.** After each request it returns freed memory to the OS (`src/common/memory.py`).
 - **Peak follows concurrency.** It is set by `ENGINE__CONCURRENCY` and light-ocr's queue, since each document's page renders and QR scan hold large images.
 
 ## Tests and lint
@@ -247,40 +247,53 @@ python scripts/loadtest.py --base-url http://localhost:8001 --docs 200 --concurr
 
 ```
 src/
-  app_main.py          app container: accounts app + documents API (in memory) + job worker
-  engine_main.py       extraction container: POST /v1/extract, GET /health
-  main.py              documents API: middleware, error handlers, routers, lifespan
-  worker.py            worker entry point (arq): extract_document, retention cron, ping
-  db_tables.py         every table of the extraction service, for migrations
-  routes.py            every route: /health, /v1/extractions, /v1/doc-types, the API key check
-  config.py            typed settings (env vars, nested with __, e.g. DATABASE__HOST)
-  resources.py         owns every connection (and the cipher)
-  db/                  Postgres engine (SQLAlchemy async, asyncpg), table metadata, repository base, Alembic runner
-  redis/queue.py       arq job queue on Redis (API enqueues, worker consumes)
-  storage/             StorageBackend: PixelVault or a local folder, validated keys
-  utils/               context.py (request id + its middleware), errors.py (one JSON error envelope),
-                       logging_config.py, redaction.py (PII in logs), crypto.py (AES-GCM at rest),
-                       health.py (dependency checks), memory.py (returns freed memory after each job)
-  accounts/            the accounts app: login, members and roles, API keys, usage, account-scoped extractions,
-                       billing/ (Razorpay client), services/billing_service.py
-  documents/           intake: upload, list, read, delete, status machine, dedup, retention
-  extraction/
-    extraction.py      the flow: light-ocr + rules first, Gemini when they fall short; QR scan; then utils/fix_invoice.py
-    prompts/           one file per document type: invoice.py (the three invoice prompts, from the base project)
-    schemas/           one file per document type: invoice.py (the JSON schema each prompt answers with)
-    gemini.py          Gemini client and cost calculator; json_cleaner.py repairs its JSON
-    rules/             the light-ocr path: ocr.py (light-ocr client, pages, rows), invoice.py (field rules), engine.py
-    remote.py          the app's client for the extraction container (retries, timeouts)
-    models/            invoice.py (result fields), outcome.py (engine and outcome types), public.py (API resource)
-    utils/             from the base utils: qr.py (pyzbar QR decode), gstin.py, dates.py, signature.py,
-                       fix_invoice.py (QR corrections, GSTIN repair, dates, as the base did),
-                       products.py (optional product matching), confidence.py (per-field score)
-    service.py         the job: queue, run, save the result; setup.py builds it
-    database.py        the extractions table: saves each result so it can be polled, reviewed and exported
-    corrections.py     saves edits from the review screen
-    export.py          JSON / CSV / XLSX download
-    errors.py          turns model failures into stable error codes
-    doc_types.py       the supported types (invoice), their result schema and formats
+  app/                   container 1, everything customers use (the only public one)
+    main.py              starts it: customer API + documents API (in memory) + job worker
+    customer_api.py      the customer-facing FastAPI app (/api for the web panel, /v1 for API keys)
+    account_routes.py    every customer route: signup/login, members, API keys, usage, billing, extractions
+    auth_checks.py       who is calling: a logged-in user (Bearer token) or an API key
+    login.py             signup, login, passwords, tokens, rate limit
+    members.py           team members
+    roles.py             member roles and account statuses
+    api_keys.py          customer API keys
+    billing.py           Razorpay plans, checkout and webhooks
+    usage.py             monthly document limits
+    customer_results.py  an account's own extractions (checks ownership, then asks the documents API)
+    documents_client.py  HTTP client for the documents API
+    documents_api.py     the internal documents API (FastAPI app)
+    documents_routes.py  its routes: /health, /v1/extractions, /v1/doc-types
+    upload.py            upload checks, duplicate check, delete, retention
+    document_status.py   document statuses and allowed moves
+    results.py           get, edit, export results; queue and run a job
+    jobs.py              background worker (arq): sends each file to the extraction container
+    queue.py             the Redis job queue
+    engine_client.py     HTTP client for the extraction container
+    account_tables.py    accounts database: every table and its queries
+    document_tables.py   documents database: documents and extractions tables and their queries
+    all_tables.py        documents database tables, for migrations
+    db.py                Postgres connection, shared query helpers, migration runner
+    storage.py           file storage: PixelVault or a local folder
+    connections.py       opens and closes every connection (Postgres, Redis, storage, clients)
+    account_settings.py  settings of the customer side (ACCOUNTS_*)
+    request_models.py    request bodies
+    response_models.py   response bodies
+  extraction/            container 2, reads invoices (private)
+    main.py              starts it: POST /v1/extract, GET /health
+    extract.py           the flow: light-ocr + rules first, Gemini when they fall short; QR scan; then utils/fix_invoice.py
+    prompts/             one file per document type: invoice.py (the three invoice prompts, from the base project)
+    schemas/             one file per document type: invoice.py (the JSON schema each prompt answers with)
+    models/              invoice.py (result fields), outcome.py (what an engine returns)
+    rules/               the light-ocr path: ocr.py (light-ocr client, pages, rows), invoice.py (field rules), engine.py
+    gemini.py            Gemini client and cost; json_cleaner.py repairs its JSON
+    utils/               from the base utils: qr.py (pyzbar QR decode), gstin.py, dates.py, signature.py,
+                         fix_invoice.py (QR corrections, GSTIN repair, dates, as the base did),
+                         products.py (optional product matching), confidence.py (per-field score)
+    errors.py            turns model failures into stable error codes
+    doc_types.py         the supported types (invoice), their result schema and formats
+  common/                used by both containers
+    config.py            settings (env vars, nested with __, e.g. DATABASE__HOST)
+    logs.py              logging setup; context.py (request id), errors.py (one JSON error envelope),
+                         crypto.py (AES-GCM at rest), redaction.py (PII in logs), health.py, memory.py
 migrations/extraction/  Alembic history of the extraction database
 migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
 services/lightocr/     the vendored light-ocr server (OCR only)
@@ -303,7 +316,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-`src/accounts/` is the people side of the app container. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app_main.py`) or over the network when run on its own (`uvicorn src.accounts.main:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
+The customer side of the app container (accounts, members, keys, usage, billing in `src/app/`) has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app/main.py`) or over the network when run on its own (`uvicorn src.app.customer_api:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |

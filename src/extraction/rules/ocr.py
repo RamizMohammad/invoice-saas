@@ -20,9 +20,9 @@ from typing import Any
 
 import httpx2
 
-from src.config import LightOcrSettings
+from src.common.config import LightOcrSettings
+from src.common.context import RequestContext
 from src.extraction.models.outcome import EngineError
-from src.utils.context import RequestContext
 
 BUSY_RETRY_SECONDS = 45.0
 _PASS_THROUGH = {"image/png", "image/jpeg"}

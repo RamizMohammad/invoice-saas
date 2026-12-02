@@ -29,7 +29,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from src.config import Environment, GeminiSettings
+from src.common.config import Environment, GeminiSettings
 from src.extraction.json_cleaner import safe_json_loads
 
 logger = logging.getLogger(__name__)

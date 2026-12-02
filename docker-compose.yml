@@ -58,7 +58,7 @@ services:
 
   app:
     <<: [*backend, *logging]
-    command: uvicorn src.app_main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
+    command: uvicorn src.app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
     env_file: *env-file
     environment:
       <<: *app-env
@@ -87,7 +87,7 @@ services:
   # Holds no data and touches no database: file bytes in, extraction result out.
   extraction:
     <<: [*backend, *logging]
-    command: uvicorn src.engine_main:app --host 0.0.0.0 --port 8002 --no-server-header
+    command: uvicorn src.extraction.main:app --host 0.0.0.0 --port 8002 --no-server-header
     env_file: *env-file
     environment:
       APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}

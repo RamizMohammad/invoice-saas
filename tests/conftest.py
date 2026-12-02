@@ -4,7 +4,7 @@ import asyncio
 import os
 import tempfile
 
-# Keep importing src.main from touching the working directory.
+# Keep importing src.app.documents_api from touching the working directory.
 os.environ.setdefault("STORAGE__LOCAL_ROOT", tempfile.mkdtemp(prefix="extraction-test-"))
 os.environ.setdefault("APP__ENVIRONMENT", "test")
 
@@ -13,10 +13,10 @@ from collections.abc import Awaitable, Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from src.config import AppSettings, Environment, Settings
-from src.main import create_app
-from src.resources import Resources
-from src.storage.local import LocalStorage
+from src.app.connections import Resources
+from src.app.documents_api import create_app
+from src.app.storage import LocalStorage
+from src.common.config import AppSettings, Environment, Settings
 
 
 class FakeDependency:

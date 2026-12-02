@@ -21,7 +21,7 @@ import statistics
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from src.config import LightOcrSettings
+from src.common.config import LightOcrSettings
 from src.extraction.models.outcome import EngineCall, EngineError, EngineOutput, EngineRequest
 from src.extraction.rules.invoice import extract_blocks
 from src.extraction.rules.ocr import OcrClient

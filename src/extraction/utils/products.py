@@ -160,7 +160,7 @@ def match_products(
 
 def parse_products(raw: str) -> list[dict[str, Any]]:
     """The `products` form field: a JSON array of objects, each with a product_id. Raises BadRequestError."""
-    from src.utils.errors import BadRequestError
+    from src.common.errors import BadRequestError
 
     try:
         data = json.loads(raw)

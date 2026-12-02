@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from src.documents.models.document import EXTRACTABLE, DocumentStatus, allowed_sources, can_transition
+from src.app.document_status import EXTRACTABLE, DocumentStatus, allowed_sources, can_transition
 
 
 def test_lifecycle_allows_only_forward_moves_and_retries():

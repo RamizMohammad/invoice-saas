@@ -8,10 +8,10 @@ from pathlib import Path
 import httpx2
 from pydantic import SecretStr
 
-from src.config import RetentionSettings, SecuritySettings
-from src.extraction.setup import build_extraction_service
-from src.utils.crypto import generate_key
-from src.worker import retention
+from src.app.jobs import retention
+from src.app.results import build_extraction_service
+from src.common.config import RetentionSettings, SecuritySettings
+from src.common.crypto import generate_key
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import create, engines, run_worker

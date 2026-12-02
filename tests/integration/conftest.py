@@ -29,7 +29,9 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
 
-from src.config import (
+from src.app.documents_api import create_app
+from src.app.results import build_extraction_service
+from src.common.config import (
     AppSettings,
     DatabaseSettings,
     Environment,
@@ -38,10 +40,8 @@ from src.config import (
     StorageSettings,
 )
 from src.extraction.doc_types import override_extractor
-from src.extraction.extraction import InvoiceExtractor
+from src.extraction.extract import InvoiceExtractor
 from src.extraction.utils.qr import FileProcessor
-from src.extraction.setup import build_extraction_service
-from src.main import create_app
 from tests.fakes import FakeEngine
 
 PG = DatabaseSettings(
@@ -225,8 +225,8 @@ PASSWORD = "correct-horse-battery"
 
 @pytest.fixture
 def accounts(accounts_template) -> Iterator[TestClient]:
-    from src.accounts.main import create_app as create_accounts_app
-    from src.accounts.settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
+    from src.app.account_settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
+    from src.app.customer_api import create_app as create_accounts_app
 
     with _database_from(accounts_template) as name:
         settings = AccountsSettings(
@@ -276,17 +276,17 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
     """
     import httpx2
 
-    from src.accounts.extraction_client import ExtractionClient
-    from src.accounts.main import create_app as create_accounts_app
-    from src.accounts.resources import AccountsResources
-    from src.accounts.settings import (
+    from src.app.account_settings import (
         AccountsAppSettings,
         AccountsDatabaseSettings,
         AccountsSettings,
         ExtractionServiceSettings,
         PlanSettings,
     )
-    from src.config import ApiSettings
+    from src.app.connections import AccountsResources
+    from src.app.customer_api import create_app as create_accounts_app
+    from src.app.documents_client import ExtractionClient
+    from src.common.config import ApiSettings
 
     with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:
         extraction_app = create_app(
@@ -327,6 +327,6 @@ def run_platform_worker(client, extraction_id: str):
 
 
 def set_plan(client, account_id: str, plan: str) -> None:
-    from src.accounts.repositories.account_repository import AccountRepository
+    from src.app.account_tables import AccountRepository
 
     client.portal.call(AccountRepository(client.app.state.resources.database).set_plan, account_id, plan)

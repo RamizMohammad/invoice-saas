@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from src.config import Environment
+from src.common.config import Environment
 from tests.integration.conftest import REDIS, _database_from, _database_settings, bearer, login, signup
 
 KEY_SECRET = "rzp-test-secret"
@@ -68,14 +68,14 @@ class FakeRazorpay:
 def billing(accounts_template) -> Iterator[tuple[TestClient, FakeRazorpay]]:
     import httpx2
 
-    from src.accounts.main import create_app
-    from src.accounts.resources import AccountsResources
-    from src.accounts.settings import (
+    from src.app.account_settings import (
         AccountsAppSettings,
         AccountsDatabaseSettings,
         AccountsSettings,
         RazorpaySettings,
     )
+    from src.app.connections import AccountsResources
+    from src.app.customer_api import create_app
 
     fake = FakeRazorpay()
     with _database_from(accounts_template) as name:

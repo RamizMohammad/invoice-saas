@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import logging
 
-from src.utils.context import RequestContext
-from src.utils.logging_config import ContextFilter
+from src.common.context import RequestContext
+from src.common.logs import ContextFilter
 
 
 def test_response_carries_generated_request_id(make_client):
@@ -46,7 +46,7 @@ def test_mutation_is_visible_across_the_store_and_cleared_after_end():
 
 
 def test_log_records_carry_request_and_function():
-    record = logging.LogRecord("src.extraction.extraction", logging.INFO, __file__, 1, "hello", None, None)
+    record = logging.LogRecord("src.extraction.extract", logging.INFO, __file__, 1, "hello", None, None)
     token = RequestContext.start("abcdef1234567890")
     try:
         RequestContext.set_function_type("INVOICE-EXTRACT")

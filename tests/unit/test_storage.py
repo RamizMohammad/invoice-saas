@@ -2,8 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.storage.base import ObjectNotFoundError, object_key
-from src.storage.local import LocalStorage
+from src.app.storage import LocalStorage, ObjectNotFoundError, object_key
 
 
 async def test_local_storage_round_trip(tmp_path):

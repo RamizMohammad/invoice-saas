@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from src.config import GeminiSettings
-from src.extraction.extraction import InvoiceEngine, InvoiceExtractor
+from src.common.config import GeminiSettings
+from src.extraction.extract import InvoiceEngine, InvoiceExtractor
 from src.extraction.gemini import CostCalculator, GeminiCallResult
 from src.extraction.models.outcome import ExtractionStatus, FieldSource
 from src.extraction.utils.qr import FileProcessor

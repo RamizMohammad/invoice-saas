@@ -1,17 +1,17 @@
-"""The extraction container (src/engine_main.py) and the app's RemoteExtractor talking to it."""
+"""The extraction container (src/extraction/main.py) and the app's RemoteExtractor talking to it."""
 
 from __future__ import annotations
 
 import httpx2
 import pytest
 
-from src.config import EngineServiceSettings, Settings
-from src.engine_main import create_engine_app
+from src.app.engine_client import RemoteExtractor
+from src.common.config import EngineServiceSettings, Settings
 from src.extraction.doc_types import configured_engine_names, get_extractor, override_extractor
-from src.extraction.extraction import InvoiceExtractor
+from src.extraction.extract import InvoiceExtractor
+from src.extraction.main import create_engine_app
 from src.extraction.models.outcome import ExtractionStatus
 from src.extraction.utils.qr import FileProcessor
-from src.extraction.remote import RemoteExtractor
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine, request
 

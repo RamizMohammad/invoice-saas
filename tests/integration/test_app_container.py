@@ -6,7 +6,7 @@ import time
 
 from pydantic import SecretStr
 
-from src.config import ApiSettings, AppSettings, DatabaseSettings, Environment, Settings, StorageSettings
+from src.common.config import ApiSettings, AppSettings, DatabaseSettings, Environment, Settings, StorageSettings
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import REDIS, _database_from, _database_settings, bearer, engines, signup
@@ -15,8 +15,8 @@ from tests.integration.conftest import REDIS, _database_from, _database_settings
 def test_upload_is_extracted_by_the_in_process_worker(tmp_path, extraction_template, accounts_template):
     from fastapi.testclient import TestClient
 
-    from src.accounts.settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
-    from src.app_main import DOCUMENTS_BASE_URL, create_app
+    from src.app.account_settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
+    from src.app.main import DOCUMENTS_BASE_URL, create_app
 
     with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:
         settings = Settings(

@@ -3,11 +3,10 @@ from __future__ import annotations
 import pytest
 from pydantic import SecretStr
 
-from src.accounts.security.passwords import hash_password, verify_password
-from src.accounts.security.tokens import TokenService, hash_refresh_token
-from src.accounts.settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
-from src.config import Environment
-from src.utils.errors import UnauthorizedError
+from src.app.account_settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
+from src.app.login import TokenService, hash_password, hash_refresh_token, verify_password
+from src.common.config import Environment
+from src.common.errors import UnauthorizedError
 
 
 async def test_password_round_trip_and_unknown_user():

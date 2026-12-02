@@ -9,10 +9,10 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import update
 
-from src.config import RetentionSettings
-from src.db.repository import utcnow
-from src.documents.repositories.document_repository import DocumentRepository, documents
-from src.documents.services.retention import apply_retention
+from src.app.db import utcnow
+from src.app.document_tables import DocumentRepository, documents
+from src.app.upload import apply_retention
+from src.common.config import RetentionSettings
 from tests.factories import make_pdf
 from tests.fakes import FakeEngine
 from tests.integration.conftest import ROOT, _url, create, engines, row

@@ -19,7 +19,7 @@ from typing import Any, Protocol, get_args
 
 from pydantic import BaseModel
 
-from src.config import Settings
+from src.common.config import Settings
 from src.extraction.models.invoice import InvoiceExtraction, LineItem
 from src.extraction.models.outcome import EngineRequest, ExtractionOutcome
 
@@ -145,11 +145,11 @@ def get_extractor(doc_type: str, settings: Settings) -> Extractor:
     key = (doc_type, id(settings))
     if key not in _BUILT:
         if settings.engine.remote:
-            from src.extraction.remote import RemoteExtractor
+            from src.app.engine_client import RemoteExtractor
 
             _BUILT[key] = RemoteExtractor(settings.engine)
         else:
-            from src.extraction.extraction import build_invoice_extractor
+            from src.extraction.extract import build_invoice_extractor
 
             _BUILT[key] = build_invoice_extractor(settings)
     return _BUILT[key]
