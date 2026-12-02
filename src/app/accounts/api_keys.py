@@ -21,11 +21,11 @@ import secrets
 import string
 from dataclasses import dataclass
 
-from src.app.account_tables import ApiKeyRepository
-from src.app.db import Document
-from src.app.members import Caller, require_role
-from src.app.response_models import ApiKeyInfo, CreatedApiKeyResponse
-from src.app.roles import Role
+from src.app.accounts.members import Caller, require_role
+from src.app.accounts.models import ApiKeyInfo, CreatedApiKeyResponse
+from src.app.accounts.roles import Role
+from src.app.accounts.tables import ApiKeyRepository
+from src.app.core.db import Document
 from src.common.errors import ConflictError, NotFoundError
 
 # ---- api keys ------------------------------------------------------------------

@@ -42,8 +42,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from src.app.db import NAMING, Document, Repository, new_id, only, utcnow
-from src.app.roles import AccountStatus
+from src.app.accounts.roles import AccountStatus
+from src.app.core.db import NAMING, Document, Repository, new_id, only, utcnow
 
 # ---- tables --------------------------------------------------------------------
 

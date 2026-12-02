@@ -145,7 +145,7 @@ def get_extractor(doc_type: str, settings: Settings) -> Extractor:
     key = (doc_type, id(settings))
     if key not in _BUILT:
         if settings.engine.remote:
-            from src.app.engine_client import RemoteExtractor
+            from src.app.core.engine_client import RemoteExtractor
 
             _BUILT[key] = RemoteExtractor(settings.engine)
         else:

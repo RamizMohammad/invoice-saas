@@ -1,5 +1,5 @@
 """
-arq worker entry point:  arq src.app.jobs.WorkerSettings
+arq worker entry point:  arq src.app.core.jobs.WorkerSettings
 
 The worker opens the same Resources as the API. Each job runs inside its own
 RequestContext, so log lines from a job carry req=/fn= exactly like
@@ -22,11 +22,11 @@ from typing import Any, ClassVar  # noqa: E402
 
 from arq import cron  # noqa: E402
 
-from src.app.connections import Resources  # noqa: E402
-from src.app.document_tables import DocumentRepository  # noqa: E402
-from src.app.queue import arq_redis_settings  # noqa: E402
-from src.app.results import build_extraction_service  # noqa: E402
-from src.app.upload import apply_retention  # noqa: E402
+from src.app.core.connections import Resources  # noqa: E402
+from src.app.core.queue import arq_redis_settings  # noqa: E402
+from src.app.documents.results import build_extraction_service  # noqa: E402
+from src.app.documents.tables import DocumentRepository  # noqa: E402
+from src.app.documents.upload import apply_retention  # noqa: E402
 from src.common.config import get_settings  # noqa: E402
 from src.common.context import RequestContext  # noqa: E402
 from src.common.memory import release_memory  # noqa: E402

@@ -41,7 +41,7 @@ import httpx2
 from sqlalchemy import BigInteger, Column, DateTime, String, Table, delete, select
 from sqlalchemy.dialects.postgresql import insert
 
-from src.app.db import Database, metadata, utcnow
+from src.app.core.db import Database, metadata, utcnow
 from src.common.config import StorageBackendKind, StorageSettings
 
 # ---- base ----------------------------------------------------------------------
@@ -300,12 +300,12 @@ class PixelVaultStorage(StorageBackend):
 
 def build_storage(settings: StorageSettings, database: Database | None = None) -> StorageBackend:
     if settings.backend is StorageBackendKind.PIXELVAULT:
-        from src.app.storage import PixelVaultStorage
+        from src.app.core.storage import PixelVaultStorage
 
         if database is None:
             raise ValueError("The pixelvault backend keeps its key map in the database; pass the Database")
         return PixelVaultStorage(settings, database)
 
-    from src.app.storage import LocalStorage
+    from src.app.core.storage import LocalStorage
 
     return LocalStorage(settings.local_root)

@@ -29,7 +29,7 @@ import os
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-from src.app.storage import StorageBackend
+from src.app.core.storage import StorageBackend
 
 MAGIC = b"EPX1"
 

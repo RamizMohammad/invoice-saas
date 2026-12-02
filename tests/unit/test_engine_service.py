@@ -5,7 +5,7 @@ from __future__ import annotations
 import httpx2
 import pytest
 
-from src.app.engine_client import RemoteExtractor
+from src.app.core.engine_client import RemoteExtractor
 from src.common.config import EngineServiceSettings, Settings
 from src.extraction.doc_types import configured_engine_names, get_extractor, override_extractor
 from src.extraction.extract import InvoiceExtractor

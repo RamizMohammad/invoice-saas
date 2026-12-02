@@ -100,7 +100,7 @@ class StorageSettings(BaseModel):
     # LOCAL backend: directory that holds objects.
     local_root: str = "./var/storage"
     # PIXELVAULT backend (github.com/RamizMohammad/PixelVault): files go to its /files API and the
-    # key -> file_id map lives in the storage_objects table. See src/app/storage.py.
+    # key -> file_id map lives in the storage_objects table. See src/app/core/storage.py.
     pixelvault_url: str | None = None
     pixelvault_user_id: str = "bear-docs"
     pixelvault_timeout_seconds: float = 60.0

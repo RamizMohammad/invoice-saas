@@ -3,8 +3,8 @@ from __future__ import annotations
 import pytest
 from pydantic import SecretStr
 
-from src.app.account_settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
-from src.app.login import TokenService, hash_password, hash_refresh_token, verify_password
+from src.app.accounts.login import TokenService, hash_password, hash_refresh_token, verify_password
+from src.app.accounts.settings import AccountsAppSettings, AccountsSettings, AuthSettings, ExtractionServiceSettings
 from src.common.config import Environment
 from src.common.errors import UnauthorizedError
 

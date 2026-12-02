@@ -78,7 +78,7 @@ def test_logout_revokes_the_refresh_token(accounts):
 
 def test_login_is_rate_limited_per_ip(accounts, monkeypatch):
     # Pin the clock so the attempts cannot straddle two one-minute windows.
-    monkeypatch.setattr("src.app.login.time.time", lambda: 1_800_000_010.0)
+    monkeypatch.setattr("src.app.accounts.login.time.time", lambda: 1_800_000_010.0)
     limit = accounts.app.state.resources.settings.rate_limit.auth_requests_per_minute
     body = {"email": "nobody@example.com", "password": "wrong-password"}
     codes = [accounts.post("/api/auth/login", json=body).status_code for _ in range(limit + 1)]

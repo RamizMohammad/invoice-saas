@@ -24,12 +24,12 @@ import hashlib
 import logging
 from typing import Any
 
-from src.app.account_tables import OwnedExtractionRepository
-from src.app.db import Document, DuplicateError
-from src.app.documents_client import ExtractionClient, ExtractionServiceError
-from src.app.members import Caller, require_role
-from src.app.roles import Role
-from src.app.usage import UsageService
+from src.app.accounts.members import Caller, require_role
+from src.app.accounts.roles import Role
+from src.app.accounts.tables import OwnedExtractionRepository
+from src.app.accounts.usage import UsageService
+from src.app.core.db import Document, DuplicateError
+from src.app.documents.client import ExtractionClient, ExtractionServiceError
 from src.common.errors import BadRequestError, NotFoundError
 
 logger = logging.getLogger(__name__)

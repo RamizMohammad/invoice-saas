@@ -15,7 +15,7 @@ from tests.integration.conftest import REDIS, _database_from, _database_settings
 def test_upload_is_extracted_by_the_in_process_worker(tmp_path, extraction_template, accounts_template):
     from fastapi.testclient import TestClient
 
-    from src.app.account_settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
+    from src.app.accounts.settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
     from src.app.main import DOCUMENTS_BASE_URL, create_app
 
     with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:

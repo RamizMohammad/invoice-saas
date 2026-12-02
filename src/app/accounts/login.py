@@ -42,12 +42,11 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from redis.asyncio import Redis
 
-from src.app.account_settings import AuthSettings
-from src.app.account_tables import AccountRepository, RefreshTokenRepository, UserRepository
-from src.app.db import Document, DuplicateError, utcnow
-from src.app.request_models import LoginRequest, SignupRequest
-from src.app.response_models import TokenResponse
-from src.app.roles import AccountStatus, Role
+from src.app.accounts.models import LoginRequest, SignupRequest, TokenResponse
+from src.app.accounts.roles import AccountStatus, Role
+from src.app.accounts.settings import AuthSettings
+from src.app.accounts.tables import AccountRepository, RefreshTokenRepository, UserRepository
+from src.app.core.db import Document, DuplicateError, utcnow
 from src.common.context import RequestContext
 from src.common.errors import BadRequestError, ConflictError, ForbiddenError, RateLimitedError, UnauthorizedError
 

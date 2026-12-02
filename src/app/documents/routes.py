@@ -1,5 +1,5 @@
 """
-Every route of the extraction API (FastAPI). Wired up in src/app/documents_api.py.
+Every route of the extraction API (FastAPI). Wired up in src/app/documents/api.py.
 
     GET    /health                      dependency health, no API key
     POST   /v1/extractions              upload a file (+ doc_type) and start extracting it -> 202
@@ -26,10 +26,9 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from pydantic import BaseModel
 
-from src.app.connections import Resources, get_resources
-from src.app.db import Document
-from src.app.document_status import DocumentStatus
-from src.app.results import (
+from src.app.core.connections import Resources, get_resources
+from src.app.core.db import Document
+from src.app.documents.results import (
     MEDIA_TYPES,
     CorrectionRequest,
     ExportFormat,
@@ -40,7 +39,8 @@ from src.app.results import (
     build_extraction_service,
     document_statuses,
 )
-from src.app.upload import DocumentService
+from src.app.documents.status import DocumentStatus
+from src.app.documents.upload import DocumentService
 from src.common.errors import BadRequestError, UnauthorizedError
 from src.common.health import HealthService, HealthStatus
 from src.extraction.doc_types import document_types, registered_doc_types

@@ -14,7 +14,7 @@ It runs as three containers, plus Postgres, Redis and PixelVault:
                           └─► Postgres, Redis, PixelVault
 ```
 
-- **app** (`src/app/main.py`) is everything customer-facing, in one process: the customer API (`src/app/customer_api.py`), the documents API (`src/app/documents_api.py`, mounted in memory) and the job worker. It is the only container with a public port and the only one that touches PixelVault and the databases.
+- **app** (`src/app/main.py`) is everything customer-facing, in one process: the customer API (`src/app/accounts/api.py`), the documents API (`src/app/documents/api.py`, mounted in memory) and the job worker. It is the only container with a public port and the only one that touches PixelVault and the databases.
 - **extraction** (`src/extraction/main.py`) chooses the engine and returns the result. It gets the file bytes from the app with `X-Engine-Key`, holds no data and has no public port.
 - **lightocr** (`services/lightocr`) only reads text off pages. Only extraction calls it.
 
@@ -42,7 +42,7 @@ curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
 curl -H "X-API-Key: $API_KEY" http://localhost:8001/v1/extractions/doc_...     # poll until completed or failed
 ```
 
-- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/app/results.py`.
+- **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/app/documents/results.py`.
 - **No double work.** The same file again returns the existing extraction (200) without extracting it again; a failed one is re-queued. `dedupe=false` opts out: the upload is always a new extraction and is never matched later (the accounts app uses this so two accounts never share one).
 - **Results are polled.** Clients call `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
 - **API key.** One static key in `API__KEY`, sent as `X-API-Key`. See [Security and operations](#security-and-operations).
@@ -150,7 +150,7 @@ alembic -n extraction upgrade head     # documents, extractions, storage_objects
 alembic -n accounts upgrade head       # accounts, users, refresh_tokens
 ```
 
-The apps never create tables on startup; run the migrations first (Compose does it in its `migrate` service). Tables are declared next to their repository (for example `src/app/document_tables.py`). After changing one, generate a migration with `alembic -n extraction revision --autogenerate -m "..."`, review it, and commit it. A test fails if the tables in code and the migrations drift apart.
+The apps never create tables on startup; run the migrations first (Compose does it in its `migrate` service). Tables are declared next to their repository (for example `src/app/documents/tables.py`). After changing one, generate a migration with `alembic -n extraction revision --autogenerate -m "..."`, review it, and commit it. A test fails if the tables in code and the migrations drift apart.
 
 Repositories return plain dicts, so services never see SQL. Ids are prefixed and time-ordered (`doc_019ac…`), and list endpoints page by id. Results, fields and corrections are `JSONB` columns.
 
@@ -191,7 +191,7 @@ ENGINE__URL=http://localhost:8002 uvicorn src.app.main:app --reload --port 8001
 
 ## Storage
 
-Files are stored through `StorageBackend` (`src/app/storage.py`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
+Files are stored through `StorageBackend` (`src/app/core/storage.py`) under keys like `documents/<id>/original.pdf`. Pick the backend with `STORAGE__BACKEND`:
 
 - **`pixelvault`** (docker compose default): [PixelVault](https://github.com/RamizMohammad/PixelVault)'s `/files` API. PixelVault names files itself, so the key → `file_id` map lives in the `storage_objects` table of the extraction database. Every file is uploaded under one PixelVault user, `STORAGE__PIXELVAULT_USER_ID` (default `bear-docs`). Deleting a document deletes its PixelVault file; a file already gone from PixelVault counts as deleted.
 - **`local`**: a directory, for development and single-server setups.
@@ -249,34 +249,32 @@ python scripts/loadtest.py --base-url http://localhost:8001 --docs 200 --concurr
 src/
   app/                   container 1, everything customers use (the only public one)
     main.py              starts it: customer API + documents API (in memory) + job worker
-    customer_api.py      the customer-facing FastAPI app (/api for the web panel, /v1 for API keys)
-    account_routes.py    every customer route: signup/login, members, API keys, usage, billing, extractions
-    auth_checks.py       who is calling: a logged-in user (Bearer token) or an API key
-    login.py             signup, login, passwords, tokens, rate limit
-    members.py           team members
-    roles.py             member roles and account statuses
-    api_keys.py          customer API keys
-    billing.py           Razorpay plans, checkout and webhooks
-    usage.py             monthly document limits
-    customer_results.py  an account's own extractions (checks ownership, then asks the documents API)
-    documents_client.py  HTTP client for the documents API
-    documents_api.py     the internal documents API (FastAPI app)
-    documents_routes.py  its routes: /health, /v1/extractions, /v1/doc-types
-    upload.py            upload checks, duplicate check, delete, retention
-    document_status.py   document statuses and allowed moves
-    results.py           get, edit, export results; queue and run a job
-    jobs.py              background worker (arq): sends each file to the extraction container
-    queue.py             the Redis job queue
-    engine_client.py     HTTP client for the extraction container
-    account_tables.py    accounts database: every table and its queries
-    document_tables.py   documents database: documents and extractions tables and their queries
-    all_tables.py        documents database tables, for migrations
-    db.py                Postgres connection, shared query helpers, migration runner
-    storage.py           file storage: PixelVault or a local folder
-    connections.py       opens and closes every connection (Postgres, Redis, storage, clients)
-    account_settings.py  settings of the customer side (ACCOUNTS_*)
-    request_models.py    request bodies
-    response_models.py   response bodies
+    accounts/            who you are and what you may do
+      api.py             the customer FastAPI app (/api for the web panel, /v1 for API keys)
+      routes.py          every customer route: signup/login, members, API keys, usage, billing, extractions
+      auth.py            who is calling: a logged-in user (Bearer token) or an API key
+      login.py           signup, login, passwords, tokens, rate limit
+      members.py, roles.py   team members and their roles
+      api_keys.py        customer API keys
+      billing.py         Razorpay plans, checkout and webhooks
+      usage.py           monthly document limits
+      my_documents.py    an account's own documents (checks ownership, then asks documents/)
+      tables.py          accounts database: every table and its queries
+      settings.py        settings of the customer side (ACCOUNTS_*)
+      models.py          request and response bodies
+    documents/           each uploaded invoice, start to finish (reading it is extraction's job)
+      api.py, routes.py  upload, status, result, edit, export, delete
+      upload.py          file checks, duplicate check, delete, retention
+      status.py          queued, processing, completed, failed, and the allowed moves
+      results.py         saves results, applies edits, exports JSON / CSV / XLSX, queues and runs a job
+      tables.py          documents database: documents and extractions tables (migrations read it)
+      client.py          how accounts/ calls these routes
+    core/                plumbing
+      db.py              Postgres connection, shared query helpers, migration runner
+      storage.py         file storage: PixelVault or a local folder
+      queue.py, jobs.py  Redis job queue and the background worker
+      engine_client.py   HTTP client for the extraction container
+      connections.py     opens and closes every connection
   extraction/            container 2, reads invoices (private)
     main.py              starts it: POST /v1/extract, GET /health
     extract.py           the flow: light-ocr + rules first, Gemini when they fall short; QR scan; then utils/fix_invoice.py
@@ -316,7 +314,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-The customer side of the app container (accounts, members, keys, usage, billing in `src/app/`) has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app/main.py`) or over the network when run on its own (`uvicorn src.app.customer_api:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
+The customer side of the app container (accounts, members, keys, usage, billing in `src/app/`) has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app/main.py`) or over the network when run on its own (`uvicorn src.app.accounts.api:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |

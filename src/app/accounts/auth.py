@@ -16,7 +16,13 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 
-from src.app.account_tables import (
+from src.app.accounts.api_keys import ApiKeyService, parse_prefix, verify_api_key
+from src.app.accounts.billing import BillingService
+from src.app.accounts.login import AuthService, RateLimiter, TokenService
+from src.app.accounts.members import Caller, MemberService
+from src.app.accounts.my_documents import ExtractionAccessService
+from src.app.accounts.roles import AccountStatus
+from src.app.accounts.tables import (
     AccountRepository,
     ApiKeyRepository,
     BillingEventRepository,
@@ -25,15 +31,9 @@ from src.app.account_tables import (
     UsageRepository,
     UserRepository,
 )
-from src.app.api_keys import ApiKeyService, parse_prefix, verify_api_key
-from src.app.billing import BillingService
-from src.app.connections import AccountsResources, get_accounts_resources
-from src.app.customer_results import ExtractionAccessService
-from src.app.db import utcnow
-from src.app.login import AuthService, RateLimiter, TokenService
-from src.app.members import Caller, MemberService
-from src.app.roles import AccountStatus
-from src.app.usage import UsageService
+from src.app.accounts.usage import UsageService
+from src.app.core.connections import AccountsResources, get_accounts_resources
+from src.app.core.db import utcnow
 from src.common.errors import ForbiddenError, UnauthorizedError
 
 _bearer = HTTPBearer(auto_error=False)

@@ -52,7 +52,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends, File, Form, Header, Query, Request, Response, UploadFile, status
 from fastapi.responses import JSONResponse
 
-from src.app.auth_checks import (
+from src.app.accounts.auth import (
     ApiKeyServiceDep,
     AuthServiceDep,
     BillingServiceDep,
@@ -63,29 +63,27 @@ from src.app.auth_checks import (
     UsageServiceDep,
     limit_auth_attempts,
 )
-from src.app.documents_routes import CheckResponse, HealthResponse
-from src.app.members import Caller
-from src.app.request_models import (
+from src.app.accounts.members import Caller
+from src.app.accounts.models import (
     AddMemberRequest,
-    ChangeRoleRequest,
-    CreateApiKeyRequest,
-    LoginRequest,
-    RefreshRequest,
-    SignupRequest,
-    UpgradeRequest,
-    VerifyPaymentRequest,
-)
-from src.app.response_models import (
     ApiKeyListResponse,
     BillingInfo,
+    ChangeRoleRequest,
+    CreateApiKeyRequest,
     CreatedApiKeyResponse,
+    LoginRequest,
     MemberListResponse,
     MeResponse,
+    RefreshRequest,
+    SignupRequest,
     SubscriptionCheckout,
     TokenResponse,
+    UpgradeRequest,
     UsageResponse,
     UserInfo,
+    VerifyPaymentRequest,
 )
+from src.app.documents.routes import CheckResponse, HealthResponse
 from src.common.errors import PayloadTooLargeError
 from src.common.health import HealthService, HealthStatus
 from src.extraction.utils.products import parse_products

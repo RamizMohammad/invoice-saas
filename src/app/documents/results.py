@@ -62,13 +62,13 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from src.app.connections import Resources
-from src.app.db import Document, utcnow
-from src.app.document_status import DocumentStatus
-from src.app.document_tables import DocumentRepository, ExtractionDB
-from src.app.queue import JobQueue
-from src.app.storage import ObjectNotFoundError, StorageBackend
-from src.app.upload import DocumentService
+from src.app.core.connections import Resources
+from src.app.core.db import Document, utcnow
+from src.app.core.queue import JobQueue
+from src.app.core.storage import ObjectNotFoundError, StorageBackend
+from src.app.documents.status import DocumentStatus
+from src.app.documents.tables import DocumentRepository, ExtractionDB
+from src.app.documents.upload import DocumentService
 from src.common.context import RequestContext
 from src.common.errors import BadRequestError, ConflictError, NotFoundError, ServiceUnavailableError, UnprocessableError
 from src.extraction.doc_types import (

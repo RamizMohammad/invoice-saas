@@ -68,14 +68,14 @@ class FakeRazorpay:
 def billing(accounts_template) -> Iterator[tuple[TestClient, FakeRazorpay]]:
     import httpx2
 
-    from src.app.account_settings import (
+    from src.app.accounts.api import create_app
+    from src.app.accounts.settings import (
         AccountsAppSettings,
         AccountsDatabaseSettings,
         AccountsSettings,
         RazorpaySettings,
     )
-    from src.app.connections import AccountsResources
-    from src.app.customer_api import create_app
+    from src.app.core.connections import AccountsResources
 
     fake = FakeRazorpay()
     with _database_from(accounts_template) as name:

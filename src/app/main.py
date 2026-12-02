@@ -5,7 +5,7 @@ The app container: everything customer-facing, in one process.
 
     accounts app        public API: /api (the web panel on Vercel) and /v1 (API keys),
                         signup, members, keys, usage, payments
-    documents API       mounted in-process (src/app/documents_api.py): uploads to and downloads from
+    documents API       mounted in-process (src/app/documents/api.py): uploads to and downloads from
                         PixelVault, extraction records, corrections, exports
     job worker          arq, in this process: takes each queued document from PixelVault
                         and sends it to the extraction container (ENGINE__URL)
@@ -15,7 +15,7 @@ in-memory ASGI transport, so nothing crosses the network between the two. The
 worker shares the documents API's database pool and storage client.
 
 APP__RUN_WORKER=false runs the API alone (scale workers as separate processes with
-`arq src.app.jobs.WorkerSettings`).
+`arq src.app.core.jobs.WorkerSettings`).
 """
 
 from __future__ import annotations
@@ -34,10 +34,10 @@ import httpx2  # noqa: E402
 from arq.worker import Worker  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 
-from src.app.account_settings import AccountsSettings, get_accounts_settings  # noqa: E402
-from src.app.connections import AccountsResources, Resources  # noqa: E402
-from src.app.customer_api import create_app as create_accounts_app  # noqa: E402
-from src.app.documents_api import create_app as create_documents_app  # noqa: E402
+from src.app.accounts.api import create_app as create_accounts_app  # noqa: E402
+from src.app.accounts.settings import AccountsSettings, get_accounts_settings  # noqa: E402
+from src.app.core.connections import AccountsResources, Resources  # noqa: E402
+from src.app.documents.api import create_app as create_documents_app  # noqa: E402
 from src.common.config import Settings, get_settings  # noqa: E402
 
 logger = logging.getLogger(__name__)
@@ -45,8 +45,8 @@ DOCUMENTS_BASE_URL = "http://documents.internal"
 
 
 def _worker(settings: Settings, resources: Resources) -> Worker:
-    from src.app.jobs import WorkerSettings
-    from src.app.queue import arq_redis_settings
+    from src.app.core.jobs import WorkerSettings
+    from src.app.core.queue import arq_redis_settings
 
     return Worker(
         functions=WorkerSettings.functions,

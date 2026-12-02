@@ -32,8 +32,9 @@ from sqlalchemy import (
 from sqlalchemy import update as sql_update
 from sqlalchemy.dialects.postgresql import JSONB
 
-from src.app.db import Document, Repository, json_dumps, metadata, new_id, utcnow
-from src.app.document_status import DocumentStatus, allowed_sources
+from src.app.core import storage  # noqa: F401  adds the storage_objects table, for migrations
+from src.app.core.db import Document, Repository, json_dumps, metadata, new_id, utcnow
+from src.app.documents.status import DocumentStatus, allowed_sources
 
 # ---- document ------------------------------------------------------------------
 

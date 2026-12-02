@@ -4,7 +4,7 @@ import logging
 
 import pytest
 
-from src.app.storage import LocalStorage
+from src.app.core.storage import LocalStorage
 from src.common.crypto import Cipher, DecryptionError, EncryptedStorage, generate_key
 from src.common.redaction import RedactionFilter, redact
 

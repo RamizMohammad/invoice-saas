@@ -8,7 +8,7 @@ import uuid
 import httpx2
 import pytest
 
-from src.app.storage import ObjectNotFoundError, PixelVaultError, PixelVaultStorage
+from src.app.core.storage import ObjectNotFoundError, PixelVaultError, PixelVaultStorage
 from src.common.config import Settings, StorageBackendKind, StorageSettings
 from src.common.crypto import Cipher, EncryptedStorage, generate_key
 from tests.factories import make_pdf

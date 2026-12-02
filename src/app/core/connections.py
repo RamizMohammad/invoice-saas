@@ -19,12 +19,12 @@ import httpx2
 from fastapi import Request
 from redis.asyncio import Redis
 
-from src.app.account_settings import AccountsSettings
-from src.app.billing import RazorpayClient
-from src.app.db import Database
-from src.app.documents_client import ExtractionClient
-from src.app.queue import JobQueue
-from src.app.storage import StorageBackend, build_storage
+from src.app.accounts.billing import RazorpayClient
+from src.app.accounts.settings import AccountsSettings
+from src.app.core.db import Database
+from src.app.core.queue import JobQueue
+from src.app.core.storage import StorageBackend, build_storage
+from src.app.documents.client import ExtractionClient
 from src.common.config import Settings
 from src.common.crypto import Cipher, EncryptedStorage
 

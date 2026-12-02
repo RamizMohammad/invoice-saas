@@ -19,8 +19,8 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import Depends, FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.app.connections import Resources  # noqa: E402
-from src.app.documents_routes import health_router, require_api_key, router  # noqa: E402
+from src.app.core.connections import Resources  # noqa: E402
+from src.app.documents.routes import health_router, require_api_key, router  # noqa: E402
 from src.common.config import Settings, get_settings  # noqa: E402
 from src.common.context import RequestContextMiddleware  # noqa: E402
 from src.common.errors import register_exception_handlers  # noqa: E402

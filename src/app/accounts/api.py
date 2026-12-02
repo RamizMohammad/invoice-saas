@@ -2,7 +2,7 @@
 Accounts app entry point, served on its own:
 
     alembic -n accounts upgrade head
-    uvicorn src.app.customer_api:app --port 8001
+    uvicorn src.app.accounts.api:app --port 8001
 """
 
 from __future__ import annotations
@@ -18,16 +18,16 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
-from src.app.account_routes import (  # noqa: E402
+from src.app.accounts.auth import get_api_key_caller, get_caller  # noqa: E402
+from src.app.accounts.routes import (  # noqa: E402
     account_router,
     auth_router,
     billing_router,
     build_router,
 )
-from src.app.account_routes import router as health_router  # noqa: E402
-from src.app.account_settings import AccountsSettings, get_accounts_settings  # noqa: E402
-from src.app.auth_checks import get_api_key_caller, get_caller  # noqa: E402
-from src.app.connections import AccountsResources  # noqa: E402
+from src.app.accounts.routes import router as health_router  # noqa: E402
+from src.app.accounts.settings import AccountsSettings, get_accounts_settings  # noqa: E402
+from src.app.core.connections import AccountsResources  # noqa: E402
 from src.common.context import RequestContextMiddleware  # noqa: E402
 from src.common.errors import register_exception_handlers  # noqa: E402
 

@@ -36,10 +36,10 @@ import filetype
 import pymupdf
 from fastapi import UploadFile
 
-from src.app.db import Document, DuplicateError, utcnow
-from src.app.document_status import DocumentStatus
-from src.app.document_tables import DocumentRepository
-from src.app.storage import StorageBackend, object_key
+from src.app.core.db import Document, DuplicateError, utcnow
+from src.app.core.storage import StorageBackend, object_key
+from src.app.documents.status import DocumentStatus
+from src.app.documents.tables import DocumentRepository
 from src.common.config import RetentionSettings, UploadSettings
 from src.common.context import RequestContext
 from src.common.errors import AppError, BadRequestError, NotFoundError, PayloadTooLargeError

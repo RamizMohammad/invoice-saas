@@ -82,7 +82,7 @@ jobs:
       - name: Build image
         run: docker build -f docker/Dockerfile -t extraction-platform:${{ github.sha }} .
       - name: Smoke test the image
-        run: docker run --rm extraction-platform:${{ github.sha }} python -c "import src.app.documents_api, src.app.jobs, src.app.customer_api"
+        run: docker run --rm extraction-platform:${{ github.sha }} python -c "import src.app.documents.api, src.app.core.jobs, src.app.accounts.api"
       - name: Build the light-ocr sidecar
         run: docker build -t bear-docs-lightocr:${{ github.sha }} services/lightocr
       - name: Build the web panel

@@ -13,13 +13,12 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass
 
-from src.app.account_settings import AuthSettings
-from src.app.account_tables import AccountRepository, RefreshTokenRepository, UserRepository
-from src.app.db import Document, DuplicateError
-from src.app.login import EMAIL_TAKEN, check_password_length, hash_password
-from src.app.request_models import AddMemberRequest, ChangeRoleRequest
-from src.app.response_models import AccountInfo, MeResponse, UserInfo
-from src.app.roles import Role
+from src.app.accounts.login import EMAIL_TAKEN, check_password_length, hash_password
+from src.app.accounts.models import AccountInfo, AddMemberRequest, ChangeRoleRequest, MeResponse, UserInfo
+from src.app.accounts.roles import Role
+from src.app.accounts.settings import AuthSettings
+from src.app.accounts.tables import AccountRepository, RefreshTokenRepository, UserRepository
+from src.app.core.db import Document, DuplicateError
 from src.common.errors import BadRequestError, ConflictError, ForbiddenError, NotFoundError
 
 logger = logging.getLogger(__name__)

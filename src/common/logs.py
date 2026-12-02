@@ -100,7 +100,7 @@ def _component(name: str) -> str:
     Collapse a dotted logger name to the flow it belongs to.
 
     src.extraction.extract                      -> extraction
-    src.app.db                         -> common
+    src.app.core.db                         -> common
     uvicorn.access                                 -> uvicorn
     """
     parts = name.split(".")

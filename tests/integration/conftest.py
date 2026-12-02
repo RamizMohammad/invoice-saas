@@ -29,8 +29,8 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 from sqlalchemy import text
 
-from src.app.documents_api import create_app
-from src.app.results import build_extraction_service
+from src.app.documents.api import create_app
+from src.app.documents.results import build_extraction_service
 from src.common.config import (
     AppSettings,
     DatabaseSettings,
@@ -225,8 +225,8 @@ PASSWORD = "correct-horse-battery"
 
 @pytest.fixture
 def accounts(accounts_template) -> Iterator[TestClient]:
-    from src.app.account_settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
-    from src.app.customer_api import create_app as create_accounts_app
+    from src.app.accounts.api import create_app as create_accounts_app
+    from src.app.accounts.settings import AccountsAppSettings, AccountsDatabaseSettings, AccountsSettings
 
     with _database_from(accounts_template) as name:
         settings = AccountsSettings(
@@ -276,16 +276,16 @@ def platform(tmp_path, extraction_template, accounts_template) -> Iterator[TestC
     """
     import httpx2
 
-    from src.app.account_settings import (
+    from src.app.accounts.api import create_app as create_accounts_app
+    from src.app.accounts.settings import (
         AccountsAppSettings,
         AccountsDatabaseSettings,
         AccountsSettings,
         ExtractionServiceSettings,
         PlanSettings,
     )
-    from src.app.connections import AccountsResources
-    from src.app.customer_api import create_app as create_accounts_app
-    from src.app.documents_client import ExtractionClient
+    from src.app.core.connections import AccountsResources
+    from src.app.documents.client import ExtractionClient
     from src.common.config import ApiSettings
 
     with _database_from(extraction_template) as extraction_db, _database_from(accounts_template) as accounts_db:
@@ -327,6 +327,6 @@ def run_platform_worker(client, extraction_id: str):
 
 
 def set_plan(client, account_id: str, plan: str) -> None:
-    from src.app.account_tables import AccountRepository
+    from src.app.accounts.tables import AccountRepository
 
     client.portal.call(AccountRepository(client.app.state.resources.database).set_plan, account_id, plan)
