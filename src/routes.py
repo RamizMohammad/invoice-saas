@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import hmac
 import logging
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile, status
 from fastapi.responses import JSONResponse
@@ -31,6 +31,7 @@ from src.documents.models.document import DocumentStatus
 from src.documents.services.document_service import DocumentService
 from src.extraction.doc_types import document_types, registered_doc_types
 from src.extraction.models.public import PublicExtraction, PublicStatus, document_statuses
+from src.extraction.postprocess.products import parse_products
 from src.extraction.services.corrections import CorrectionRequest
 from src.extraction.services.export import MEDIA_TYPES, ExportFormat
 from src.extraction.services.extraction_service import ExtractionService
@@ -198,12 +199,13 @@ async def _create(
     data: bytes,
     filename: str | None,
     dedupe: bool,
+    options: dict[str, Any] | None = None,
 ) -> tuple[PublicExtraction, bool]:
     """Returns (resource, started). started is False for a duplicate already queued or extracted."""
     document, duplicate = await documents.upload(doc_type, data, filename, dedupe=dedupe)
     started = not duplicate or document["status"] in _START_FROM
     if started:
-        document, _, already = await extractions.request(document)
+        document, _, already = await extractions.request(document, options)
         started = not already
     logger.info("Extraction created | document=%s | duplicate=%s | started=%s", document["id"], duplicate, started)
     return await _resource(extractions, document), started
@@ -231,11 +233,16 @@ async def create_extraction(
     dedupe: Annotated[
         bool, Form(description="Return the existing extraction for an identical file (default). false: always new.")
     ] = True,
+    products: Annotated[
+        str | None,
+        Form(description="Optional JSON array of your PO/catalogue lines to match line items against (README)"),
+    ] = None,
 ) -> Response:
     _check_doc_type(doc_type)
+    options = {"products": parse_products(products)} if products else None
     data = await documents.read_capped(file)
 
-    return _json(*await _create(documents, extractions, doc_type, data, file.filename, dedupe))
+    return _json(*await _create(documents, extractions, doc_type, data, file.filename, dedupe, options))
 
 
 @router.get("/extractions", summary="List extractions, newest first")

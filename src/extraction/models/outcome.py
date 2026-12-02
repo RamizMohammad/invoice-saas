@@ -151,3 +151,51 @@ class ExtractionOutcome:
     error_message: str | None = None
     # Internal only: stored on the extraction record, never returned by the API.
     error_detail: str | None = None
+
+
+# --------------------------------------------------------------------------
+# Wire format between the app and the extraction container
+# --------------------------------------------------------------------------
+
+
+def outcome_to_dict(outcome: ExtractionOutcome) -> dict[str, Any]:
+    """ExtractionOutcome as JSON, sent by the extraction container (POST /v1/extract)."""
+    return {
+        "status": outcome.status.value,
+        "message": outcome.message,
+        "usage": asdict(outcome.usage),
+        "engine": outcome.engine,
+        "model_version": outcome.model_version,
+        "attempts": [attempt.to_dict() for attempt in outcome.attempts],
+        "result": outcome.result,
+        "fields": {path: value.model_dump(mode="json") for path, value in outcome.fields.items()},
+        "line_items": [
+            {key: value.model_dump(mode="json") for key, value in row.items()} for row in outcome.line_items
+        ],
+        "warnings": [warning.to_dict() for warning in outcome.warnings],
+        "error_code": outcome.error_code,
+        "error_message": outcome.error_message,
+        "error_detail": outcome.error_detail,
+    }
+
+
+def outcome_from_dict(data: dict[str, Any]) -> ExtractionOutcome:
+    """The inverse of outcome_to_dict, used by the app's RemoteExtractor."""
+    return ExtractionOutcome(
+        status=ExtractionStatus(data["status"]),
+        message=data.get("message") or "",
+        usage=Usage(**data.get("usage") or {"pages": 0}),
+        engine=data.get("engine"),
+        model_version=data.get("model_version"),
+        attempts=[EngineAttempt(**attempt) for attempt in data.get("attempts") or []],
+        result=data.get("result"),
+        fields={path: FieldValue.model_validate(value) for path, value in (data.get("fields") or {}).items()},
+        line_items=[
+            {key: FieldValue.model_validate(value) for key, value in row.items()}
+            for row in data.get("line_items") or []
+        ],
+        warnings=[Warning(**warning) for warning in data.get("warnings") or []],
+        error_code=data.get("error_code"),
+        error_message=data.get("error_message"),
+        error_detail=data.get("error_detail"),
+    )

@@ -5,7 +5,7 @@ routes are served twice, with different callers:
     /api/...  the dashboard, signed in with a Bearer token
     /v1/...   the customer API, with `X-API-Key: ep_...`
 
-    POST   /extractions              upload a file (+ doc_type) -> 202, or 200 for this account's copy
+    POST   /extractions              upload a file (+ doc_type, products) -> 202, or 200 for this account's copy
     GET    /extractions              this account's extractions, newest first
     GET    /extractions/{id}         status; the result once completed
     PATCH  /extractions/{id}/fields  correct fields
@@ -30,6 +30,7 @@ from fastapi.responses import JSONResponse
 from src.accounts.api.deps import ExtractionAccessDep, ResourcesDep, UsageServiceDep
 from src.accounts.models.responses import UsageResponse
 from src.accounts.services.member_service import Caller
+from src.extraction.postprocess.products import parse_products
 from src.utils.errors import PayloadTooLargeError
 
 _CHUNK = 1024 * 1024
@@ -63,7 +64,13 @@ def build_router(get_caller: Callable[..., Awaitable[Caller]]) -> APIRouter:
         resources: ResourcesDep,
         file: Annotated[UploadFile, File()],
         doc_type: Annotated[str, Form()] = "invoice",
+        products: Annotated[
+            str | None,
+            Form(description="Optional JSON array of PO/catalogue lines to match line items against"),
+        ] = None,
     ) -> JSONResponse:
+        if products:
+            parse_products(products)  # 400 before the upload counts against the plan
         data = await _read_capped(file, resources.settings.extraction.max_upload_mb)
         body, status_code = await service.upload(
             caller,
@@ -71,6 +78,7 @@ def build_router(get_caller: Callable[..., Awaitable[Caller]]) -> APIRouter:
             filename=file.filename,
             content_type=file.content_type or "application/octet-stream",
             data=data,
+            products=products,
         )
         return JSONResponse(body, status_code=status_code)
 

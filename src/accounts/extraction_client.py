@@ -56,14 +56,14 @@ class ExtractionClient:
         return response
 
     async def create(
-        self, *, doc_type: str, filename: str, content_type: str, data: bytes
+        self, *, doc_type: str, filename: str, content_type: str, data: bytes, products: str | None = None
     ) -> tuple[dict[str, Any], int]:
         """Always a new extraction (dedupe=false): ownership and duplicates are handled per account here."""
         response = await self._request(
             "POST",
             "/v1/extractions",
             files={"file": (filename, data, content_type)},
-            data={"doc_type": doc_type, "dedupe": "false"},
+            data={"doc_type": doc_type, "dedupe": "false", **({"products": products} if products else {})},
         )
         return response.json(), response.status_code
 

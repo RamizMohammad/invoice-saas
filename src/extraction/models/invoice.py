@@ -28,6 +28,8 @@ The shape follows the base InvoiceExtractionResponse with three kinds of change:
                   .isDigitalSigned        signature.is_digitally_signed
                   .isSigned / isStamped   signature.is_signed / is_stamped
                   .isStampedSigned        signature.is_signed_inside_stamp
+    invoice.ewaybill_details.*            invoice.ewaybill_details.*
+    fs_eway_info.*                        eway.* (None without an e-way bill page)
     fs_gst_info.scgst_mentioend           gst.cgst_sgst_mentioned
                .igst_mentioend            gst.igst_mentioned
                .gst_details.*.rate        gst.{cgst,sgst,igst}_rate
@@ -59,12 +61,31 @@ class TransportDetails(BaseModel):
     awb_number: str | None = None
 
 
+class EwayBillDetails(BaseModel):
+    ewaybill_number: str | None = None
+    ewaybill_date: str | None = Field(default=None, description="YYYY-MM-DD")
+
+
+class EwayBillInfo(BaseModel):
+    """From the e-way bill page, when the document has one."""
+
+    eway_bill_number: str | None = None
+    eway_bill_date: str | None = Field(default=None, description="YYYY-MM-DD")
+    document_number: str | None = None
+    supplier_gstin: str | None = None
+    recipient_gstin: str | None = None
+    dispatch_pincode: str | None = None
+    delivery_pincode: str | None = None
+    total_invoice_amount: float | None = None
+
+
 class InvoiceData(BaseModel):
     invoice_number: str | None = None
     invoice_date: str | None = Field(default=None, description="YYYY-MM-DD")
     invoice_total: float | None = None
     additional_charges: AdditionalCharges = Field(default_factory=AdditionalCharges)
     transport_details: TransportDetails = Field(default_factory=TransportDetails)
+    ewaybill_details: EwayBillDetails = Field(default_factory=EwayBillDetails)
 
 
 class Party(BaseModel):
@@ -115,6 +136,20 @@ class LineItem(BaseModel):
     igst_rate: float | None = None
 
 
+class MatchedLineItem(LineItem):
+    """A line item matched to the customer's product list (only when one was sent with the upload)."""
+
+    product_id: str | None = None
+    db_product_name: str | None = None
+    db_quantity: float | None = None
+    db_unit_price: float | None = None
+    db_unit: str | None = None
+    db_hsn_code: str | None = None
+    identified_through: str | None = Field(default=None, description="SpoItemID, MSN or Description")
+    match_status: bool = Field(default=False, description="Matched, and the quantities agree")
+    match_remark: str | None = None
+
+
 class InvoiceExtraction(BaseModel):
     gstin: str | None = Field(
         default=None, description="Supplier GSTIN from the invoice header, QR-verified if present"
@@ -129,8 +164,9 @@ class InvoiceExtraction(BaseModel):
     document_flags: DocumentFlags | None = None
     signature: SignatureInfo = Field(default_factory=SignatureInfo)
     gst: GstInfo | None = None
+    eway: EwayBillInfo | None = None
     extracted_item_count: int = 0
-    line_items: list[LineItem] = Field(default_factory=list)
+    line_items: list[LineItem | MatchedLineItem] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------
@@ -193,6 +229,23 @@ def gst_from_fs(block: dict | None) -> GstInfo | None:
         sgst_rate=rate("sgst"),
         igst_rate=rate("igst"),
     )
+
+
+def eway_from_fs(block: dict | None) -> EwayBillInfo | None:
+    if not block:
+        return None
+    info = EwayBillInfo(
+        eway_bill_number=text(block.get("eway_bill_number")),
+        eway_bill_date=text(block.get("eway_bill_date")),
+        document_number=text(block.get("document_number")),
+        supplier_gstin=(text(block.get("supplier_gstin")) or "").upper() or None,
+        recipient_gstin=(text(block.get("recipient_gstin")) or "").upper() or None,
+        dispatch_pincode=text(block.get("dispatch_pincode")),
+        delivery_pincode=text(block.get("delivery_pincode")),
+        total_invoice_amount=number(block.get("total_invoice_amount")) or None,
+    )
+    # A document without an e-way bill page comes back all empty: report no section at all.
+    return info if any(v is not None for v in info.model_dump().values()) else None
 
 
 def line_items_from_block(block: dict | None) -> tuple[int, list[LineItem]]:

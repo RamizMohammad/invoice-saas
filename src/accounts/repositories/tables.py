@@ -17,6 +17,12 @@ accounts = Table(
     # Sets the monthly document limit (ACCOUNTS_PLANS__MONTHLY_DOCUMENTS).
     Column("plan", String(32), nullable=False, server_default=text("'free'")),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    # The Razorpay subscription behind a paid plan. `subscription_plan` is the plan it buys;
+    # `plan` changes to it once Razorpay reports the subscription active.
+    Column("subscription_id", String(40), unique=True),
+    Column("subscription_plan", String(32)),
+    Column("subscription_status", String(24)),
+    Column("subscription_current_end", DateTime(timezone=True)),
 )
 
 users = Table(
@@ -97,4 +103,14 @@ owned_extractions = Table(
     Index("ix_extractions_account_list", "account_id", text("id DESC")),
     # The same file uploaded twice in one account is one extraction.
     Index("uq_extractions_account_file", "account_id", "doc_type", "sha256", unique=True),
+)
+
+# Razorpay webhook events already applied (Razorpay retries, and may send one twice).
+billing_events = Table(
+    "billing_events",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("event", String(64), nullable=False),
+    Column("subscription_id", String(40)),
+    Column("created_at", DateTime(timezone=True), nullable=False),
 )

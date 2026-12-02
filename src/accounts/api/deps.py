@@ -19,6 +19,7 @@ from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBea
 from src.accounts.models.roles import AccountStatus
 from src.accounts.repositories.account_repository import AccountRepository
 from src.accounts.repositories.api_key_repository import ApiKeyRepository
+from src.accounts.repositories.billing_event_repository import BillingEventRepository
 from src.accounts.repositories.owned_extraction_repository import OwnedExtractionRepository
 from src.accounts.repositories.refresh_token_repository import RefreshTokenRepository
 from src.accounts.repositories.usage_repository import UsageRepository
@@ -29,6 +30,7 @@ from src.accounts.security.ratelimit import RateLimiter
 from src.accounts.security.tokens import TokenService
 from src.accounts.services.api_key_service import ApiKeyService
 from src.accounts.services.auth_service import AuthService
+from src.accounts.services.billing_service import BillingService
 from src.accounts.services.extraction_access import ExtractionAccessService
 from src.accounts.services.member_service import Caller, MemberService
 from src.accounts.services.usage_service import UsageService
@@ -71,6 +73,16 @@ def get_extraction_access(resources: ResourcesDep) -> ExtractionAccessService:
         owned=OwnedExtractionRepository(resources.database),
         client=resources.extraction,
         usage=get_usage_service(resources),
+    )
+
+
+def get_billing_service(resources: ResourcesDep) -> BillingService:
+    return BillingService(
+        settings=resources.settings.razorpay,
+        plans=resources.settings.plans,
+        accounts=AccountRepository(resources.database),
+        events=BillingEventRepository(resources.database),
+        client=resources.razorpay,
     )
 
 
@@ -142,4 +154,5 @@ CurrentCaller = Annotated[Caller, Depends(get_caller)]
 ApiKeyCaller = Annotated[Caller, Depends(get_api_key_caller)]
 UsageServiceDep = Annotated[UsageService, Depends(get_usage_service)]
 ApiKeyServiceDep = Annotated[ApiKeyService, Depends(get_api_key_service)]
+BillingServiceDep = Annotated[BillingService, Depends(get_billing_service)]
 ExtractionAccessDep = Annotated[ExtractionAccessService, Depends(get_extraction_access)]

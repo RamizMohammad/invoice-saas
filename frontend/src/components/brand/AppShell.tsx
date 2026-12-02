@@ -5,6 +5,7 @@ import {
   BookOpenText,
   FileStack,
   Gauge,
+  CreditCard,
   KeyRound,
   LogOut,
   Menu,
@@ -31,6 +32,7 @@ const NAV = [
   { to: "/developers", label: "Developers", icon: BookOpenText },
   { to: "/api-keys", label: "API keys", icon: KeyRound },
   { to: "/team", label: "Team", icon: Users },
+  { to: "/billing", label: "Billing", icon: CreditCard },
 ] as const;
 
 export const ME_KEY = ["me"] as const;

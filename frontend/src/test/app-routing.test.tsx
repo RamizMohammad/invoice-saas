@@ -22,11 +22,14 @@ describe("App routing", () => {
     ["/developers", "/developers"],
     ["/api-keys", "/api-keys"],
     ["/team", "/team"],
+    ["/billing", "/billing"],
   ])("matches %s", (path, routeId) => {
     expect(router.matchRoutes(path).at(-1)?.routeId).toBe(routeId);
   });
 
   it("falls back to not found for unknown pages", () => {
-    expect(router.matchRoutes("/billing").at(-1)?.routeId).toBe(rootRouteId);
+    expect(router.matchRoutes("/no-such-page").at(-1)?.routeId).toBe(
+      rootRouteId,
+    );
   });
 });

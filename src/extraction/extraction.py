@@ -1,8 +1,8 @@
 """
 Invoice extraction.
 
-    file ──► our model (services/lightocr)      three prompts, in parallel
-             └─ down? ──► Gemini                 the same three prompts
+    file ──► light-ocr + rules (src/extraction/rules/)   no AI call
+             └─ fails? ──► Gemini                        three prompts, in parallel
          ──► QR scan + PDF signature check        in parallel with the model
          ──► postprocess/invoice.py               QR corrections, GSTIN repair, dates, confidence
 
@@ -69,7 +69,7 @@ _REFERENCE_TZ = ZoneInfo("Asia/Kolkata")
 
 
 class JsonModel(Protocol):
-    """ModelClient (src/extraction/model_client.py) or GeminiClient (src/extraction/gemini.py)."""
+    """A model that answers a prompt with JSON: GeminiClient (src/extraction/gemini.py)."""
 
     model: str
 
@@ -273,7 +273,11 @@ class InvoiceExtractor:
             is_digital_signed = has_pdf_digital_signature(request.file_bytes, request.mime_type)
             _fill_usage(usage, engine_output)
             outcome = post_process(
-                engine_output, qr_results, is_digital_signed, default_confidence=self._default_confidence
+                engine_output,
+                qr_results,
+                is_digital_signed,
+                default_confidence=self._default_confidence,
+                products=request.options.get("products"),
             )
             outcome.usage = usage
             outcome.attempts = attempts
@@ -328,9 +332,9 @@ class InvoiceExtractor:
 def build_invoice_extractor(settings: Settings) -> InvoiceExtractor:
     engines: list[Engine] = []
     if settings.lightocr.enabled:
-        from src.extraction.model_client import ModelClient
+        from src.extraction.rules.engine import LightOcrRulesEngine
 
-        engines.append(InvoiceEngine("lightocr", ModelClient(settings.lightocr)))
+        engines.append(LightOcrRulesEngine(settings.lightocr))
     if settings.gemini.enabled:
         labels = gcp_labels(application=settings.app.name, environment=settings.app.environment, caller_app="invoice")
         engines.append(

@@ -50,3 +50,15 @@ class ChangeRoleRequest(_Strict):
 
 class CreateApiKeyRequest(_Strict):
     name: str = Field(min_length=1, max_length=80)
+
+
+class UpgradeRequest(_Strict):
+    plan: str = Field(min_length=1, max_length=32)
+
+
+class VerifyPaymentRequest(_Strict):
+    """The three values Razorpay Checkout hands to its success handler."""
+
+    razorpay_payment_id: str = Field(min_length=1, max_length=64)
+    razorpay_subscription_id: str = Field(min_length=1, max_length=64)
+    razorpay_signature: str = Field(min_length=1, max_length=128)

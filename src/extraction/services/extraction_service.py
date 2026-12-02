@@ -60,14 +60,14 @@ class ExtractionService:
     # API side
     # ------------------------------------------------------------------
 
-    async def request(self, document: Document) -> tuple[Document, str, bool]:
+    async def request(self, document: Document, options: dict[str, Any] | None = None) -> tuple[Document, str, bool]:
         """Queue an extraction of `document`. Returns (document, job_id, already_queued)."""
         doc_type, document_id = document["doc_type"], document["id"]
         RequestContext.set_function_type(f"{doc_type.upper()}-EXTRACT")
         if not self._engines_configured(doc_type):
             raise ServiceUnavailableError("No extraction engine is configured.")
 
-        record = await self._documents.queue_for_extraction(document_id, {})
+        record = await self._documents.queue_for_extraction(document_id, options or {})
         if record is None:
             existing = await self._documents.get(document_id)
             if existing is None:

@@ -1,18 +1,24 @@
-# Bear Docs stack: extraction API, accounts app, worker, light-ocr sidecar, PostgreSQL, Redis,
-# PixelVault (file storage) and the web panel. Idles under 1 GB of RAM (README, "Memory").
+# Bear Docs backend: three containers, plus PostgreSQL, Redis and PixelVault (file storage).
+#
+#   app          customer-facing: login, members, API keys, usage, Razorpay billing, uploads to and
+#                downloads from PixelVault, results and exports. The web panel (Vercel) and the
+#                customer API (/v1) call only this. Runs the job worker in-process.
+#   extraction   engine selection: light-ocr + rules first, Gemini vision only when the rules
+#                miss a key field. Private; the app sends it each document with ENGINE__KEY.
+#   lightocr     OCR only (PP-OCRv6 on CPU). Private; only extraction calls it.
+#
+# The web panel (frontend/) is deployed on Vercel and calls the app over HTTPS
+# (frontend/README.md). Idles under 1 GB of RAM (README, "Memory").
+#
 #   cp .env.example .env
 #   docker compose up --build
-#   curl localhost:8000/health          (extraction service)
-#   curl localhost:8001/health          (accounts app)
-#   open http://localhost:8080          (Bear Docs web panel, frontend/)
+#   curl localhost:8001/health          (app)
+#   cd frontend && VITE_API_URL=http://localhost:8001 bun run dev     (web panel, :8080)
 #
-# Credentials come from .env. Compose only points the apps at the containers'
-# host names.
+# Credentials come from .env. Compose only points the containers at each other.
 
 x-app-env: &app-env
-  APP__ENVIRONMENT: development
-  # The browser calls the API from the frontend's origin.
-  APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+  APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}
   DATABASE__HOST: postgres
   REDIS__HOST: redis
   # Files go to PixelVault. Point STORAGE__PIXELVAULT_URL at your own instance to use it instead
@@ -21,10 +27,6 @@ x-app-env: &app-env
   STORAGE__BACKEND: pixelvault
   STORAGE__PIXELVAULT_URL: ${STORAGE__PIXELVAULT_URL:-http://pixelvault:8006}
   LOG_LEVEL: INFO
-  # Our extraction model (services/lightocr). Gemini is the fallback when it is down.
-  LIGHTOCR__URL: http://lightocr:3000
-  # Small-server defaults: 2 concurrent jobs per worker (scale with more workers), glibc arenas capped.
-  WORKER__MAX_JOBS: ${WORKER__MAX_JOBS:-2}
   MALLOC_ARENA_MAX: "2"
 
 # One backend image for api, accounts, worker and migrate: built once, tagged once.
@@ -42,11 +44,6 @@ x-env-file: &env-file
   - path: .env
     required: false
 
-x-app-depends: &app-depends
-  migrate: { condition: service_completed_successfully }
-  redis: { condition: service_healthy }
-  pixelvault: { condition: service_healthy }
-
 services:
   # Applies both apps' migrations, then exits; the apps wait for it.
   migrate:
@@ -59,54 +56,53 @@ services:
     depends_on:
       postgres: { condition: service_healthy }
 
-  api:
+  app:
     <<: [*backend, *logging]
-    # The image's default command: uvicorn src.main:app on :8000.
-    env_file: *env-file
-    environment: *app-env
-    ports: ["8000:8000"]
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)"]
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-    depends_on: *app-depends
-    restart: unless-stopped
-
-  accounts:
-    <<: [*backend, *logging]
-    command: uvicorn src.accounts.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
+    command: uvicorn src.app_main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
     env_file: *env-file
     environment:
-      ACCOUNTS_APP__ENVIRONMENT: development
-      ACCOUNTS_APP__CORS_ORIGINS: '["http://localhost:8080","http://127.0.0.1:8080"]'
+      <<: *app-env
+      ACCOUNTS_APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}
+      # The web panel's origins: your Vercel domain(s) in production.
+      ACCOUNTS_APP__CORS_ORIGINS: ${ACCOUNTS_APP__CORS_ORIGINS:-["http://localhost:8080","http://127.0.0.1:8080"]}
       ACCOUNTS_DATABASE__HOST: postgres
       ACCOUNTS_REDIS__HOST: redis
-      ACCOUNTS_EXTRACTION__URL: http://api:8000
-      LOG_LEVEL: INFO
+      # Jobs go to the extraction container.
+      ENGINE__URL: http://extraction:8002
+      # Small-server default: 2 documents in flight (each waits on the extraction container).
+      WORKER__MAX_JOBS: ${WORKER__MAX_JOBS:-2}
     ports: ["8001:8001"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
       interval: 30s
       timeout: 5s
-      start_period: 20s
+      start_period: 30s
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
-      api: { condition: service_healthy }
+      pixelvault: { condition: service_healthy }
+      extraction: { condition: service_healthy }
     restart: unless-stopped
 
-  worker:
+  # Holds no data and touches no database: file bytes in, extraction result out.
+  extraction:
     <<: [*backend, *logging]
-    command: arq src.worker.WorkerSettings
+    command: uvicorn src.engine_main:app --host 0.0.0.0 --port 8002 --no-server-header
     env_file: *env-file
-    environment: *app-env
-    depends_on: *app-depends
-    restart: unless-stopped
+    environment:
+      APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}
+      LIGHTOCR__URL: http://lightocr:3000
+      LOG_LEVEL: INFO
+      MALLOC_ARENA_MAX: "2"
+    # No published port: only the app reaches it, over the compose network.
     healthcheck:
-      test: ["CMD", "arq", "--check", "src.worker.WorkerSettings"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=4)"]
       interval: 30s
       timeout: 5s
+      start_period: 20s
+    depends_on:
+      lightocr: { condition: service_started }
+    restart: unless-stopped
 
   # light-ocr sidecar: PP-OCRv6 on CPU. The model (~320 MB) loads on the first page and is
   # unloaded after IDLE_UNLOAD_SECONDS without work, so the sidecar idles at ~50 MB.
@@ -177,19 +173,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
-    restart: unless-stopped
-
-  # Frontend, built as a Node server (frontend/Dockerfile). The browser calls the accounts app
-  # directly, so VITE_API_URL is its host-facing address. For hot reload: cd frontend && npm run dev
-  frontend:
-    <<: *logging
-    build:
-      context: ./frontend
-      args:
-        VITE_API_URL: ${VITE_API_URL:-http://localhost:8001}
-    ports: ["8080:8080"]
-    depends_on:
-      accounts: { condition: service_healthy }
     restart: unless-stopped
 
 volumes:

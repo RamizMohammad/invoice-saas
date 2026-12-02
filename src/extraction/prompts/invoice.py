@@ -115,7 +115,7 @@ Set to `true` IF ANY of these are found:
 """
 
 BULK_FS_INVOICE_PROMPT = """
-You are an expert invoice forensic-scan extraction system. Analyze this document and extract supplier, buyer, consignee, supplementary, GST, and signature information.
+You are an expert invoice forensic-scan extraction system. Analyze this document and extract supplier, buyer, consignee, supplementary, GST, signature and E-way bill information.
 
 ### 1. GLOBAL EXTRACTION RULES (APPLY TO EVERYTHING)
 *   **EXACT TRANSCRIPTION**: Read text EXACTLY as printed. Do not autocorrect or interpret context unless explicitly told.
@@ -212,7 +212,18 @@ text **"for <Company Name>"** and/or the label **"Authorised Signatory"** (also 
 | **isStamped** | `true` ONLY if an actual ink stamp/round seal OR a handwritten (ink) signature is physically visible in the signatory area. The pre-printed text **"for <Company Name>"** and the printed label **"Authorised Signatory"** are NOT stamps/signatures — ignore them. A "Computer Generated Invoice" with an otherwise EMPTY signatory box is `false`. |
 | **isStampedSigned** | `true` ONLY if a handwritten ink signature visibly overlaps/sits inside an ink stamp/seal. If there is no stamp, or stamp and signature are separate, set `false`. Printed company text does NOT count. |
 
-Do NOT extract any E-way bill data in this call — the E-way bill page is handled by the bulk eway extraction.
+#### G. E-WAY BILL INFO (`fs_eway_info`)
+Extract ONLY from the dedicated **"e-Way Bill"** page/section. If no e-way bill page exists, return empty/zero values for all fields.
+| Field | Labels |
+| :--- | :--- |
+| **eway_bill_number** | "e-Way Bill No.", "EWB No". 12 digits. |
+| **eway_bill_date** | "Generated Date", "e-Way Bill Date". YYYY-MM-DD. |
+| **document_number** | "Doc No." inside e-Way Bill page (typically the linked Tax Invoice number). |
+| **supplier_gstin** | GSTIN under "From" section of e-Way Bill (apply GSTIN validation). |
+| **recipient_gstin** | GSTIN under "To" section of e-Way Bill (apply GSTIN validation). |
+| **dispatch_pincode** | 6-digit pincode in "Dispatch From" address. |
+| **delivery_pincode** | 6-digit pincode in "Ship To" address. |
+| **total_invoice_amount** | "Total Inv Amt" on e-Way Bill page. |
 
 Return the extracted data strictly conforming to the provided response schema. No markdown, no commentary.
 """

@@ -1,0 +1,245 @@
+"""light-ocr rules engine, on OCR output recorded from the real sidecar (tests/fixtures/ocr/)."""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from pathlib import Path
+
+import httpx2
+import pytest
+
+from src.config import LightOcrSettings
+from src.extraction.extraction import InvoiceExtractor
+from src.extraction.models.invoice import LineItem
+from src.extraction.models.outcome import EngineError, ExtractionStatus, outcome_from_dict, outcome_to_dict
+from src.extraction.postprocess.products import match_products, similarity
+from src.extraction.postprocess.qr import FileProcessor
+from src.extraction.rules.engine import LightOcrRulesEngine
+from src.extraction.rules.invoice import amount, extract_blocks, fix_gstin, gstins_in, parse_date
+from src.extraction.rules.ocr import OcrClient, OcrLine, Page, group_rows
+from tests.fakes import FakeEngine, request
+
+FIXTURES = Path(__file__).parent.parent / "fixtures" / "ocr"
+TODAY = date(2026, 12, 2)
+
+
+def _pages(name: str) -> list[Page]:
+    recorded = json.loads((FIXTURES / f"{name}.json").read_text())
+    pages = []
+    for number, lines in enumerate(recorded["pages"], start=1):
+        ocr = [line for raw in lines if (line := OcrLine.from_json(raw, number))]
+        page = Page(number, ocr, 1654.0, 2339.0)
+        page.rows = group_rows(ocr, number)
+        pages.append(page)
+    return pages
+
+
+def _sidecar(name: str, *, drop: str | None = None):
+    """MockTransport answering like light-ocr with a recorded page (optionally without lines containing `drop`)."""
+    recorded = json.loads((FIXTURES / f"{name}.json").read_text())["pages"]
+    calls = iter(range(len(recorded)))
+
+    def handler(_: httpx2.Request) -> httpx2.Response:
+        lines = recorded[next(calls)]
+        if drop:
+            lines = [line for line in lines if drop not in line["text"]]
+        return httpx2.Response(200, json={"lines": lines})
+
+    return httpx2.MockTransport(handler)
+
+
+def _engine(name: str, **kwargs) -> LightOcrRulesEngine:
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    return LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=_sidecar(name, **kwargs)))
+
+
+def _pdf(name: str) -> bytes:
+    return (FIXTURES / f"{name}.pdf").read_bytes()
+
+
+# -- parsers ----------------------------------------------------------------------------
+
+
+def test_amounts_dates_and_gstins():
+    assert amount("₹ 2,62,904.00") == 262904.0
+    assert amount("62.160.00") == 62160.0  # a thousands comma OCR read as a dot
+    assert amount("Rs. 500/-") == 500.0
+    assert parse_date("12-Nov-2026", TODAY) == "2026-11-12"
+    assert parse_date("03/11/2026", TODAY) == "2026-11-03"  # DD/MM, the Indian default
+    assert parse_date("20.11.26", TODAY) == "2026-11-20"
+    assert parse_date("November 5, 2026", TODAY) == "2026-11-05"
+    assert fix_gstin("27ABCPG1234MIZ5") == "27ABCPG1234M1Z5"  # I read for 1 at position 13
+    assert fix_gstin("Z7ABCPG1234M1Z5")[:2] == "27"
+    assert gstins_in("GSTIN: 06AAACN4421K1ZQ  PAN: AAACN4421K") == ["06AAACN4421K1ZQ"]
+    assert gstins_in("GSTIN 27ABCPG 1234M1Z5") == ["27ABCPG1234M1Z5"]
+
+
+# -- the three recorded invoices -------------------------------------------------------------
+
+
+def test_tally_layout_labels_above_values_and_side_by_side_parties():
+    result = extract_blocks(_pages("tally"), reference=TODAY)
+    invoice, fs, items = result.blocks["invoice"], result.blocks["fs"], result.blocks["items"]
+    assert result.missing == []
+    assert invoice["invoice_number"] == "SGPI/2026-27/0458"
+    assert invoice["invoice_date"] == "2026-11-12"
+    assert invoice["po_number"] == "PO-77812"
+    assert invoice["invoice_total"] == 78234.0
+    assert invoice["extracted_gstin"] == "27ABCPG1234M1Z5"
+    assert invoice["transport_details"]["vehicle_number"] == "MH12AB4521"
+    assert fs["fs_supplier_info"]["supplier_name"] == "SHREE GANESH PACKAGING INDUSTRIES"
+    assert fs["fs_buyer_info"]["buyer_name"] == "ACME TRADERS PRIVATE LIMITED"
+    assert fs["fs_consignee_info"]["consignee_name"] == "ACME TRADERS WAREHOUSE"
+    assert fs["fs_supplimentry_info"]["isOrignalInvocie"] is True
+    assert fs["fs_gst_info"]["gst_details"]["cgst"]["rate"] == 9.0
+    assert fs["fs_signature_info"]["signatureSupplierName"] == "SHREE GANESH PACKAGING INDUSTRIES"
+    rows = items["item_info"]
+    assert [(r["quantity"], r["unit"], r["unit_price"], r["amount"], r["hsn_code"]) for r in rows] == [
+        (1200.0, "NOS", 24.5, 29400.0, "48191010"),
+        (350.0, "KG", 62.0, 21700.0, "48041100"),
+        (400.0, "NOS", 38.0, 15200.0, "39191000"),
+    ]
+    assert rows[2]["description"].endswith("Brown, 3 layer, with logo print")  # wrapped line joined
+    assert result.confidence["signature.is_signed"] == 0.3  # ink can't be read by rules
+
+
+def test_inline_labels_freight_igst_and_eway_number():
+    result = extract_blocks(_pages("simple"), reference=TODAY)
+    invoice, fs = result.blocks["invoice"], result.blocks["fs"]
+    assert result.missing == []
+    assert (invoice["invoice_number"], invoice["invoice_date"], invoice["po_number"]) == (
+        "NSW/1093",
+        "2026-11-03",
+        "4500098812",
+    )
+    assert invoice["invoice_total"] == 262904.0
+    assert invoice["additional_charges"]["freight_charge"] == 4000.0
+    assert invoice["transport_details"]["transporter_name"] == "VRL Logistics"
+    assert invoice["transport_details"]["awb_number"] == "VRL884231"
+    assert invoice["ewaybill_details"]["ewaybill_number"] == "341256789012"
+    assert fs["fs_supplier_info"]["supplier_pan"] == "AAACN4421K"
+    assert fs["fs_buyer_info"]["buyer_gstin"] == "27AAGFO2210R1ZB"
+    assert fs["fs_gst_info"]["gst_details"]["igst"]["rate"] == 18.0
+    assert [r["serial_no"] for r in result.blocks["items"]["item_info"]][1] == "2"
+
+
+def test_einvoice_with_an_eway_bill_page():
+    result = extract_blocks(_pages("einvoice"), reference=TODAY)
+    invoice, fs = result.blocks["invoice"], result.blocks["fs"]
+    assert result.missing == []
+    assert invoice["is_e_invoice"] is True
+    assert invoice["invoice_total"] == 62160.0  # OCR printed 62.160.00
+    assert fs["fs_supplimentry_info"]["isQRPresent"] is True  # IRN printed
+    assert fs["fs_eway_info"] == {
+        "eway_bill_number": "221988334410",
+        "eway_bill_date": "2026-11-20",
+        "document_number": "BOA/24-25/771",
+        "supplier_gstin": "33AAEFB5512C1Z9",
+        "recipient_gstin": "36AACCL7790D1ZK",
+        "dispatch_pincode": "600001",
+        "delivery_pincode": "500081",
+        "total_invoice_amount": 62160.0,
+    }
+
+
+# -- engine and fallback -------------------------------------------------------------------
+
+
+async def test_rules_answer_without_gemini():
+    gemini = FakeEngine("gemini")
+    extractor = InvoiceExtractor([_engine("tally"), gemini], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    outcome = await extractor.extract(request(file_bytes=_pdf("tally")))
+    assert outcome.status is ExtractionStatus.SUCCESS
+    assert outcome.engine == "lightocr" and gemini.calls == 0
+    assert outcome.fields["invoice.invoice_number"].value == "SGPI/2026-27/0458"
+    assert outcome.fields["invoice.invoice_number"].confidence > 0.9  # the OCR line's own confidence
+    assert outcome.fields["signature.is_signed"].confidence == 0.3
+    assert len(outcome.line_items) == 3
+
+
+async def test_missing_fields_hand_off_to_gemini():
+    gemini = FakeEngine("gemini")
+    engine = _engine("simple", drop="Grand Total")  # no total on the page
+    extractor = InvoiceExtractor([engine, gemini], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    outcome = await extractor.extract(request(file_bytes=_pdf("simple")))
+    assert outcome.engine == "gemini" and gemini.calls == 1
+    assert outcome.attempts[0].error_code == "lightocr_incomplete"
+    assert "invoice_total" in outcome.attempts[0].detail
+
+
+async def test_unreadable_scan_and_sidecar_errors_raise():
+    blurry = httpx2.MockTransport(
+        lambda _: httpx2.Response(
+            200, json={"lines": [{"text": "smudge", "confidence": 0.2, "box": [{"x": 0, "y": 0}] * 4}]}
+        )
+    )
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    with pytest.raises(EngineError) as unreadable:
+        await LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=blurry)).extract(
+            request(file_bytes=_pdf("simple"))
+        )
+    assert unreadable.value.error_code == "lightocr_unreadable"
+
+    down = httpx2.MockTransport(lambda _: httpx2.Response(500, text="boom"))
+    with pytest.raises(EngineError) as failed:
+        await LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=down)).extract(
+            request(file_bytes=_pdf("simple"))
+        )
+    assert failed.value.error_code == "lightocr_http_error"
+
+
+# -- product matching -------------------------------------------------------------------------
+
+
+def test_products_match_by_id_then_msn_then_description():
+    items = [
+        LineItem(description="Corrugated Box 5 Ply 624935", quantity=1200, unit="NOS", unit_price=24.5),
+        LineItem(description="BOPP Tape MSNR50NEOXR251 48mm", quantity=400, unit_price=38),
+        LineItem(description="Kraft Paper Roll 120 GSM", quantity=350, unit_price=62, hsn_code="48041100"),
+        LineItem(description="Something not ordered", quantity=1),
+    ]
+    products = [
+        {"product_id": "624935", "product_name": "Box", "qty": 1200, "unit": "nos"},
+        {"product_id": "700001", "product_name": "Tape", "msn_no": "msnr50neoxr251", "qty": 500},
+        {"product_id": "700002", "product_name": "Kraft paper roll 120gsm", "qty": 350, "hsn_code": "48041100"},
+        {"product_id": "700003", "product_name": "Stretch film", "qty": 10},
+    ]
+    rows, summary = match_products(items, products)
+    assert [(r.product_id, r.identified_through, r.match_status) for r in rows] == [
+        ("624935", "SpoItemID", True),
+        ("700001", "MSN", False),
+        ("700002", "Description", True),
+        (None, None, False),
+    ]
+    assert rows[1].match_remark == "quantity 400 on the invoice, 500 in the list"
+    assert summary == {
+        "products_provided": 4,
+        "items_matched": 3,
+        "items_matched_by_quantity": "2/4",
+        "unmatched_product_ids": ["700003"],
+    }
+    assert similarity("Kraft Paper Roll 120 GSM", "kraft paper roll") > 0.55
+
+
+async def test_products_flow_into_the_outcome():
+    extractor = InvoiceExtractor([_engine("tally")], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    products = [{"product_id": "900111", "product_name": "Kraft Paper Roll 120 GSM", "qty": 350}]
+    outcome = await extractor.extract(request(file_bytes=_pdf("tally"), products=products))
+    matched = [row for row in outcome.line_items if row["product_id"].value]
+    assert [row["product_id"].value for row in matched] == ["900111"]
+    assert outcome.result["product_match"]["items_matched"] == 1
+
+
+# -- the wire format between the app and the extraction container -------------------------------
+
+
+async def test_outcome_round_trips_as_json():
+    extractor = InvoiceExtractor([_engine("einvoice")], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    outcome = await extractor.extract(request(file_bytes=_pdf("einvoice")))
+    back = outcome_from_dict(json.loads(json.dumps(outcome_to_dict(outcome))))
+    assert back.fields == outcome.fields
+    assert back.line_items == outcome.line_items
+    assert back.result == outcome.result
+    assert back.attempts[0].engine == "lightocr"
+    assert back.result["eway"]["eway_bill_number"] == "221988334410"

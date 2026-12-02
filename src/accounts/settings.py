@@ -80,6 +80,37 @@ class ExtractionServiceSettings(BaseModel):
     max_upload_mb: int = 30
 
 
+class RazorpaySettings(BaseModel):
+    """
+    Razorpay subscriptions. Create one Razorpay plan per paid plan in the
+    Razorpay dashboard, then map our plan names to their ids:
+
+        ACCOUNTS_RAZORPAY__KEY_ID=rzp_live_...
+        ACCOUNTS_RAZORPAY__KEY_SECRET=...
+        ACCOUNTS_RAZORPAY__WEBHOOK_SECRET=...         (Dashboard -> Webhooks)
+        ACCOUNTS_RAZORPAY__PLAN_IDS={"starter": "plan_Abc", "pro": "plan_Def"}
+
+    Billing is off until the key id and secret are set. The webhook URL is
+    https://<app host>/api/billing/webhook, with the subscription.* events.
+    """
+
+    key_id: str = ""
+    key_secret: SecretStr | None = None
+    webhook_secret: SecretStr | None = None
+    plan_ids: dict[str, str] = Field(default_factory=dict)
+    # Billing cycles a subscription runs for before it ends (120 monthly cycles = 10 years).
+    total_count: int = 120
+    api_url: str = "https://api.razorpay.com/v1"
+    timeout_seconds: float = 20.0
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.key_id and self.key_secret and self.key_secret.get_secret_value())
+
+    def plan_for(self, razorpay_plan_id: str) -> str | None:
+        return next((plan for plan, pid in self.plan_ids.items() if pid == razorpay_plan_id), None)
+
+
 class AccountsSettings(BaseSettings):
     model_config = SettingsConfigDict(
         env_prefix="ACCOUNTS_",
@@ -97,6 +128,7 @@ class AccountsSettings(BaseSettings):
     rate_limit: RateLimitSettings = Field(default_factory=RateLimitSettings)
     extraction: ExtractionServiceSettings = Field(default_factory=ExtractionServiceSettings)
     plans: PlanSettings = Field(default_factory=PlanSettings)
+    razorpay: RazorpaySettings = Field(default_factory=RazorpaySettings)
 
     @model_validator(mode="after")
     def _require_secret_outside_development(self) -> AccountsSettings:
@@ -109,6 +141,10 @@ class AccountsSettings(BaseSettings):
                 raise ValueError(
                     "ACCOUNTS_AUTH__API_KEY_PEPPER must be set to a random value of at least 32 characters"
                 )
+            if self.razorpay.enabled and not (
+                self.razorpay.webhook_secret and self.razorpay.webhook_secret.get_secret_value()
+            ):
+                raise ValueError("ACCOUNTS_RAZORPAY__WEBHOOK_SECRET must be set when Razorpay is configured")
             if self.extraction.api_key is None:
                 raise ValueError("ACCOUNTS_EXTRACTION__API_KEY must be set to the extraction service's API__KEY")
         return self

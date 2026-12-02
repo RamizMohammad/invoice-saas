@@ -18,12 +18,14 @@ from typing import Any
 
 from src.extraction.models.invoice import (
     AdditionalCharges,
+    EwayBillDetails,
     InvoiceData,
     InvoiceExtraction,
     OtherCharge,
     Party,
     SignatureInfo,
     TransportDetails,
+    eway_from_fs,
     flags_from_fs,
     gst_from_fs,
     line_items_from_block,
@@ -42,6 +44,7 @@ from src.extraction.models.outcome import (
 from src.extraction.postprocess.confidence import flatten
 from src.extraction.postprocess.dates import normalize_date
 from src.extraction.postprocess.gstin import fix_gstin_checksum
+from src.extraction.postprocess.products import match_products
 from src.extraction.postprocess.signature import name_matches_supplier
 
 logger = logging.getLogger(__name__)
@@ -53,6 +56,7 @@ def post_process(
     is_digital_signed: bool,
     *,
     default_confidence: float,
+    products: list[dict[str, Any]] | None = None,
 ) -> ExtractionOutcome:
     """Stages 4-7: turn the model's JSON into the invoice result."""
     blocks = engine_output.blocks
@@ -73,13 +77,14 @@ def post_process(
 
     # FS mapping (soft fail: sections stay None).
     fs_extracted = blocks.get("fs") or {}
-    supplier = buyer = consignee = flags = gst = None
+    supplier = buyer = consignee = flags = gst = eway = None
     try:
         supplier = party_from_fs(fs_extracted.get("fs_supplier_info"), "supplier")
         buyer = party_from_fs(fs_extracted.get("fs_buyer_info"), "buyer")
         consignee = party_from_fs(fs_extracted.get("fs_consignee_info"), "consignee")
         flags = flags_from_fs(fs_extracted.get("fs_supplimentry_info"))
         gst = gst_from_fs(fs_extracted.get("fs_gst_info"))
+        eway = eway_from_fs(fs_extracted.get("fs_eway_info"))
     except Exception:
         logger.error("FS data mapping failed", exc_info=True)
 
@@ -169,6 +174,10 @@ def post_process(
     if blocks.get("items") is not None:
         logger.info("Item extraction complete - OCR rows found: %d, items: %d", item_count, len(line_items))
 
+    match_summary = None
+    if products is not None:
+        line_items, match_summary = match_products(line_items, products)
+
     result = InvoiceExtraction(
         gstin=extracted_gstin or None,
         is_e_invoice=is_e_invoice,
@@ -181,9 +190,12 @@ def post_process(
         document_flags=flags,
         signature=signature,
         gst=gst,
+        eway=eway,
         extracted_item_count=item_count,
         line_items=line_items,
     ).model_dump(mode="json")
+    if match_summary is not None:
+        result["product_match"] = match_summary
 
     # ------------------------------------------------------------
     # STAGE 7 - status, warnings, confidence
@@ -216,6 +228,7 @@ def _normalize_invoice_data(raw_data: dict[str, Any]) -> InvoiceData:
     charges_raw = raw_data.get("additional_charges") or {}
     other_raw = charges_raw.get("other_charge") or {}
     transport_raw = raw_data.get("transport_details") or {}
+    eway_raw = raw_data.get("ewaybill_details") or {}
     return InvoiceData(
         invoice_number=text(raw_data.get("invoice_number")),
         invoice_total=number(raw_data.get("invoice_total")),
@@ -229,5 +242,9 @@ def _normalize_invoice_data(raw_data: dict[str, Any]) -> InvoiceData:
             transporter_name=text(transport_raw.get("transporter_name")),
             vehicle_number=text(transport_raw.get("vehicle_number")),
             awb_number=text(transport_raw.get("awb_number")),
+        ),
+        ewaybill_details=EwayBillDetails(
+            ewaybill_number=text(eway_raw.get("ewaybill_number")),
+            ewaybill_date=normalize_date(eway_raw.get("ewaybill_date")) or None,
         ),
     )

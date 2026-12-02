@@ -48,6 +48,13 @@ invoice_response_schema: dict = {
                 "awb_number": {"type": "STRING"},
             },
         },
+        "ewaybill_details": {
+            "type": "OBJECT",
+            "properties": {
+                "ewaybill_number": {"type": "STRING", "description": "12-digit E-way bill number or empty string"},
+                "ewaybill_date": {"type": "STRING", "description": "E-way bill date in YYYY-MM-DD or empty string"},
+            },
+        },
     },
 }
 
@@ -170,6 +177,19 @@ fs_invoice_response_schema: dict = {
                         },
                     },
                 },
+            },
+        },
+        "fs_eway_info": {
+            "type": "OBJECT",
+            "properties": {
+                "eway_bill_number": {"type": "STRING", "description": "12-digit E-way bill number"},
+                "eway_bill_date": {"type": "STRING", "description": "E-way bill date in YYYY-MM-DD"},
+                "document_number": {"type": "STRING", "description": "Linked invoice/document number on e-way bill"},
+                "supplier_gstin": {"type": "STRING", "description": "Supplier GSTIN from e-way bill 'From' section"},
+                "recipient_gstin": {"type": "STRING", "description": "Recipient GSTIN from e-way bill 'To' section"},
+                "dispatch_pincode": {"type": "STRING", "description": "6-digit dispatch pincode"},
+                "delivery_pincode": {"type": "STRING", "description": "6-digit delivery pincode"},
+                "total_invoice_amount": {"type": "NUMBER", "description": "Total invoice amount from e-way bill"},
             },
         },
     },

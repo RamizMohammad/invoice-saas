@@ -18,6 +18,7 @@ from contextlib import asynccontextmanager  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
+from src.accounts.api.billing import billing_router  # noqa: E402
 from src.accounts.api.deps import get_api_key_caller, get_caller  # noqa: E402
 from src.accounts.api.extractions import build_router  # noqa: E402
 from src.accounts.api.health import router as health_router  # noqa: E402
@@ -83,6 +84,7 @@ def create_app(settings: AccountsSettings | None = None, resources: AccountsReso
     app.include_router(health_router, tags=["Health"])
     app.include_router(auth_router, prefix="/api/auth", tags=["Auth"])
     app.include_router(account_router, prefix="/api", tags=["Account"])
+    app.include_router(billing_router, prefix="/api", tags=["Billing"])
     app.include_router(build_router(get_caller), prefix="/api", tags=["Extractions (dashboard)"])
     app.include_router(build_router(get_api_key_caller), prefix="/v1", tags=["Customer API"])
     return app

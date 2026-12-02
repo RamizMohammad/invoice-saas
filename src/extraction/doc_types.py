@@ -124,6 +124,8 @@ def get_result_schema(doc_type: str) -> ResultSchema:
 
 def configured_engine_names(settings: Settings) -> list[str]:
     """The engines build_invoice_extractor would build, read from settings alone (nothing is imported)."""
+    if settings.engine.remote:
+        return ["remote"]  # the app container: the extraction container picks the engine
     names = []
     if settings.lightocr.enabled:
         names.append("lightocr")
@@ -142,9 +144,14 @@ def get_extractor(doc_type: str, settings: Settings) -> Extractor:
     get_document_type(doc_type)
     key = (doc_type, id(settings))
     if key not in _BUILT:
-        from src.extraction.extraction import build_invoice_extractor
+        if settings.engine.remote:
+            from src.extraction.remote import RemoteExtractor
 
-        _BUILT[key] = build_invoice_extractor(settings)
+            _BUILT[key] = RemoteExtractor(settings.engine)
+        else:
+            from src.extraction.extraction import build_invoice_extractor
+
+            _BUILT[key] = build_invoice_extractor(settings)
     return _BUILT[key]
 
 

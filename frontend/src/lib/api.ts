@@ -316,6 +316,36 @@ export type Usage = {
 
 export type ExportFormat = "json" | "csv" | "xlsx";
 
+export type BillingPlan = {
+  name: string;
+  monthly_documents: number | null;
+  purchasable: boolean;
+};
+
+export type Billing = {
+  enabled: boolean;
+  key_id: string | null;
+  plan: string;
+  subscription_status: string | null;
+  subscription_plan: string | null;
+  renews_at: string | null;
+  plans: BillingPlan[];
+};
+
+export type SubscriptionCheckout = {
+  subscription_id: string;
+  key_id: string;
+  plan: string;
+  short_url: string | null;
+};
+
+/** What Razorpay Checkout hands to its success handler. */
+export type RazorpayPayment = {
+  razorpay_payment_id: string;
+  razorpay_subscription_id: string;
+  razorpay_signature: string;
+};
+
 // -- endpoints ----------------------------------------------------------------
 
 export const api = {
@@ -382,11 +412,24 @@ export const api = {
 
   usage: () => request<Usage>("/api/usage"),
 
+  billing: {
+    get: () => request<Billing>("/api/billing"),
+    subscribe: (plan: string) =>
+      request<SubscriptionCheckout>("/api/billing/subscription", {
+        json: { plan },
+      }),
+    verify: (payment: RazorpayPayment) =>
+      request<Billing>("/api/billing/verify", { json: payment }),
+    cancel: () => request<Billing>("/api/billing/cancel", { method: "POST" }),
+  },
+
   extractions: {
-    upload(file: File, docType = "invoice") {
+    /** `products`: optional JSON array of {product_id, ...} to match line items against. */
+    upload(file: File, docType = "invoice", products?: string) {
       const form = new FormData();
       form.append("file", file);
       form.append("doc_type", docType);
+      if (products?.trim()) form.append("products", products);
       return request<Extraction>("/api/extractions", { form });
     },
     list: (

@@ -45,7 +45,14 @@ class ExtractionAccessService:
         self._usage = usage
 
     async def upload(
-        self, caller: Caller, *, doc_type: str, filename: str | None, content_type: str, data: bytes
+        self,
+        caller: Caller,
+        *,
+        doc_type: str,
+        filename: str | None,
+        content_type: str,
+        data: bytes,
+        products: str | None = None,
     ) -> tuple[dict[str, Any], int]:
         """Returns (extraction, HTTP status): 202 when it started, 200 for this account's existing copy."""
         sha256 = hashlib.sha256(data).hexdigest()
@@ -64,7 +71,7 @@ class ExtractionAccessService:
         slot = await self._usage.reserve(caller, doc_type)
         try:
             created, status_code = await self._client.create(
-                doc_type=doc_type, filename=filename, content_type=content_type, data=data
+                doc_type=doc_type, filename=filename, content_type=content_type, data=data, products=products
             )
         except BaseException:
             await self._usage.release(slot)

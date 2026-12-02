@@ -77,3 +77,32 @@ class UsageResponse(BaseModel):
     documents_limit: int | None
     documents_remaining: int | None
     pages_used: int
+
+
+class BillingPlan(BaseModel):
+    name: str
+    monthly_documents: int | None
+    # False for plans that are not sold through Razorpay (the free plan, or one without a plan id).
+    purchasable: bool
+
+
+class BillingInfo(BaseModel):
+    """`enabled` is false until Razorpay keys are configured on the server."""
+
+    enabled: bool
+    key_id: str | None
+    plan: str
+    subscription_status: str | None
+    subscription_plan: str | None
+    renews_at: datetime | None
+    plans: list[BillingPlan]
+
+
+class SubscriptionCheckout(BaseModel):
+    """Open Razorpay Checkout with `key` = key_id and `subscription_id`."""
+
+    subscription_id: str
+    key_id: str
+    plan: str
+    # Razorpay's hosted payment page, for clients that cannot run Checkout.
+    short_url: str | None = None

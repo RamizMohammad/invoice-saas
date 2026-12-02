@@ -165,15 +165,51 @@ class GeminiSettings(BaseModel):
 
 class LightOcrSettings(BaseModel):
     """
-    Our extraction model, served by services/lightocr. It gets a prompt and the
-    file and answers with the extracted JSON. Contract: src/extraction/model_client.py.
+    The light-ocr sidecar (services/lightocr, github.com/arcships/light-ocr): reads the
+    text and its position on each page. The extraction container turns that text into
+    invoice fields with rules (src/extraction/rules/); Gemini runs when they fail.
     """
 
     url: str | None = None  # e.g. http://lightocr:3000
     timeout_seconds: float = 120.0
+    # PDF pages are rendered at this DPI before OCR; 200 reads 8 pt print reliably.
+    pdf_dpi: int = 200
+    # Longer documents go straight to Gemini.
+    max_pages: int = 15
+    # Pages sent to the sidecar at once; match its QUEUE_CAPACITY.
+    concurrency: int = 2
+    # Below this mean OCR line confidence the scan is unreadable, and Gemini runs.
+    min_ocr_confidence: float = 0.6
 
     @property
     def enabled(self) -> bool:
+        return bool(self.url)
+
+
+class EngineServiceSettings(BaseModel):
+    """
+    The extraction container (src/engine_main.py), as seen from both sides.
+
+    App container: `url` set, so jobs are sent to POST {url}/v1/extract and this
+    process never loads an extraction engine.
+    Extraction container: `key` is the shared secret callers must send as X-Engine-Key.
+    """
+
+    url: str | None = None  # e.g. http://extraction:8002
+    key: SecretStr | None = None
+    timeout_seconds: float = 600.0
+    # Connection failures (the container restarting) are retried this many times, with backoff.
+    connect_retries: int = 4
+    # Extraction container: documents extracted at once; the rest wait their turn (QR scans are heavy).
+    concurrency: int = 2
+
+    @field_validator("key", mode="before")
+    @classmethod
+    def _empty_is_unset(cls, value: object) -> object:
+        return None if value == "" else value
+
+    @property
+    def remote(self) -> bool:
         return bool(self.url)
 
 
@@ -224,6 +260,7 @@ class Settings(BaseSettings):
     retention: RetentionSettings = Field(default_factory=RetentionSettings)
     gemini: GeminiSettings = Field(default_factory=GeminiSettings)
     lightocr: LightOcrSettings = Field(default_factory=LightOcrSettings)
+    engine: EngineServiceSettings = Field(default_factory=EngineServiceSettings)
     extraction: ExtractionSettings = Field(default_factory=ExtractionSettings)
     api: ApiSettings = Field(default_factory=ApiSettings)
     security: SecuritySettings = Field(default_factory=SecuritySettings)

@@ -2,15 +2,31 @@
 
 Document extraction for CAs, startups and small finance teams that don't run much infrastructure. Upload an invoice from the **web panel**, or send it from your own software with an **API key**, and get back structured fields with a confidence score for each. The whole stack idles under 1 GB of RAM (see [Memory](#memory)).
 
-A worker does the extraction: our model (served by `services/lightocr`) gets each prompt and the file and answers with the fields, and Gemini takes over when the model is down (see [Extraction](#extraction)). The API stores the file, queues the job and serves the result.
+It runs as three containers, plus Postgres, Redis and PixelVault:
 
-The extraction service is the same for every caller: there are no users, accounts or tenants in it. People live in a separate **accounts app** (`src/accounts/`, its own process and database) that handles signup, login and roles, and will later own documents, customer API keys, usage limits and billing by calling the extraction service over HTTP (see [Accounts app](#accounts-app)). The earlier multi-tenant version is kept on the `saas-full` branch.
+```
+ web panel (Vercel) ─┐
+ customer API keys ──┴─► app :8001 ──► extraction :8002 ──► lightocr :3000
+                          │  login, members, API keys,      engine choice:          OCR only
+                          │  usage, Razorpay billing,       light-ocr + rules,
+                          │  uploads/downloads (PixelVault), Gemini vision only
+                          │  results, exports, job worker    when rules miss
+                          └─► Postgres, Redis, PixelVault
+```
+
+- **app** (`src/app_main.py`) is everything customer-facing, in one process: the accounts app (`src/accounts/`), the documents API (`src/main.py`, mounted in memory) and the job worker. It is the only container with a public port and the only one that touches PixelVault and the databases.
+- **extraction** (`src/engine_main.py`) chooses the engine and returns the result. It gets the file bytes from the app with `X-Engine-Key`, holds no data and has no public port.
+- **lightocr** (`services/lightocr`) only reads text off pages. Only extraction calls it.
+
+The web panel (`frontend/`) is its own service on Vercel and calls the app over HTTPS (see [Web panel](#web-panel)). The earlier multi-tenant version is kept on the `saas-full` branch.
 
 ## API
 
+These are the documents API's routes. In the three-container layout it is not exposed: customers call the same routes on the app at `/v1/...` with their own API keys (see [Accounts app](#accounts-app)), and the app reaches the documents API in memory.
+
 | Route | What it does |
 | --- | --- |
-| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `dedupe`) and start extracting it; 202, or 200 for a file already uploaded |
+| `POST /v1/extractions` | upload a file (`file`, `doc_type`, optional `dedupe`, optional `products`) and start extracting it; 202, or 200 for a file already uploaded |
 | `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=`, or `?ids=a,b,c` (up to 100) for a batch |
 | `GET /v1/extractions/{id}` | status, then the result |
 | `PATCH /v1/extractions/{id}/fields` | correct fields |
@@ -22,8 +38,8 @@ The extraction service is the same for every caller: there are no users, account
 
 ```bash
 curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
-     http://localhost:8000/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
-curl -H "X-API-Key: $API_KEY" http://localhost:8000/v1/extractions/doc_...     # poll until completed or failed
+     http://localhost:8001/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
+curl -H "X-API-Key: $API_KEY" http://localhost:8001/v1/extractions/doc_...     # poll until completed or failed
 ```
 
 - **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/extraction/models/public.py`.
@@ -50,9 +66,16 @@ POST /v1/extractions ──► queued ──worker──► processing ──►
 5. Date normalisation, charges, transport and line items.
 6. Status: `SUCCESS`, `PARTIAL_SUCCESS` (items or FS failed, listed in `warnings`) or `ERROR` (the document is `failed` with `error.code`).
 
-**Engines.** Our model goes first when `LIGHTOCR__URL` is set; Gemini follows only when the model fails (down, timeout, an error status or a body that isn't JSON) and a Vertex key is set. Both get the same three prompts (invoice, FS, items) from `src/extraction/prompts/invoice.py` with the schemas in `src/extraction/schemas/invoice.py`, run in parallel. The model's HTTP contract is in `src/extraction/model_client.py`: `POST {LIGHTOCR__URL}/api/v1/extract` with `file`, `prompt` and `schema`, answered with the JSON. Every try is recorded in `engine_attempts`. With no engine configured, `POST /v1/extractions` returns 503 and the document stays `pending`.
+**Engines.** The worker in the app sends the file to the extraction container (`ENGINE__URL`), which tries its engines in order:
 
-**Not in extraction, on purpose:** PO lookup, item-to-PO mapping and GSTIN-vs-provided matching. Those are validation, a separate product. The item prompt reads every line as printed.
+1. **light-ocr + rules** (`src/extraction/rules/`), when `LIGHTOCR__URL` is set. PDF pages are rendered at 200 DPI and read by light-ocr; the OCR lines are grouped into rows and a rules extractor reads the fields: labels found on the same line or in the cell below ("Invoice No.", "Dated", "Grand Total", ...), GSTINs and PANs by pattern with OCR repairs (`O→0`, `I→1` by position, then the checksum), the supplier from the header, the bill-to and ship-to blocks (side by side or stacked), GST rates, charges, transport, the e-way bill page and the item table (header detection, wrapped descriptions). No AI call is made. Each field's confidence is the OCR confidence of the text it came from; signature and stamp flags, which OCR cannot see, are left false at 0.3.
+2. **Gemini vision**, when a Vertex key is set, only if light-ocr fails: unreachable or busy past its retries, a scan too blurry (mean OCR confidence under `LIGHTOCR__MIN_OCR_CONFIDENCE`, 0.6), or a required field missing (`invoice_number`, `invoice_total`, `supplier_gstin`, line items) or line items that add up to more than the total. It gets the three prompts (invoice, FS, items) from `src/extraction/prompts/invoice.py` with the schemas in `src/extraction/schemas/invoice.py`.
+
+Every try is recorded in `engine_attempts`, with the reason light-ocr was passed over (`lightocr_incomplete`, `missing=...`). With neither configured, uploads answer 503 and the document stays `pending`.
+
+**Optional product list.** An upload may carry `products`, a JSON array of up to 2000 objects, each with a `product_id` and any of `product_name`, `qty`, `unit_price`, `unit`, `hsn_code`, `spo_item_id`, `msn`. Line items are still read as printed; afterwards each is matched to at most one product, in this order: the SpoItemID (a 6-7 digit id in the description or item code), the MSN, then the description (similarity of at least 0.55). A matched row gains `product_id`, the list's `db_*` values, `identified_through` and a `match_remark` naming any quantity, price, unit or HSN difference; the result gains `product_match` with the counts and the unmatched product ids. Without `products` nothing is matched (`src/extraction/postprocess/products.py`).
+
+**E-way bill.** `invoice.ewaybill_details` (number, date) comes from the invoice block, and `eway` (the 8 fields of an attached e-way bill page) from the FS block; `eway` is null when the document has no e-way bill.
 
 **Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in Postgres. The field names map from the base keys as listed in `src/extraction/models/invoice.py`. Missing text is `null`, not `""`.
 
@@ -110,10 +133,13 @@ Everything is read from environment variables (or `.env`; copy `.env.example`). 
 | Redis | `REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` | `ACCOUNTS_REDIS__HOST`, `__PORT`, `__USERNAME`, `__PASSWORD`, `__DB`, `__SSL` |
 | File storage (PixelVault) | `STORAGE__PIXELVAULT_URL` | Needs `SECURITY__ENCRYPTION_KEYS` outside development; see [Storage](#storage) |
 | API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
-| Engines | `LIGHTOCR__URL`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON` | |
+| Extraction container | `LIGHTOCR__URL`, `LIGHTOCR__MIN_OCR_CONFIDENCE`, `GEMINI__CREDENTIALS_FILE` or `GEMINI__CREDENTIALS_JSON`, `ENGINE__KEY`, `ENGINE__CONCURRENCY` | |
+| App → extraction | `ENGINE__URL`, `ENGINE__KEY` (the same value in both containers), `ENGINE__TIMEOUT_SECONDS` | |
+| Payments | | `ACCOUNTS_RAZORPAY__KEY_ID`, `__KEY_SECRET`, `__WEBHOOK_SECRET`, `__PLAN_IDS` |
+| Web panel origins | | `ACCOUNTS_APP__CORS_ORIGINS` (the Vercel domains) |
 | Encryption at rest | `SECURITY__ENCRYPTION_KEYS`, `SECURITY__ACTIVE_KEY_ID` | |
 
-The two apps use separate variables even when they share a server, so each can get its own database user. Staging and production refuse to start without `API__KEY` and `ACCOUNTS_AUTH__JWT_SECRET`.
+The two apps use separate variables even when they share a server, so each can get its own database user. Staging and production refuse to start without `API__KEY`, `ACCOUNTS_EXTRACTION__API_KEY` (set both to the same value: the app's accounts part sends it to its documents part), `ACCOUNTS_AUTH__JWT_SECRET` and `ENGINE__KEY`.
 
 ## Database
 
@@ -133,20 +159,19 @@ Repositories return plain dicts, so services never see SQL. Ids are prefixed and
 ```bash
 cp .env.example .env
 docker compose up --build
-curl localhost:8000/health
 curl localhost:8001/health
 ```
 
 The stack has these services:
 
-- `api` serves the extraction service on :8000.
-- `accounts` serves the accounts app on :8001.
-- `worker` is the arq worker that consumes the job queue.
-- `lightocr` serves our extraction model (`services/lightocr`), reached only by the worker.
-- `frontend` is the Bear Docs web panel on :8080 (`frontend/`).
+- `app` serves the accounts app, the customer API and the documents API on :8001, and runs the job worker.
+- `extraction` picks the engine and extracts; reachable only by `app` on the compose network.
+- `lightocr` reads text off pages (`services/lightocr`); reachable only by `extraction`.
 - `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
-- `migrate` applies both apps' migrations and exits.
+- `migrate` applies both databases' migrations and exits.
 - `pixelvault` is the file store on :8006 ([PixelVault](https://github.com/RamizMohammad/PixelVault), built from a pinned commit).
+
+The web panel is not in Compose; run it with `cd frontend && bun run dev` (:8080), or deploy it to Vercel.
 
 Without Docker:
 
@@ -156,14 +181,13 @@ pip install -r requirements-dev.txt
 cp .env.example .env            # STORAGE__BACKEND=local needs no PixelVault; point DATABASE__* at a Postgres
 createdb extraction && createdb accounts
 alembic -n extraction upgrade head && alembic -n accounts upgrade head
-uvicorn src.main:app --reload
-uvicorn src.accounts.main:app --reload --port 8001
-arq src.worker.WorkerSettings
+uvicorn src.engine_main:app --port 8002                     # with LIGHTOCR__URL and/or Gemini set
+ENGINE__URL=http://localhost:8002 uvicorn src.app_main:app --reload --port 8001
 ```
 
-## Our model (services/lightocr)
+## light-ocr (services/lightocr)
 
-`services/lightocr` is where our extraction model runs. Today that folder still holds the vendored [light-ocr](https://github.com/arcships/light-ocr) server, which only has `POST /api/v1/ocr` (text lines, no fields), so until the model is in place every call answers 404 and Gemini does the extraction. Once the model serves `POST /api/v1/extract` as described in `src/extraction/model_client.py`, it is used first with no code change.
+`services/lightocr` is the vendored [light-ocr](https://github.com/arcships/light-ocr) server: `POST /api/v1/ocr` with a page image answers text lines with a confidence and a box each. The model (~320 MB) loads in a child process on the first page and is unloaded after `IDLE_UNLOAD_SECONDS` without work, so it idles at about 50 MB. When it is busy it answers 429; the extraction container waits and retries for up to 45 s before falling back. The fields are read by the rules in `src/extraction/rules/`, tested against real light-ocr output in `tests/fixtures/ocr/`.
 
 ## Storage
 
@@ -181,27 +205,25 @@ Staging and production refuse to start with `pixelvault` and no encryption key.
 
 ## Web panel
 
-`frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the accounts app only (`VITE_API_URL`, default `http://localhost:8001`). The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
+`frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the app container only (`VITE_API_URL`, default `http://localhost:8001`), and is deployed separately on Vercel (`frontend/vercel.json`, root directory `frontend`, `VITE_API_URL` set to the app's public HTTPS address). Add the Vercel domains to `ACCOUNTS_APP__CORS_ORIGINS`. `/billing` opens Razorpay Checkout. The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
 
 ## Memory
 
-Measured on the full stack running natively (PSS per service, so shared pages are counted once), with the compose settings: Postgres `shared_buffers=64MB`, Redis `maxmemory 64mb`, `WORKER__MAX_JOBS=2`, `MALLOC_ARENA_MAX=2`, and the production frontend server.
+Measured on 2026-12-02 with the three backend containers running natively (PSS per process, so shared pages are counted once), with the compose settings: Postgres `shared_buffers=64MB`, Redis `maxmemory 64mb`, `WORKER__MAX_JOBS=2`, `ENGINE__CONCURRENCY=2`, `MALLOC_ARENA_MAX=2`, PixelVault as the store. The web panel runs on Vercel and is not counted.
 
-| State | extraction API | worker | accounts | light-ocr | frontend | Postgres | Redis | **Total** |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Cold idle | 99 | 91 | 79 | 30 | 59 | 50 | 5 | **413 MB** |
-| Idle, 2 min after work (model unloaded) | 107 | 172 | 84 | 43 | 58 | 66 | 5 | **535 MB** |
-| Right after work (model still loaded) | 115 | 190 | 81 | 416 | 52 | 61 | 5 | **~920 MB** |
-| Peak: 12 three-page PDFs at once | 102 | 488 | 82 | 418 | 52 | 64 | 5 | **1.21 GB** |
+| State | app | extraction | light-ocr | Postgres | Redis | PixelVault | **Total** |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Cold idle | 126 | 52 | 48 | 65 | 5 | 57 | **353 MB** |
+| Right after work (model still loaded) | 133 | 196 | 432 | 71 | 5 | 56 | **893 MB** |
+| Idle, 2 min after work (model unloaded) | 134 | 200 | 53 | 71 | 5 | 56 | **519 MB** |
+| Peak: 12 invoices at once | | | | | | | **1.21 GB** |
 
 What keeps it there:
 
 - **light-ocr unloads.** The model is unloaded after `IDLE_UNLOAD_SECONDS`; raise that for faster first pages, lower it for a smaller footprint.
-- **The API never extracts.** It checks for a configured engine from settings (`configured_engine_names`) and imports the invoice pipeline lazily, so OpenCV and the Gemini SDK stay out of it (about 45 MB saved).
-- **The worker trims.** After each job it returns freed memory to the OS (`src/utils/memory.py`); 300 DPI QR scans otherwise leave it at 300 MB or more.
-- **Peak follows concurrency.** It is set mostly by `WORKER__MAX_JOBS`, since each job's QR scan holds large page images. Scale with more workers on bigger machines.
-
-With PixelVault as the file store the stack idles at **579 MB** two minutes after work (PixelVault itself: 70 MB), measured on 2026-12-01.
+- **The app never extracts.** It sends files to the extraction container, so OpenCV, PyMuPDF rendering and the Gemini SDK are not loaded in it.
+- **The extraction container trims.** After each request it returns freed memory to the OS (`src/utils/memory.py`).
+- **Peak follows concurrency.** It is set by `ENGINE__CONCURRENCY` and light-ocr's queue, since each document's page renders and QR scan hold large images.
 
 ## Tests and lint
 
@@ -218,14 +240,16 @@ Integration tests run each app's migrations once into a template database, copy 
 Load test against a running stack:
 
 ```bash
-python scripts/loadtest.py --base-url http://localhost:8000 --docs 200 --concurrency 50
+python scripts/loadtest.py --base-url http://localhost:8001 --docs 200 --concurrency 50
 ```
 
 ## Layout
 
 ```
 src/
-  main.py              API entry point: middleware, error handlers, routers, lifespan
+  app_main.py          app container: accounts app + documents API (in memory) + job worker
+  engine_main.py       extraction container: POST /v1/extract, GET /health
+  main.py              documents API: middleware, error handlers, routers, lifespan
   worker.py            worker entry point (arq): extract_document, retention cron, ping
   db_tables.py         every table of the extraction service, for migrations
   routes.py            every route: /health, /v1/extractions, /v1/doc-types, the API key check
@@ -237,23 +261,25 @@ src/
   utils/               context.py (request id + its middleware), errors.py (one JSON error envelope),
                        logging_config.py, redaction.py (PII in logs), crypto.py (AES-GCM at rest),
                        health.py (dependency checks), memory.py (returns freed memory after each job)
-  accounts/            the accounts app, run on its own (main.py): login, members and roles, account-scoped extractions
+  accounts/            the accounts app: login, members and roles, API keys, usage, account-scoped extractions,
+                       billing/ (Razorpay client), services/billing_service.py
   documents/           intake: upload, list, read, delete, status machine, dedup, retention
   extraction/
-    extraction.py      our model first, Gemini when it is down; QR scan; then postprocess
-    model_client.py    HTTP client and contract for our model (services/lightocr)
+    extraction.py      light-ocr + rules first, Gemini when they fall short; QR scan; then postprocess
+    remote.py          the app's client for the extraction container (retries, timeouts)
+    rules/             ocr.py (light-ocr client, page rendering, rows), invoice.py (the field rules), engine.py
     gemini.py          Gemini client and cost calculator; json_cleaner.py repairs its JSON
     errors.py          turns model failures into stable error codes
     doc_types.py       the supported types (invoice), their result schema and formats
     prompts/           invoice.py: the three invoice prompts, ported from the base project
     schemas/           invoice.py: the JSON schema each prompt answers with
     models/            invoice.py (result fields), outcome.py (engine and outcome types), public.py (API resource)
-    postprocess/       invoice.py (QR corrections, GSTIN repair, dates), qr.py, signature.py, confidence.py,
-                       gstin.py, dates.py
+    postprocess/       invoice.py (QR corrections, GSTIN repair, dates), products.py (optional product matching),
+                       qr.py, signature.py, confidence.py, gstin.py, dates.py
     services/          extraction lifecycle (queue, run), corrections, export, service factory
 migrations/extraction/  Alembic history of the extraction database
 migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
-services/lightocr/     where our extraction model runs (today: the vendored light-ocr server)
+services/lightocr/     the vendored light-ocr server (OCR only)
 frontend/              Bear Docs web panel (TanStack Start, React, Tailwind)
 scripts/loadtest.py    load test through the /v1 API
 .github/workflows/     CI
@@ -273,7 +299,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-`src/accounts/` is a separate FastAPI app for people: `uvicorn src.accounts.main:app --port 8001`. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the extraction service only over HTTP, at `ACCOUNTS_EXTRACTION__URL` with `ACCOUNTS_EXTRACTION__API_KEY` (the service's `API__KEY`). Docs are at `/docs`.
+`src/accounts/` is the people side of the app container. It has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_DATABASE__HOST`), its own database (`accounts` by default) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app_main.py`) or over the network when run on its own (`uvicorn src.accounts.main:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |
@@ -284,7 +310,7 @@ tests/unit/, tests/integration/
 | POST | `/api/members` | owner, admin (only the owner adds admins) |
 | PATCH | `/api/members/{user_id}` | owner: change a role |
 | DELETE | `/api/members/{user_id}` | owner; admins remove members only |
-| POST | `/api/extractions` | signed in: upload a file (`file`, `doc_type`) |
+| POST | `/api/extractions` | signed in: upload a file (`file`, `doc_type`, optional `products`) |
 | GET | `/api/extractions`, `/api/extractions/{id}` | signed in: this account's extractions |
 | PATCH | `/api/extractions/{id}/fields` | signed in: correct fields |
 | GET | `/api/extractions/{id}/export?format=` | signed in |
@@ -293,6 +319,9 @@ tests/unit/, tests/integration/
 | GET | `/api/usage` | signed in: this month's documents against the plan |
 | GET, POST | `/api/api-keys` | owner, admin: list keys, create one (shown once) |
 | DELETE | `/api/api-keys/{key_id}` | owner, admin: revoke |
+| GET | `/api/billing` | signed in: plan, subscription, plans on sale |
+| POST | `/api/billing/subscription`, `/api/billing/verify`, `/api/billing/cancel` | owner, admin |
+| POST | `/api/billing/webhook` | Razorpay (signed) |
 | any | `/v1/extractions...`, `/v1/doc-types`, `/v1/usage` | the customer API: same routes, with `X-API-Key` |
 
 - **Tokens.** The access token is a 15-minute JWT that names the user. The user, role and account are read from the database on every request, so a role change or removal applies at once. Refresh tokens are random, stored hashed, rotate on every use, and a reused one revokes all of that user's sessions.
@@ -316,16 +345,21 @@ tests/unit/, tests/integration/
 - **What counts.** Every new extraction counts as one document, whatever its length; pages are recorded too. A duplicate of a file the account already has does not count, a failed extraction that is replaced is refunded, and an upload the extraction service refuses does not count.
 - **At the limit** an upload answers 402 `usage_limit_reached`, with the limit and when it resets. The check and the count happen under a per-account lock, so concurrent uploads cannot go past it.
 - **`GET /api/usage`** (and `/v1/usage`) shows the plan, documents used, the limit, what is left and pages used.
-- **Razorpay** will change an account's plan (`AccountRepository.set_plan`) once payment works.
+**Billing (Razorpay subscriptions).** Create one Razorpay plan per paid plan, set `ACCOUNTS_RAZORPAY__PLAN_IDS={"starter": "plan_...", "pro": "plan_..."}` with the key id, key secret and webhook secret, and point a Razorpay webhook at `https://<app host>/api/billing/webhook` with the `subscription.*` events. Billing stays off (`enabled: false`, 503 on purchase) until the keys are set.
 
-Still to come, in order: moving the frontend over, then Razorpay.
+- **Upgrade.** An owner or admin picks a plan; the app creates a subscription with the account id and plan in its notes, and the panel opens Razorpay Checkout with it. Checkout's success handler posts the payment id and signature to `/api/billing/verify`; once `HMAC-SHA256(key_secret, payment_id|subscription_id)` matches and the subscription's notes name this account, the account moves to the plan.
+- **Webhooks keep it in step**, signed with `X-Razorpay-Signature` and applied once per `X-Razorpay-Event-Id`. `activated`/`charged`/`resumed` keep the paid plan (and activate it if Checkout closed before verify); `halted`, `cancelled`, `completed`, `expired` and `paused` move the account to the default plan.
+- **Changing plan** creates a new subscription; once it is paid, the old one is cancelled at once and its later events are ignored.
+- **Cancel** stops renewal at the end of the paid period; the plan stays until Razorpay sends `cancelled`.
+- No card or UPI details reach Bear Docs.
 
 ## Changes from the base extraction code
 
 The port keeps the stage order, prompts, call settings and status semantics. These are the deliberate differences:
 
-- **Removed as validation:** the PO lookup and item mapping, and the `provided_gstin` match.
+- **Item mapping is optional:** the base's PO lookup is replaced by matching against a product list sent with the upload (SpoItemID, MSN, description), with the same `product_id`, `db_*` and `identified_through` fields. The `provided_gstin` match is still removed.
 - **Removed:** the hard-coded logistics-company GSTIN exclusion. No party is excluded when picking the supplier GSTIN.
+- **E-way bill:** extracted again, as `ewaybill_details` on the invoice block and `fs_eway_info` on an attached e-way bill page.
 - **Item prompt:** it keeps the base's Step 1, Step 1B and column rules, without the DB matching. It adds `serial_no`, `amount` and `item_code` (the printed MSN or item ID).
 - **Fixed in the base `json_cleaner`:** truncation recovery closed an item list with `}]` and left the root object open. It now closes every open bracket in order.
 - **Fixed in the base `fix_gstin_checksum`:** a fix of position 14 alone was reported as no change, so it was thrown away. It is now kept.
