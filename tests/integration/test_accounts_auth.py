@@ -93,9 +93,9 @@ def test_logs_and_responses_never_echo_password(accounts, caplog):
     assert PASSWORD not in caplog.text
 
 
-def test_health_checks_database_redis_and_extraction_service(accounts):
+def test_health_checks_database_redis_and_documents_api(accounts):
     body = accounts.get("/health").json()
-    assert set(body["checks"]) == {"database", "redis", "extraction"}
+    assert set(body["checks"]) == {"database", "redis", "documents"}
     assert body["checks"]["database"]["status"] == body["checks"]["redis"]["status"] == "ok"
     # Nothing listens where this fixture points the extraction client.
-    assert body["checks"]["extraction"]["status"] == "down"
+    assert body["checks"]["documents"]["status"] == "down"

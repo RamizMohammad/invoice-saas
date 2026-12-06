@@ -36,6 +36,7 @@ import re
 import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Any
 
 import httpx2
 from sqlalchemy import BigInteger, Column, DateTime, String, Table, delete, select
@@ -43,6 +44,7 @@ from sqlalchemy.dialects.postgresql import insert
 
 from src.app.core.db import Database, metadata, utcnow
 from src.common.config import StorageBackendKind, StorageSettings
+from src.common.errors import ServiceUnavailableError
 
 # ---- base ----------------------------------------------------------------------
 
@@ -170,8 +172,23 @@ storage_objects = Table(
 _c = storage_objects.c
 
 
-class PixelVaultError(RuntimeError):
-    """PixelVault answered with something other than success or not-found."""
+class PixelVaultError(ServiceUnavailableError):
+    """
+    PixelVault was unreachable, timed out, or answered with something other than
+    success or not-found. Answered as 503 storage_unavailable; the cause and the
+    configured URL go to the log, not to the caller.
+    """
+
+    code = "storage_unavailable"
+    message = "File storage is unavailable. Try again shortly."
+
+    def __init__(self, detail: str) -> None:
+        super().__init__()
+        self.detail = detail
+        logger.error("PixelVault error | %s | check STORAGE__PIXELVAULT_URL and the pixelvault service", detail)
+
+    def __str__(self) -> str:
+        return self.detail
 
 
 def _like_prefix(prefix: str) -> str:
@@ -190,6 +207,7 @@ class PixelVaultStorage(StorageBackend):
             raise ValueError("STORAGE__PIXELVAULT_URL is required for the pixelvault backend")
         self._database = database
         self._user_id = settings.pixelvault_user_id
+        self._url = settings.pixelvault_url.rstrip("/")
         self._client = httpx2.AsyncClient(
             base_url=settings.pixelvault_url.rstrip("/"),
             timeout=settings.pixelvault_timeout_seconds,
@@ -204,9 +222,16 @@ class PixelVaultStorage(StorageBackend):
 
     # -- PixelVault calls --------------------------------------------------------
 
+    async def _call(self, method: str, path: str, **kwargs: Any) -> httpx2.Response:
+        try:
+            return await self._client.request(method, path, **kwargs)
+        except httpx2.HTTPError as exc:
+            raise PixelVaultError(f"{method} {self._url}{path}: {type(exc).__name__}: {exc or 'no detail'}") from exc
+
     async def _upload(self, key: str, data: bytes, content_type: str | None) -> str:
         filename = key.rsplit("/", 1)[-1]
-        response = await self._client.post(
+        response = await self._call(
+            "POST",
             "/files",
             params={"user_id": self._user_id},
             files={"file": (filename, data, content_type or "application/octet-stream")},
@@ -220,7 +245,7 @@ class PixelVaultStorage(StorageBackend):
         return file_id
 
     async def _remove(self, file_id: str) -> None:
-        response = await self._client.delete(f"/files/{file_id}")
+        response = await self._call("DELETE", f"/files/{file_id}")
         if response.status_code not in (200, 404):
             raise PixelVaultError(f"delete failed: status={response.status_code} body={response.text[:300]}")
 
@@ -252,7 +277,7 @@ class PixelVaultStorage(StorageBackend):
         file_id = await self._file_id(key)
         if file_id is None:
             raise ObjectNotFoundError(key)
-        response = await self._client.get(f"/files/{file_id}", params={"download": "true"})
+        response = await self._call("GET", f"/files/{file_id}", params={"download": "true"})
         if response.status_code == 404:
             raise ObjectNotFoundError(key)
         if response.status_code != 200:
@@ -281,7 +306,7 @@ class PixelVaultStorage(StorageBackend):
         return await self._file_id(key) is not None
 
     async def ping(self) -> None:
-        response = await self._client.get("/health")
+        response = await self._call("GET", "/health")
         if response.status_code != 200:
             raise PixelVaultError(f"health check failed: status={response.status_code}")
 

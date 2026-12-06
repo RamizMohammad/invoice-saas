@@ -46,7 +46,13 @@ class ExtractionClient:
             raise ServiceUnavailableError(_UNAVAILABLE) from exc
         if response.status_code >= 500 or response.status_code in (401, 403):
             # 401/403: our key is wrong, which the end user cannot fix.
-            logger.error("Extraction service error | %s %s | status=%d", method, path, response.status_code)
+            error = _error_of(response)
+            logger.error(
+                "Documents API error | %s %s | status=%d code=%s", method, path, response.status_code, error.get("code")
+            )
+            if error.get("code") == "storage_unavailable":
+                # File storage is down, not extraction; say so.
+                raise ServiceUnavailableError(error.get("message") or _UNAVAILABLE)
             raise ServiceUnavailableError(_UNAVAILABLE)
         if response.status_code >= 400:
             error = _error_of(response)
@@ -96,7 +102,13 @@ class ExtractionClient:
     async def ping(self) -> None:
         response = await self._http.get("/health")
         if response.status_code != 200:
-            raise ConnectionError(f"extraction service health {response.status_code}")
+            try:
+                checks = response.json().get("checks") or {}
+                down = [name for name, check in checks.items() if check.get("status") != "ok"]
+            except (ValueError, AttributeError):
+                down = []
+            # e.g. "documents API down: storage" when PixelVault is unreachable.
+            raise ConnectionError(f"documents API down: {', '.join(down) or response.status_code}")
 
     async def close(self) -> None:
         await self._http.aclose()

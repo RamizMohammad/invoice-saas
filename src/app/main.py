@@ -81,7 +81,11 @@ def create_app(
         accounts_settings.extraction.api_key = settings.api.key
     accounts_settings.extraction.url = DOCUMENTS_BASE_URL
     accounts_resources = AccountsResources.from_settings(
-        accounts_settings, extraction_transport=httpx2.ASGITransport(documents_app)
+        accounts_settings,
+        # raise_app_exceptions=False: a crash inside the documents API comes back as its own
+        # 500 response (logged there with the traceback), not as an exception the client
+        # would take for "unreachable".
+        extraction_transport=httpx2.ASGITransport(documents_app, raise_app_exceptions=False),
     )
     accounts_app = create_accounts_app(accounts_settings, accounts_resources)
     accounts_lifespan = accounts_app.router.lifespan_context

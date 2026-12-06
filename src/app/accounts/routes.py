@@ -98,7 +98,8 @@ async def health(response: Response, resources: ResourcesDep) -> HealthResponse:
         checks={
             "database": resources.database.ping,
             "redis": resources.redis_ping,
-            "extraction": resources.extraction.ping,
+            # The documents API: its database, the job queue and file storage (PixelVault).
+            "documents": resources.extraction.ping,
         },
         timeout_seconds=resources.settings.app.health_check_timeout,
     )

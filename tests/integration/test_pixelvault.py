@@ -157,6 +157,23 @@ def test_upload_extract_and_delete_through_the_api(api):
     assert count(api, "storage_objects") == 0
 
 
+def test_unreachable_pixelvault_is_reported_as_storage_not_extraction(api):
+    def refuse(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("All connection attempts failed", request=request)
+
+    settings = StorageSettings(backend=StorageBackendKind.PIXELVAULT, pixelvault_url="http://pixelvault:8006")
+    database = api.app.state.resources.database
+    api.app.state.resources.storage = PixelVaultStorage(settings, database, transport=httpx2.MockTransport(refuse))
+
+    response = create(api, make_pdf("Invoice No: PV-2"))
+    assert response.status_code == 503
+    assert response.json()["error"]["code"] == "storage_unavailable"
+    assert "storage" in response.json()["error"]["message"]
+
+    health = api.get("/health")
+    assert health.status_code == 503 and health.json()["checks"]["storage"]["status"] == "down"
+
+
 def test_settings_require_a_url_and_encryption_outside_development():
     with pytest.raises(ValueError, match="PIXELVAULT_URL"):
         Settings(_env_file=None, storage={"backend": "pixelvault"})
