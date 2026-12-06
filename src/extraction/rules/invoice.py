@@ -25,6 +25,7 @@ document to Gemini when that list isn't empty.
 from __future__ import annotations
 
 import contextlib
+import itertools
 import re
 from dataclasses import dataclass, field
 from datetime import date
@@ -111,6 +112,8 @@ _ITEM_HEADERS: list[tuple[str, re.Pattern[str]]] = [
     ("cgst_rate", re.compile(r"\bcgst\b", re.I)),
     ("sgst_rate", re.compile(r"\b(?:sgst|utgst)\b", re.I)),
     ("igst_rate", re.compile(r"\bigst\b", re.I)),
+    # One "GST Rate" / "Tax %" column; split into CGST+SGST or IGST from what the invoice charges.
+    ("gst_rate", re.compile(r"\b(?:gst|tax)\s*(?:rate|%)|^gst$", re.I)),
     ("quantity", re.compile(r"\b(?:qty|quantity|qnty)\b", re.I)),
     ("unit", re.compile(r"^(?:unit|uom|per)$", re.I)),
     ("unit_price", re.compile(r"\b(?:rate|price|unit\s*price|mrp)\b", re.I)),
@@ -691,23 +694,147 @@ _TABLE_HEADER_HINT = re.compile(
 )
 
 
+_TAX_COLUMNS = {"cgst_rate", "sgst_rate", "igst_rate", "gst_rate"}
+# Columns the rules do not read. They still own their x-range, so their values
+# (a tax amount, a batch number) do not spill into the neighbouring columns.
+OTHER = "_other"
+
+
 def _header_columns(row: Row) -> list[tuple[str, float, float]] | None:
     columns: list[tuple[str, float, float]] = []
     taken: set[str] = set()
     for cell in row.cells:
         for name, pattern in _ITEM_HEADERS:
-            if name in taken and name not in ("amount",):
+            if not pattern.search(cell.text):
                 continue
-            if pattern.search(cell.text):
-                if name == "amount" and "amount" in taken:
-                    columns = [c for c in columns if c[0] != "amount"]  # the right-most amount column wins
-                columns.append((name, cell.x0, cell.x1))
-                taken.add(name)
+            if name in _TAX_COLUMNS and name in taken:
+                # "CGST Amt" after "CGST Rate": a tax amount, not the line amount.
+                columns.append((OTHER, cell.x0, cell.x1))
                 break
+            if name in taken and name != "amount":
+                continue
+            if name == "amount" and "amount" in taken:
+                # The right-most amount column wins; the earlier one stays as a column of its own.
+                columns = [(OTHER, x0, x1) if c == "amount" else (c, x0, x1) for c, x0, x1 in columns]
+            columns.append((name, cell.x0, cell.x1))
+            taken.add(name)
+            break
+        else:
+            if re.search(r"[A-Za-z]{2}", cell.text):
+                columns.append((OTHER, cell.x0, cell.x1))
     names = {c[0] for c in columns}
     if "description" in names and len(names & {"quantity", "unit_price", "amount", "hsn_code"}) >= 2:
         return columns
     return None
+
+
+def _is_header_part(row: Row) -> bool:
+    """A line that can belong to a header: words, no figures (an item row has quantities and prices)."""
+    return not any(re.search(r"\d{2}", c.text) for c in row.cells) and any(
+        re.search(r"[A-Za-z]{2}", c.text) for c in row.cells
+    )
+
+
+def _stack_rows(rows: list[Row]) -> Row:
+    """Header lines printed on top of each other ("Unit" over "Price"), read as one header row."""
+    cells = sorted((c for row in rows for c in row.cells), key=lambda c: c.x0)
+    stacks: list[list[OcrLine]] = []
+    for cell in cells:
+        for stack in stacks:
+            left, right = min(c.x0 for c in stack), max(c.x1 for c in stack)
+            overlap = min(cell.x1, right) - max(cell.x0, left)
+            if overlap > 0.3 * min(cell.x1 - cell.x0, right - left):
+                stack.append(cell)
+                break
+        else:
+            stacks.append([cell])
+    merged = []
+    for stack in stacks:
+        stack.sort(key=lambda c: c.y0)
+        merged.append(
+            OcrLine(
+                " ".join(c.text for c in stack),
+                min(c.confidence for c in stack),
+                min(c.x0 for c in stack),
+                min(c.y0 for c in stack),
+                max(c.x1 for c in stack),
+                max(c.y1 for c in stack),
+                stack[0].page,
+            )
+        )
+    return Row(merged, rows[0].page, rows[-1].index)
+
+
+def _find_header(rows: list[Row], index: int) -> tuple[list[tuple[str, float, float]], int] | None:
+    """
+    The item table header starting at rows[index], if any, and the index of its last line.
+    A header may wrap over up to three lines, with a group heading ("IGST") above some columns.
+    """
+    if not _is_header_part(rows[index]) and _header_columns(rows[index]) is None:
+        return None
+    best: tuple[int, int, list[tuple[str, float, float]]] | None = None  # (named columns, -lines, columns)
+    for size in (1, 2, 3):
+        window = rows[index : index + size]
+        if len(window) < size or any(r.page != rows[index].page for r in window):
+            break
+        if size > 1:
+            heights = [c.y1 - c.y0 for r in window for c in r.cells]
+            line = sorted(heights)[len(heights) // 2] if heights else 0
+            close = all(
+                min(c.y0 for c in b.cells) - max(c.y1 for c in a.cells) < 1.2 * line
+                for a, b in itertools.pairwise(window)
+            )
+            if not close or not all(_is_header_part(r) for r in window):
+                break
+        columns = _header_columns(window[0] if size == 1 else _stack_rows(window))
+        if columns is None:
+            continue
+        named = sum(1 for c in columns if c[0] != OTHER)
+        if best is None or named > best[0]:
+            best = (named, -size, columns)
+    if best is None:
+        return None
+    return best[2], index - best[1] - 1
+
+
+def _split_spanning(cell: OcrLine, spread: list[tuple[str, float, float]]) -> list[tuple[str, OcrLine]]:
+    """
+    A cell OCR merged across columns ("PCS 8.40", "39172390 120"), split into its columns.
+    Words are placed by their share of the cell's width; an HSN code glued to the quantity
+    ("39172390120") is cut after its 8 digits.
+    """
+    spans = [(name, max(0.0, min(cell.x1, right) - max(cell.x0, left))) for name, left, right in spread]
+    width = max(cell.x1 - cell.x0, 1.0)
+    covered = [name for name, overlap in spans if overlap > 0.2 * width]
+    if len(covered) < 2:
+        return [(_column_of(cell, spread), cell)]
+    if (
+        "hsn_code" in covered
+        and re.fullmatch(r"\d{9,14}", cell.text.replace(" ", ""))
+        and covered.index("hsn_code") + 1 < len(covered)
+    ):
+        digits = cell.text.replace(" ", "")
+        cut = cell.x0 + width * 8 / len(digits)
+        nxt = covered[covered.index("hsn_code") + 1]
+        return [
+            ("hsn_code", OcrLine(digits[:8], cell.confidence, cell.x0, cell.y0, cut, cell.y1, cell.page)),
+            (nxt, OcrLine(digits[8:], cell.confidence, cut, cell.y0, cell.x1, cell.y1, cell.page)),
+        ]
+    out: list[tuple[str, OcrLine]] = []
+    position = 0
+    for word in cell.text.split():
+        start = cell.text.index(word, position)
+        position = start + len(word)
+        x0 = cell.x0 + width * start / len(cell.text)
+        x1 = cell.x0 + width * position / len(cell.text)
+        piece = OcrLine(word, cell.confidence, x0, cell.y0, x1, cell.y1, cell.page)
+        name = _column_of(piece, spread)
+        if out and out[-1][0] == name:
+            last = out[-1][1]
+            out[-1] = (name, OcrLine(f"{last.text} {word}", last.confidence, last.x0, last.y0, x1, last.y1, last.page))
+        else:
+            out.append((name, piece))
+    return out
 
 
 def _column_of(cell: OcrLine, columns: list[tuple[str, float, float]]) -> str:
@@ -732,11 +859,15 @@ def extract_items(doc: Doc) -> tuple[list[dict[str, Any]], list[dict[str, float]
     confs: list[dict[str, float]] = []
     index = 0
     rows = doc.rows
+    igst_only = any(re.search(r"\bigst\b", r.text, re.I) for r in rows) and not any(
+        re.search(r"\bcgst\b", r.text, re.I) for r in rows
+    )
     while index < len(rows):
-        columns = _header_columns(rows[index])
-        if columns is None:
+        found = _find_header(rows, index)
+        if found is None:
             index += 1
             continue
+        columns, index = found
         # Spread each column to the midpoint of its neighbours, so values that sit a little
         # left or right of their heading still land in it.
         columns.sort(key=lambda c: c[1])
@@ -760,7 +891,8 @@ def extract_items(doc: Doc) -> tuple[list[dict[str, Any]], list[dict[str, float]
                 break
             cells: dict[str, list[OcrLine]] = {}
             for cell in row.cells:
-                cells.setdefault(_column_of(cell, spread), []).append(cell)
+                for name, piece in _split_spanning(cell, spread):
+                    cells.setdefault(name, []).append(piece)
             desc = " ".join(c.text for c in cells.get("description", [])).strip()
             glued = re.match(r"^(\d{1,3})[.)]?\s+(?=\S)", desc)
             expected = len(items) + (2 if current is not None else 1)
@@ -800,6 +932,12 @@ def extract_items(doc: Doc) -> tuple[list[dict[str, Any]], list[dict[str, float]
                     "sgst_rate": _rate(cells, "sgst_rate"),
                     "igst_rate": _rate(cells, "igst_rate"),
                 }
+                gst = _rate(cells, "gst_rate")
+                if gst is not None and current["igst_rate"] is None and current["cgst_rate"] is None:
+                    if igst_only:
+                        current["igst_rate"] = gst
+                    else:
+                        current["cgst_rate"] = current["sgst_rate"] = round(gst / 2, 2)
                 current_conf = {
                     name: min(c.confidence for c in found)
                     for name, found in cells.items()

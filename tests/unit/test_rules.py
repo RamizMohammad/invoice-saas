@@ -105,6 +105,39 @@ def test_tally_layout_labels_above_values_and_side_by_side_parties():
     assert result.confidence["signature.is_signed"] == 0.3  # ink can't be read by rules
 
 
+def _rows(name: str) -> list[tuple]:
+    result = extract_blocks(_pages(name), reference=TODAY)
+    assert result.missing == [], result.missing
+    keys = ("description", "hsn_code", "quantity", "unit", "unit_price", "amount")
+    return [tuple(row[k] for k in keys) for row in result.blocks["items"]["item_info"]]
+
+
+def test_a_header_wrapped_over_two_lines():
+    # "Unit / Price", "Taxable / Value", "GST / Rate" each on two lines; "Qty" and "UOM" on one.
+    assert _rows("wrapped") == [
+        ("Hex Bolt M12 x 50 GI", "73181500", 500.0, "PCS", 8.4, 4200.0),
+        ("Spring Washer M12", "73182100", 1000.0, "PCS", 1.1, 1100.0),
+    ]
+    rows = extract_blocks(_pages("wrapped"), reference=TODAY).blocks["items"]["item_info"]
+    assert rows[0]["igst_rate"] == 18.0  # the single GST Rate column, on an IGST invoice
+
+
+def test_tight_columns_ocr_glued_together():
+    # OCR reads the HSN and the quantity as one word ("39172390120").
+    assert _rows("tight") == [
+        ("PVC Conduit Pipe 25mm", "39172390", 120.0, "NOS", 45.0, 5400.0),
+        ("PVC Bend 25mm", "39174000", 200.0, "NOS", 6.5, 1300.0),
+    ]
+
+
+def test_a_group_heading_over_tax_columns():
+    # "IGST" over "Rate" and "Amt": the IGST rate is not the unit price, the IGST amount not the line amount.
+    rows = extract_blocks(_pages("grouped"), reference=TODAY).blocks["items"]["item_info"]
+    assert [(r["quantity"], r["unit_price"], r["igst_rate"], r["amount"]) for r in rows] == [
+        (50.0, 980.0, 12.0, 54880.0)
+    ]
+
+
 def test_inline_labels_freight_igst_and_eway_number():
     result = extract_blocks(_pages("simple"), reference=TODAY)
     invoice, fs = result.blocks["invoice"], result.blocks["fs"]
