@@ -43,8 +43,6 @@ Bodies are the extraction service's, plus `uploaded_by` (a user id) and
 `api_key_id`. An upload past the plan's monthly limit answers 402.
 """
 
-from __future__ import annotations
-
 import logging
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any

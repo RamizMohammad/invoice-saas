@@ -25,7 +25,7 @@ npm run dev
 
 This is the Bear Docs web panel: the landing page, signup and login, the dashboard, uploads, document review, the developer guide, API keys and team members.
 
-- **Backend.** Every call goes to the app container (`../src/app_main.py`): `/api/*` with the user's JWT. Set `VITE_API_URL` (see `.env.example`, default `http://localhost:8001`) and start the backend with `docker compose up` from the repository root. The dev server runs on http://localhost:8080, which `ACCOUNTS_APP__CORS_ORIGINS` allows.
+- **Backend.** Every call goes to the app container (`../src/app/main.py`): `/api/*` with the user's JWT. Set `VITE_API_URL` (see `.env.example`, default `http://localhost:8001`) and start the backend with `docker compose up` from the repository root. The dev server runs on http://localhost:8080, which `ACCOUNTS_APP__CORS_ORIGINS` allows.
 - **Billing.** `/billing` shows the plan and opens Razorpay Checkout (loaded from checkout.razorpay.com on the first click) for owners and admins. The backend creates the subscription and checks the payment signature; no Razorpay secret is in the browser.
 - **The bear.** `src/components/bear/Bear.tsx` has five poses (`read`, `scan`, `review`, `upload`, `done`, WebP files in `src/assets/bear/`) and their moments: a sweeping scanner beam, a magnifier gleam, confetti, pages flying into the stack while a file is dragged (`catching`), snoozing when the user is idle (`sleepy` with `useIdle`), and a hop with a quip when poked. `PeekingBear` peeks over the login card. Motion respects `prefers-reduced-motion`.
 - **Theme.** Tokens live in `src/styles.css`: the FieldIQ violet taken deeper, gold accents, Fraunces for display type and Figtree for text.
