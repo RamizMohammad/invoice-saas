@@ -70,7 +70,9 @@ _DATE_PATTERNS = [
 
 LABELS = {
     "invoice_number": re.compile(
-        r"\b(?:tax\s+)?(?:invoice|inv|bill)\s*(?:no|number|num|#|id)\b\.?|\bdocument\s*no\b\.?|\binvoice\s*#", re.I
+        r"\b(?:tax\s+)?(?:invoice|inv|bill)\.?\s*(?:no|number|num|#|id)\b\.?|\bdocument\s*no\b\.?|\binvoice\s*#"
+        r"|\bvoucher\s*(?:no|number)\b\.?|\bserial\s+no\.?\s+of\s+invoice\b",
+        re.I,
     ),
     "invoice_date": re.compile(
         r"\b(?:invoice|inv|bill)\s*date\b|\bdate\s+of\s+invoice\b|\binvoice\s+dated\b|\bdated(?:\s+on)?\b|^date\b", re.I

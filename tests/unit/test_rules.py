@@ -278,6 +278,22 @@ def test_phone_photos_are_turned_upright_and_shrunk():
     assert cv2.imdecode(np.frombuffer(small, np.uint8), cv2.IMREAD_COLOR).shape[:2] == (600, 800)
 
 
+@pytest.mark.parametrize(
+    "label", ["Invoice No.", "Inv. No.", "INV.NO.", "Bill No.", "Voucher No.", "Serial No. of Invoice", "Invoice #"]
+)
+def test_invoice_number_labels(label):
+    from src.extraction.rules.invoice import LABELS
+
+    assert LABELS["invoice_number"].search(label)
+
+
+@pytest.mark.parametrize("label", ["Buyer's Order No.", "Delivery Note No.", "Dispatch Doc No."])
+def test_other_references_are_not_invoice_numbers(label):
+    from src.extraction.rules.invoice import LABELS
+
+    assert not LABELS["invoice_number"].search(label)
+
+
 # -- product matching -------------------------------------------------------------------------
 
 
