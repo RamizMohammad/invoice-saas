@@ -187,7 +187,9 @@ ENGINE__URL=http://localhost:8002 uvicorn src.app.main:app --reload --port 8001
 
 ## light-ocr (services/lightocr)
 
-`services/lightocr` is the vendored [light-ocr](https://github.com/arcships/light-ocr) server: `POST /api/v1/ocr` with a page image answers text lines with a confidence and a box each. The model (~320 MB) loads in a child process on the first page and is unloaded after `IDLE_UNLOAD_SECONDS` without work, so it idles at about 50 MB. When it is busy it answers 429; the extraction container waits and retries for up to 45 s before falling back. The fields are read by the rules in `src/extraction/rules/`, tested against real light-ocr output in `tests/fixtures/ocr/`.
+`services/lightocr` is the vendored [light-ocr](https://github.com/arcships/light-ocr) server: `POST /api/v1/ocr` with a page image answers text lines with a confidence and a box each. The model (~320 MB) loads in a child process on the first page and is unloaded after `IDLE_UNLOAD_SECONDS` without work, so it idles at about 50 MB. When it is busy (429), restarting its model (5xx) or briefly unreachable, the extraction container waits and retries for up to 45 s before falling back. An unload never touches a request already arriving: the next page starts a fresh OCR process, and a process that dies under a page is replaced and the page retried once.
+
+Photos and scans are turned upright by their EXIF orientation and shrunk to 2400 px on the long side before OCR. A page that reads sideways (most text boxes taller than wide) is turned 90° both ways and read again, and one that reads with low confidence is also tried upside down; the best reading is kept. Upright pages are read once. The fields are read by the rules in `src/extraction/rules/`, tested against real light-ocr output in `tests/fixtures/ocr/`.
 
 ## Storage
 

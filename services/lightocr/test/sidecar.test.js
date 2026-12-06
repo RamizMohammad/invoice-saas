@@ -33,7 +33,7 @@ test('loads on demand, reads the page and unloads when idle', { timeout: 60000 }
   await withServer({ executionMode: 'cpu', queueCapacity: 2, threads: 2, idleUnloadSeconds: 1 }, async (base, engine) => {
     let info = await (await fetch(`${base}/info`)).json();
     assert.equal(info.execution.loaded, false);
-    assert.equal(engine.child, null);
+    assert.equal(engine.worker, null);
 
     const response = await ocr(base, fs.readFileSync(fixture));
     assert.equal(response.status, 200);
@@ -47,10 +47,34 @@ test('loads on demand, reads the page and unloads when idle', { timeout: 60000 }
     assert.equal(info.execution.loaded, true);
 
     await new Promise((r) => setTimeout(r, 2500));
-    assert.equal(engine.child, null, 'model unloaded after idle');
+    assert.equal(engine.worker, null, 'model unloaded after idle');
 
     const again = await ocr(base, fs.readFileSync(fixture));
     assert.equal(again.status, 200, 'reloads on the next page');
+  });
+});
+
+test('a page arriving while the idle child shuts down still gets read', { timeout: 90000 }, async () => {
+  await withServer({ executionMode: 'cpu', queueCapacity: 2, threads: 2, idleUnloadSeconds: 0 }, async (base, engine) => {
+    const page = fs.readFileSync(fixture);
+    assert.equal((await ocr(base, page)).status, 200);
+    // Unload, then send at once: the old child is still exiting when the request lands.
+    for (let i = 0; i < 5; i += 1) {
+      engine.unload();
+      const response = await ocr(base, page);
+      assert.equal(response.status, 200, `request ${i} right after unload`);
+    }
+  });
+});
+
+test('a child that dies under a request is replaced and the request retried', { timeout: 90000 }, async () => {
+  await withServer({ executionMode: 'cpu', queueCapacity: 2, threads: 2, idleUnloadSeconds: 0 }, async (base, engine) => {
+    const page = fs.readFileSync(fixture);
+    assert.equal((await ocr(base, page)).status, 200);
+    const pending = ocr(base, page);
+    await new Promise((r) => setTimeout(r, 50));
+    engine.worker.child.kill('SIGKILL');
+    assert.equal((await pending).status, 200);
   });
 });
 

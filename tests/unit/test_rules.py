@@ -15,7 +15,7 @@ from src.extraction.models.invoice import LineItem
 from src.extraction.models.outcome import EngineError, ExtractionStatus, outcome_from_dict, outcome_to_dict
 from src.extraction.rules.engine import LightOcrRulesEngine
 from src.extraction.rules.invoice import amount, extract_blocks, fix_gstin, gstins_in, parse_date
-from src.extraction.rules.ocr import OcrClient, OcrLine, Page, group_rows
+from src.extraction.rules.ocr import MAX_IMAGE_SIDE, OcrClient, OcrLine, Page, group_rows, to_page_images
 from src.extraction.utils.products import match_products, similarity
 from src.extraction.utils.qr import FileProcessor
 from tests.fakes import FakeEngine, request
@@ -168,7 +168,8 @@ async def test_missing_fields_hand_off_to_gemini():
     assert "invoice_total" in outcome.attempts[0].detail
 
 
-async def test_unreadable_scan_and_sidecar_errors_raise():
+async def test_unreadable_scan_and_sidecar_errors_raise(monkeypatch):
+    monkeypatch.setattr("src.extraction.rules.ocr.BUSY_RETRY_SECONDS", 0.3)
     blurry = httpx2.MockTransport(
         lambda _: httpx2.Response(
             200, json={"lines": [{"text": "smudge", "confidence": 0.2, "box": [{"x": 0, "y": 0}] * 4}]}
@@ -187,6 +188,94 @@ async def test_unreadable_scan_and_sidecar_errors_raise():
             request(file_bytes=_pdf("simple"))
         )
     assert failed.value.error_code == "lightocr_http_error"
+
+
+def _sideways(lines: list[dict]) -> list[dict]:
+    """The same lines as OCR reports them on a page lying on its side: tall boxes, garbled text."""
+    turned = []
+    for line in lines:
+        box = [{"x": p["y"], "y": p["x"]} for p in line["box"]]
+        turned.append({**line, "text": line["text"][::2], "confidence": 0.6, "box": box})
+    return turned
+
+
+async def test_a_sideways_page_is_turned_and_the_best_reading_kept():
+    upright = json.loads((FIXTURES / "simple.json").read_text())["pages"][0]
+    readings = iter([_sideways(upright), upright, _sideways(upright)])  # as sent, turned 90, turned 270
+    seen = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(200, json={"lines": next(readings)})
+
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    engine = LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=httpx2.MockTransport(handler)))
+    output = await engine.extract(request(file_bytes=_pdf("simple")))
+    assert len(seen) == 3
+    assert output.blocks["invoice"]["invoice_number"] == "NSW/1093"
+
+
+async def test_an_upright_page_is_read_once():
+    calls = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        calls.append(request)
+        return httpx2.Response(200, json={"lines": json.loads((FIXTURES / "simple.json").read_text())["pages"][0]})
+
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    await LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=httpx2.MockTransport(handler))).extract(
+        request(file_bytes=_pdf("simple"))
+    )
+    assert len(calls) == 1
+
+
+async def test_a_restarting_sidecar_is_waited_for():
+    recorded = json.loads((FIXTURES / "simple.json").read_text())["pages"][0]
+    answers = iter(["refused", 500, 503, 200])
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        answer = next(answers)
+        if answer == "refused":
+            raise httpx2.ConnectError("connection refused", request=request)
+        if answer == 500:
+            return httpx2.Response(500, json={"error": "engine_exited"})
+        if answer == 503:
+            return httpx2.Response(503, text="starting")
+        return httpx2.Response(200, json={"lines": recorded})
+
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    output = await LightOcrRulesEngine(
+        settings, ocr=OcrClient(settings, transport=httpx2.MockTransport(handler))
+    ).extract(request(file_bytes=_pdf("simple")))
+    assert output.blocks["invoice"]["invoice_number"] == "NSW/1093"
+
+
+def _jpeg_with_orientation(width: int, height: int, orientation: int) -> bytes:
+    import cv2
+    import numpy as np
+
+    image = np.full((height, width, 3), 255, np.uint8)
+    cv2.rectangle(image, (0, 0), (width // 10, height // 10), (0, 0, 0), -1)  # mark the top-left corner
+    jpeg = cv2.imencode(".jpg", image)[1].tobytes()
+    tiff = b"II*\x00\x08\x00\x00\x00" + b"\x01\x00" + b"\x12\x01\x03\x00\x01\x00\x00\x00"
+    tiff += orientation.to_bytes(2, "little") + b"\x00\x00" + b"\x00\x00\x00\x00"
+    app1 = b"Exif\x00\x00" + tiff
+    return jpeg[:2] + b"\xff\xe1" + (len(app1) + 2).to_bytes(2, "big") + app1 + jpeg[2:]
+
+
+def test_phone_photos_are_turned_upright_and_shrunk():
+    import cv2
+    import numpy as np
+
+    # A 12 MP photo stored landscape, tagged "rotate 90 clockwise to view" (EXIF orientation 6).
+    [(page, mime)] = to_page_images(_jpeg_with_orientation(4032, 3024, 6), "image/jpeg", dpi=200, max_pages=15)
+    image = cv2.imdecode(np.frombuffer(page, np.uint8), cv2.IMREAD_COLOR)
+    height, width = image.shape[:2]
+    assert mime == "image/png"
+    assert height > width and max(height, width) == MAX_IMAGE_SIDE
+
+    [(small, _)] = to_page_images(_jpeg_with_orientation(800, 600, 1), "image/jpeg", dpi=200, max_pages=15)
+    assert cv2.imdecode(np.frombuffer(small, np.uint8), cv2.IMREAD_COLOR).shape[:2] == (600, 800)
 
 
 # -- product matching -------------------------------------------------------------------------
