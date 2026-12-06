@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -166,6 +167,54 @@ async def test_missing_fields_hand_off_to_gemini():
     assert outcome.engine == "gemini" and gemini.calls == 1
     assert outcome.attempts[0].error_code == "lightocr_incomplete"
     assert "invoice_total" in outcome.attempts[0].detail
+
+
+async def test_without_gemini_a_partial_read_comes_back_for_review():
+    engine = _engine("simple", drop="Grand Total")
+    extractor = InvoiceExtractor([engine], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    outcome = await extractor.extract(request(file_bytes=_pdf("simple")))
+    assert outcome.status is ExtractionStatus.PARTIAL_SUCCESS
+    assert outcome.engine == "lightocr"
+    assert outcome.fields["invoice.invoice_number"].value == "NSW/1093"  # what was read is kept
+    assert [w.code for w in outcome.warnings] == ["fields_not_found"]
+    assert "invoice total" in outcome.warnings[0].message
+    assert outcome.attempts[0].error_code == "lightocr_incomplete"
+
+
+async def test_when_gemini_fails_too_the_partial_read_is_returned():
+    gemini = FakeEngine("gemini", raises=TimeoutError())
+    engine = _engine("simple", drop="Grand Total")
+    extractor = InvoiceExtractor([engine, gemini], FileProcessor(pdf_dpi=100), default_confidence=0.85)
+    outcome = await extractor.extract(request(file_bytes=_pdf("simple")))
+    assert outcome.status is ExtractionStatus.PARTIAL_SUCCESS and outcome.engine == "lightocr"
+    assert [a.outcome for a in outcome.attempts] == ["error", "timeout"]
+
+
+async def test_rows_that_overshoot_the_total_are_kept_but_sent_to_review():
+    recorded = json.loads((FIXTURES / "simple.json").read_text())["pages"][0]
+    # The Grand Total misread as 1.00: the rows now add up to more than the invoice.
+    lines = []
+    total_seen = False
+    for line in recorded:
+        if total_seen and re.fullmatch(r"[\d,]+\.\d{2}", line["text"]):
+            line = {**line, "text": "1.00"}
+            total_seen = False
+        total_seen = total_seen or "Grand Total" in line["text"]
+        lines.append(line)
+    settings = LightOcrSettings(url="http://lightocr:3000")
+    transport = httpx2.MockTransport(lambda _: httpx2.Response(200, json={"lines": lines}))
+    engine = LightOcrRulesEngine(settings, ocr=OcrClient(settings, transport=transport))
+    outcome = await InvoiceExtractor([engine], FileProcessor(pdf_dpi=100), default_confidence=0.85).extract(
+        request(file_bytes=_pdf("simple"))
+    )
+    assert outcome.status is ExtractionStatus.PARTIAL_SUCCESS
+    assert "line_items_unverified" in [w.code for w in outcome.warnings]
+    assert outcome.line_items and all(
+        cell.confidence <= 0.3
+        for row in outcome.line_items
+        for name, cell in row.items()
+        if cell.value not in (None, "")
+    )
 
 
 async def test_unreadable_scan_and_sidecar_errors_raise(monkeypatch):

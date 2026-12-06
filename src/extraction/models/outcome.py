@@ -86,6 +86,18 @@ class EngineError(Exception):
         self.user_message = user_message
 
 
+class IncompleteRead(EngineError):
+    """
+    An engine read the document but missed required fields. `partial` is what it did read;
+    the extractor returns it as PARTIAL_SUCCESS when no later engine reads everything.
+    """
+
+    def __init__(self, error_code: str, user_message: str, *, partial: EngineOutput, missing: list[str]) -> None:
+        super().__init__(error_code, user_message, detail="missing=" + ",".join(missing))
+        self.partial = partial
+        self.missing = missing
+
+
 class ExtractionStatus(StrEnum):
     SUCCESS = "SUCCESS"
     PARTIAL_SUCCESS = "PARTIAL_SUCCESS"

@@ -40,7 +40,9 @@ from src.extraction.models.outcome import (
     EngineRequest,
     ExtractionOutcome,
     ExtractionStatus,
+    IncompleteRead,
     Usage,
+    Warning,
 )
 from src.extraction.prompts.invoice import (
     BULK_FS_INVOICE_PROMPT,
@@ -261,7 +263,7 @@ class InvoiceExtractor:
         usage = Usage(pages=request.page_count)
         attempts: list[EngineAttempt] = []
         try:
-            (engine_output, last_error), qr_results = await asyncio.gather(
+            (engine_output, last_error, missing), qr_results = await asyncio.gather(
                 self._run_engines(request, attempts),
                 asyncio.to_thread(self._scan_qr, request.file_bytes, request.mime_type),
             )
@@ -281,6 +283,8 @@ class InvoiceExtractor:
             )
             outcome.usage = usage
             outcome.attempts = attempts
+            if missing:
+                _mark_partial(outcome, missing)
             return outcome
 
         except asyncio.CancelledError:
@@ -300,9 +304,14 @@ class InvoiceExtractor:
 
     async def _run_engines(
         self, request: EngineRequest, attempts: list[EngineAttempt]
-    ) -> tuple[EngineOutput | None, BaseException | None]:
-        """Try each engine in order; the first that answers wins."""
+    ) -> tuple[EngineOutput | None, BaseException | None, list[str]]:
+        """
+        Try each engine in order; the first that reads everything wins. If none does, the
+        first partial read (an engine that missed required fields) is returned with what it
+        missed, so the document comes back PARTIAL_SUCCESS instead of failing.
+        """
         last_error: BaseException | None = None
+        partial: IncompleteRead | None = None
         for engine in self._engines:
             started = time.monotonic()
             try:
@@ -311,14 +320,19 @@ class InvoiceExtractor:
                 raise
             except Exception as exc:
                 last_error = exc
+                if isinstance(exc, IncompleteRead) and partial is None:
+                    partial = exc
                 _, error_code, detail = classify_exception(exc)
                 outcome = "timeout" if isinstance(exc, TimeoutError) else "error"
                 attempts.append(EngineAttempt(engine.name, outcome, _ms(started), error_code, detail[:500]))
                 logger.warning("Engine failed, trying the next | engine=%s | error_code=%s", engine.name, error_code)
                 continue
             attempts.append(EngineAttempt(engine.name, "ok", _ms(started)))
-            return output, None
-        return None, last_error
+            return output, None, []
+        if partial is not None:
+            logger.info("No engine read every field; returning the partial read | missing=%s", partial.missing)
+            return partial.partial, None, partial.missing
+        return None, last_error, []
 
     def _scan_qr(self, file_bytes: bytes, mime_type: str) -> list[dict[str, Any]]:
         # QR is an enrichment: a decoder crash must not fail the document.
@@ -327,6 +341,37 @@ class InvoiceExtractor:
         except Exception:
             logger.warning("QR scan failed, continuing without QR data", exc_info=True)
             return []
+
+
+_UNVERIFIED_CONFIDENCE = 0.3
+_MISSING_LABELS = {
+    "invoice_number": "invoice number",
+    "invoice_total": "invoice total",
+    "supplier_gstin": "supplier GSTIN",
+    "line_items": "line items",
+}
+
+
+def _mark_partial(outcome: ExtractionOutcome, missing: list[str]) -> None:
+    """A partial read: say what was not found, and send the rest to review."""
+    absent = [_MISSING_LABELS[name] for name in missing if name in _MISSING_LABELS]
+    if absent:
+        outcome.warnings.append(
+            Warning("fields_not_found", f"Not found on the document: {', '.join(absent)}. Fill these in before use.")
+        )
+    if "line_items_consistent" in missing:
+        # Keep the rows, but send every value in them to review.
+        for row in outcome.line_items:
+            for cell in row.values():
+                cell.confidence = min(cell.confidence, _UNVERIFIED_CONFIDENCE)
+        outcome.warnings.append(
+            Warning(
+                "line_items_unverified",
+                "The line items add up to more than the invoice total. Check each row against the document.",
+            )
+        )
+    outcome.status = ExtractionStatus.PARTIAL_SUCCESS
+    outcome.message = "Some fields could not be read; check the warnings and the fields marked for review"
 
 
 def build_invoice_extractor(settings: Settings) -> InvoiceExtractor:

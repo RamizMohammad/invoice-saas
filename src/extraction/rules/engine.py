@@ -22,7 +22,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from src.common.config import LightOcrSettings
-from src.extraction.models.outcome import EngineCall, EngineError, EngineOutput, EngineRequest
+from src.extraction.models.outcome import EngineCall, EngineError, EngineOutput, EngineRequest, IncompleteRead
 from src.extraction.rules.invoice import extract_blocks
 from src.extraction.rules.ocr import OcrClient
 
@@ -61,16 +61,18 @@ class LightOcrRulesEngine:
             len(result.blocks["items"]["item_info"]),
             result.missing or "none",
         )
-        if result.missing:
-            raise EngineError(
-                "lightocr_incomplete",
-                "Local OCR could not find every required field.",
-                detail="missing=" + ",".join(result.missing),
-            )
-        return EngineOutput(
+        output = EngineOutput(
             engine=self.name,
             model_version="light-ocr+rules",
             blocks=result.blocks,
             calls=[EngineCall("lightocr_ocr")] * len(pages),
             confidence=result.confidence,
         )
+        if result.missing:
+            raise IncompleteRead(
+                "lightocr_incomplete",
+                "Local OCR could not find every required field.",
+                partial=output,
+                missing=result.missing,
+            )
+        return output
