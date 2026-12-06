@@ -174,6 +174,17 @@ def test_unreachable_pixelvault_is_reported_as_storage_not_extraction(api):
     assert health.status_code == 503 and health.json()["checks"]["storage"]["status"] == "down"
 
 
+def test_a_proxy_body_limit_is_named_in_the_error(api):
+    def nginx_413(_: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(413, text="<html><center>nginx</center></html>")
+
+    settings = StorageSettings(backend=StorageBackendKind.PIXELVAULT, pixelvault_url="https://vault.example.in")
+    storage = PixelVaultStorage(settings, api.app.state.resources.database, transport=httpx2.MockTransport(nginx_413))
+    with pytest.raises(PixelVaultError) as refused:
+        _run(api, storage.put, "documents/doc_1/original.pdf", b"x" * 2_000_000)
+    assert "client_max_body_size" in str(refused.value) and "2000000 bytes" in str(refused.value)
+
+
 def test_settings_require_a_url_and_encryption_outside_development():
     with pytest.raises(ValueError, match="PIXELVAULT_URL"):
         Settings(_env_file=None, storage={"backend": "pixelvault"})

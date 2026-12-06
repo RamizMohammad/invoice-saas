@@ -236,6 +236,12 @@ class PixelVaultStorage(StorageBackend):
             params={"user_id": self._user_id},
             files={"file": (filename, data, content_type or "application/octet-stream")},
         )
+        if response.status_code == 413:
+            raise PixelVaultError(
+                f"upload of {len(data)} bytes refused as too large (413) by {self._url}. A proxy in front of "
+                "PixelVault (nginx allows 1 MB by default) needs a higher limit, e.g. client_max_body_size 32m; "
+                "uploads can be up to UPLOAD__MAX_FILE_SIZE_MB (30 by default)"
+            )
         if response.status_code != 200:
             raise PixelVaultError(f"upload failed: status={response.status_code} body={response.text[:300]}")
         try:
