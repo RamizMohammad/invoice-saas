@@ -205,6 +205,9 @@ extractions = Table(
     Column("model_version", String(128)),
     Column("engine_attempts", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("result", JSONB),
+    # The master format the result was mapped from (src/extraction/master/model.py); null for
+    # extractions made before it existed, and for failed ones.
+    Column("master", JSONB),
     Column("fields", JSONB, nullable=False, server_default=text("'{}'::jsonb")),
     Column("line_items", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
     Column("warnings", JSONB, nullable=False, server_default=text("'[]'::jsonb")),
@@ -223,7 +226,7 @@ extractions = Table(
 )
 
 _extractions_c = extractions.c
-_CORRECTABLE = {"result", "fields", "line_items"}
+_CORRECTABLE = {"result", "master", "fields", "line_items"}
 
 
 class ExtractionDB(Repository):

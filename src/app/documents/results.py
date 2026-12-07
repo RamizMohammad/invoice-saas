@@ -241,6 +241,27 @@ def _corrected(previous: FieldValue | None, value: Any) -> FieldValue:
     return FieldValue(value=value, confidence=1.0, source=FieldSource.USER, original=original)
 
 
+def corrected_master(master: dict[str, Any], result: dict[str, Any]) -> dict[str, Any]:
+    """
+    The stored master format with a corrected result applied. The API result's sections have
+    the master's paths, so the corrected sections replace the master's; derived values and the
+    cross-checks are then worked out again (a corrected GSTIN gets its state, and the check
+    that doubted it is re-run).
+    """
+    from src.extraction.master.build import derive
+    from src.extraction.master.checks import run_checks
+    from src.extraction.master.model import MasterInvoice
+
+    merged = dict(master)
+    for key, value in result.items():
+        if key in MasterInvoice.model_fields:
+            merged[key] = value
+    updated = MasterInvoice.model_validate(merged)
+    derive(updated)
+    updated.checks = run_checks(updated)
+    return updated.model_dump(mode="json")
+
+
 def apply_corrections(
     record: dict[str, Any], request: CorrectionRequest, schema: ResultSchema
 ) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
@@ -585,10 +606,13 @@ class ExtractionService:
             )
 
         result, fields, line_items, changes = apply_corrections(record, request, get_result_schema(doc_type))
+        values = {"result": result, "fields": fields, "line_items": line_items}
+        if record.get("master") is not None:
+            values["master"] = corrected_master(record["master"], result)
         updated = await self._extractions.apply_correction(
             record["id"],
             revision=revision,
-            values={"result": result, "fields": fields, "line_items": line_items},
+            values=values,
             audit={"at": utcnow(), "changes": changes},
         )
         if updated is None:
@@ -695,6 +719,7 @@ def _record(document: Document, outcome: ExtractionOutcome, started_at: Any) -> 
         "model_version": outcome.model_version,
         "engine_attempts": [attempt.to_dict() for attempt in outcome.attempts],
         "result": outcome.result,
+        "master": outcome.master,
         "fields": {path: value.model_dump(mode="json") for path, value in outcome.fields.items()},
         "line_items": [{k: v.model_dump(mode="json") for k, v in row.items()} for row in outcome.line_items],
         "warnings": [warning.to_dict() for warning in outcome.warnings],

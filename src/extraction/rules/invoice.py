@@ -703,6 +703,7 @@ OTHER = "_other"
 def _header_columns(row: Row) -> list[tuple[str, float, float]] | None:
     columns: list[tuple[str, float, float]] = []
     taken: set[str] = set()
+    taxable_amount = False
     for cell in row.cells:
         for name, pattern in _ITEM_HEADERS:
             if not pattern.search(cell.text):
@@ -714,8 +715,14 @@ def _header_columns(row: Row) -> list[tuple[str, float, float]] | None:
             if name in taken and name != "amount":
                 continue
             if name == "amount" and "amount" in taken:
-                # The right-most amount column wins; the earlier one stays as a column of its own.
+                if taxable_amount:
+                    # "Taxable Value" is the line amount; a later "Total Amount" includes tax.
+                    columns.append((OTHER, cell.x0, cell.x1))
+                    break
+                # Otherwise the right-most amount column wins; the earlier one stays a column of its own.
                 columns = [(OTHER, x0, x1) if c == "amount" else (c, x0, x1) for c, x0, x1 in columns]
+            if name == "amount":
+                taxable_amount = bool(re.search(r"taxable", cell.text, re.I))
             columns.append((name, cell.x0, cell.x1))
             taken.add(name)
             break

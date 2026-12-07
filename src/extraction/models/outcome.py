@@ -163,6 +163,8 @@ class ExtractionOutcome:
     error_message: str | None = None
     # Internal only: stored on the extraction record, never returned by the API.
     error_detail: str | None = None
+    # The master format (src/extraction/master/model.py) every output format is mapped from.
+    master: dict[str, Any] | None = None
 
 
 # --------------------------------------------------------------------------
@@ -188,6 +190,7 @@ def outcome_to_dict(outcome: ExtractionOutcome) -> dict[str, Any]:
         "error_code": outcome.error_code,
         "error_message": outcome.error_message,
         "error_detail": outcome.error_detail,
+        "master": outcome.master,
     }
 
 
@@ -210,4 +213,5 @@ def outcome_from_dict(data: dict[str, Any]) -> ExtractionOutcome:
         error_code=data.get("error_code"),
         error_message=data.get("error_message"),
         error_detail=data.get("error_detail"),
+        master=data.get("master"),
     )

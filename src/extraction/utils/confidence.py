@@ -59,9 +59,17 @@ def flatten(
     sources: dict[str, FieldSource],
     reported: dict[str, float],
     default: float,
+    caps: dict[str, float] | None = None,
 ) -> tuple[dict[str, FieldValue], list[dict[str, FieldValue]]]:
-    """Nested result -> {"invoice.invoice_number": FieldValue, ...} plus one map per line item."""
+    """
+    Nested result -> {"invoice.invoice_number": FieldValue, ...} plus one map per line item.
+    `caps` lowers the confidence of given paths (fields a failed cross-check doubts).
+    """
     fields: dict[str, FieldValue] = {}
+    caps = caps or {}
+
+    def capped(path: str, confidence: float) -> float:
+        return min(confidence, caps[path]) if path in caps and confidence > 0 else confidence
 
     def walk(node: Any, prefix: str) -> None:
         if isinstance(node, dict):
@@ -69,9 +77,8 @@ def flatten(
                 walk(child, f"{prefix}.{key}" if prefix else key)
             return
         source = sources.get(prefix, FieldSource.MODEL)
-        fields[prefix] = FieldValue(
-            value=node, confidence=score(prefix, node, source, reported.get(prefix), default), source=source
-        )
+        confidence = capped(prefix, score(prefix, node, source, reported.get(prefix), default))
+        fields[prefix] = FieldValue(value=node, confidence=confidence, source=source)
 
     for key, value in result.items():
         if key == "line_items":
@@ -87,7 +94,7 @@ def flatten(
             path = f"line_items.{index}.{name}"
             row[name] = FieldValue(
                 value=value,
-                confidence=score(path, value, FieldSource.MODEL, reported.get(path), default),
+                confidence=capped(path, score(path, value, FieldSource.MODEL, reported.get(path), default)),
                 source=FieldSource.MODEL,
             )
         line_items.append(row)

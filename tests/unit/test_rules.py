@@ -132,9 +132,10 @@ def test_tight_columns_ocr_glued_together():
 
 def test_a_group_heading_over_tax_columns():
     # "IGST" over "Rate" and "Amt": the IGST rate is not the unit price, the IGST amount not the line amount.
+    # With "Taxable Value" and "Total Amount" both printed, the taxable value is the line amount.
     rows = extract_blocks(_pages("grouped"), reference=TODAY).blocks["items"]["item_info"]
     assert [(r["quantity"], r["unit_price"], r["igst_rate"], r["amount"]) for r in rows] == [
-        (50.0, 980.0, 12.0, 54880.0)
+        (50.0, 980.0, 12.0, 49000.0)
     ]
 
 
@@ -209,8 +210,9 @@ async def test_without_gemini_a_partial_read_comes_back_for_review():
     assert outcome.status is ExtractionStatus.PARTIAL_SUCCESS
     assert outcome.engine == "lightocr"
     assert outcome.fields["invoice.invoice_number"].value == "NSW/1093"  # what was read is kept
-    assert [w.code for w in outcome.warnings] == ["fields_not_found"]
-    assert "invoice total" in outcome.warnings[0].message
+    missing = [w for w in outcome.warnings if not w.code.startswith("check_")]
+    assert [w.code for w in missing] == ["fields_not_found"]
+    assert "invoice total" in missing[0].message
     assert outcome.attempts[0].error_code == "lightocr_incomplete"
 
 

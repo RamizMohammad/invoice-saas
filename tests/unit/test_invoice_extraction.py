@@ -144,7 +144,7 @@ async def test_pipeline_partial_and_error_statuses():
         FakeEngine(output_blocks=blocks(items=None), errors={"items": "Item-level extraction skipped"})
     ).extract(request(file_bytes=make_pdf("x")))
     assert partial.status is ExtractionStatus.PARTIAL_SUCCESS
-    assert [w.code for w in partial.warnings] == ["items_extraction_failed"]
+    assert [w.code for w in partial.warnings if not w.code.startswith("check_")] == ["items_extraction_failed"]
     assert partial.result["line_items"] == []
 
     no_fs = await _extractor(FakeEngine(output_blocks=blocks(fs=None), errors={"fs": "skipped"})).extract(

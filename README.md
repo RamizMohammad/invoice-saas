@@ -77,6 +77,13 @@ Every try is recorded in `engine_attempts`, with the reason light-ocr was passed
 
 **E-way bill.** `invoice.ewaybill_details` (number, date) comes from the invoice block, and `eway` (the 8 fields of an attached e-way bill page) from the FS block; `eway` is null when the document has no e-way bill.
 
+**Master format.** Every engine's reading becomes one master invoice (`src/extraction/master/`) the moment the engine returns; nothing after that reads an engine's JSON. Every output format is a mapping from the master (`src/extraction/mappings/`). Today there is one, `bear_docs_api.py`, which gives the API result below and the CSV/Excel exports; another format (Tally, say) would be another module there.
+
+- **Same paths as the API result.** `invoice.invoice_number`, `supplier.gstin`, `line_items.0.quantity` and the rest, so field confidence and corrections address both. It adds derived values: each party's `state_code` and `state` from its GSTIN, `gst.tax_type` (intra- or inter-state), `totals.items_amount`, plus `checks` and `schema_version`.
+- **Normalised.** "Not Found" becomes `null`; GSTIN, PAN, e-way bill and vehicle numbers lose their spaces; HSN keeps digits only; dates are real calendar dates as `YYYY-MM-DD` (a printed date that can't be read is `null` and fails `date_readable`, naming what was printed).
+- **Cross-checked** (`master/checks.py`): GSTIN format and check character; PAN against GSTIN; CGST+SGST within one state and IGST across states; CGST = SGST; quantity × rate (less discount) = line amount; line amounts within the total; lines + charges + GST = total; 4/6/8-digit HSN; invoice date between 2017-07-01 and today; the e-way bill page naming the same invoice, supplier and amount. A failed check becomes a `check_<code>` warning, and the fields it doubts are capped at 0.5 confidence, so they are marked for review.
+- **Stored** with each extraction (`extractions.master`). A correction updates it, and its derived values and checks are worked out again.
+
 **Output.** `GET /v1/extractions/{id}` returns the resource below; its `result` has `fields` (flat, `"invoice.invoice_number": {value, confidence, source, original}`), `line_items` (the same per cell), `warnings`, `engine`, `model_version`, `revision` and `reviewed`. The nested result, engine attempts and corrections audit trail are kept on the extraction record in Postgres. The field names map from the base keys as listed in `src/extraction/models/invoice.py`. Missing text is `null`, not `""`.
 
 **Confidence.** The rules are in `src/extraction/utils/confidence.py`:
@@ -290,9 +297,11 @@ src/
     schemas/             one file per document type: invoice.py (the JSON schema each prompt answers with)
     models/              invoice.py (result fields), outcome.py (what an engine returns)
     rules/               the light-ocr path: ocr.py (light-ocr client, pages, rows), invoice.py (field rules), engine.py
+    master/              the master format: model.py, build.py (engine reading -> master), checks.py (cross-checks)
+    mappings/            master -> output formats: bear_docs_api.py (the API result, fields, warnings)
     gemini.py            Gemini client and cost; json_cleaner.py repairs its JSON
     utils/               from the base utils: qr.py (pyzbar QR decode), gstin.py, dates.py, signature.py,
-                         fix_invoice.py (QR corrections, GSTIN repair, dates, as the base did),
+                         fix_invoice.py (on the master: QR corrections, GSTIN repair, signature, checks),
                          products.py (optional product matching), confidence.py (per-field score)
     errors.py            turns model failures into stable error codes
     doc_types.py         the supported types (invoice), their result schema and formats

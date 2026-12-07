@@ -60,6 +60,12 @@ def test_correct_fields_keeps_original_and_audit_trail(api):
 
     record = _record(api, doc_id)
     assert record["result"]["invoice"]["invoice_number"] == "SE/25-26/1742"
+    # The stored master format follows the correction, with derived values and checks re-run.
+    master = record["master"]
+    assert master["invoice"]["invoice_number"] == "SE/25-26/1742"
+    assert master["invoice"]["invoice_total"] == 11900.5
+    assert [r["description"] for r in master["line_items"]][1] == "Freight"
+    assert master["supplier"]["state"] == "Maharashtra" and master["checks"]
     changes = record["corrections"][0]["changes"]
     assert {c["path"] for c in changes} >= {"invoice.invoice_number", "line_items.1", "line_items.0.quantity"}
     assert row(api, "documents", id=doc_id)["status"] == "reviewed"
