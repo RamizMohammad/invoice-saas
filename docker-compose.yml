@@ -1,4 +1,5 @@
-# Bear Docs backend: three containers, plus PostgreSQL, Redis and PixelVault (file storage).
+# Bear Docs backend: three containers. PostgreSQL, Redis and PixelVault are your existing
+# servers, not part of this file: their addresses and credentials come from .env.
 #
 #   app          customer-facing: login, members, API keys, usage, Razorpay billing, uploads to and
 #                downloads from PixelVault, results and exports. The web panel (Vercel) and the
@@ -10,24 +11,34 @@
 # The web panel (frontend/) is deployed on Vercel and calls the app over HTTPS
 # (frontend/README.md). Idles under 1 GB of RAM (README, "Memory").
 #
-#   cp .env.example .env
+#   cp .env.example .env               then fill in DATABASE__*, ACCOUNTS_DATABASE__*, REDIS__*,
+#                                      ACCOUNTS_REDIS__*, STORAGE__PIXELVAULT_URL and the secrets
 #   docker compose up --build
 #   curl localhost:8001/health          (app)
 #   cd frontend && VITE_API_URL=http://localhost:8001 bun run dev     (web panel, :8080)
 #
-# Credentials come from .env. Compose only points the containers at each other.
+# Reaching your servers from the containers:
+#   - on this machine: use host.docker.internal as the host (e.g. DATABASE__HOST=host.docker.internal);
+#     "localhost" inside a container is the container itself. Postgres and Redis must listen
+#     on the Docker bridge, not only 127.0.0.1 (listen_addresses / bind), and pg_hba.conf
+#     must allow the Docker subnet.
+#   - in other Compose projects: put their network name in EXISTING_NETWORK (see the end of
+#     this file) and use their service names as hosts.
+#   - elsewhere (managed Postgres/Redis, PixelVault on another server): their hostnames.
+# The migrate service creates the extraction and accounts databases if they don't exist.
 
 x-app-env: &app-env
   APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}
-  DATABASE__HOST: postgres
-  REDIS__HOST: redis
-  # Files go to PixelVault. Point STORAGE__PIXELVAULT_URL at your own instance to use it instead
-  # of the container below. Set SECURITY__ENCRYPTION_KEYS in .env: PixelVault doesn't
-  # authenticate downloads, so it should only ever hold ciphertext.
+  # Files go to PixelVault (STORAGE__PIXELVAULT_URL in .env). Set SECURITY__ENCRYPTION_KEYS too:
+  # PixelVault doesn't authenticate downloads, so it should only ever hold ciphertext.
   STORAGE__BACKEND: pixelvault
-  STORAGE__PIXELVAULT_URL: ${STORAGE__PIXELVAULT_URL:-http://pixelvault:8006}
   LOG_LEVEL: INFO
   MALLOC_ARENA_MAX: "2"
+
+# host.docker.internal is this machine, on Linux too.
+x-host: &host
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  networks: [default, existing]
 
 # One backend image for api, accounts, worker and migrate: built once, tagged once.
 x-backend: &backend
@@ -47,17 +58,14 @@ x-env-file: &env-file
 services:
   # Applies both apps' migrations, then exits; the apps wait for it.
   migrate:
-    <<: [*backend, *logging]
-    command: sh -c "alembic -n extraction upgrade head && alembic -n accounts upgrade head"
+    <<: [*backend, *logging, *host]
+    command: >-
+      sh -c "python -m src.app.core.ensure_databases
+      && alembic -n extraction upgrade head && alembic -n accounts upgrade head"
     env_file: *env-file
-    environment:
-      DATABASE__HOST: postgres
-      ACCOUNTS_DATABASE__HOST: postgres
-    depends_on:
-      postgres: { condition: service_healthy }
 
   app:
-    <<: [*backend, *logging]
+    <<: [*backend, *logging, *host]
     command: uvicorn src.app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header
     env_file: *env-file
     environment:
@@ -65,8 +73,6 @@ services:
       ACCOUNTS_APP__ENVIRONMENT: ${APP__ENVIRONMENT:-development}
       # The web panel's origins: your Vercel domain(s) in production.
       ACCOUNTS_APP__CORS_ORIGINS: ${ACCOUNTS_APP__CORS_ORIGINS:-["http://localhost:8080","http://127.0.0.1:8080"]}
-      ACCOUNTS_DATABASE__HOST: postgres
-      ACCOUNTS_REDIS__HOST: redis
       # Jobs go to the extraction container.
       ENGINE__URL: http://extraction:8002
       # Small-server default: 2 documents in flight (each waits on the extraction container).
@@ -79,14 +85,12 @@ services:
       start_period: 30s
     depends_on:
       migrate: { condition: service_completed_successfully }
-      redis: { condition: service_healthy }
-      pixelvault: { condition: service_healthy }
       extraction: { condition: service_healthy }
     restart: unless-stopped
 
   # Holds no data and touches no database: file bytes in, extraction result out.
   extraction:
-    <<: [*backend, *logging]
+    <<: [*backend, *logging, *host]
     command: uvicorn src.extraction.main:app --host 0.0.0.0 --port 8002 --no-server-header
     env_file: *env-file
     environment:
@@ -115,68 +119,10 @@ services:
       IDLE_UNLOAD_SECONDS: "120"
     restart: unless-stopped
 
-  # One server, two databases: extraction (POSTGRES_DB) and accounts (init script).
-  postgres:
-    <<: *logging
-    image: postgres:16-alpine
-    # Sized for a small server: the whole stack idles under 1 GB (see README, "Memory").
-    command: >-
-      postgres -c shared_buffers=64MB -c max_connections=60 -c work_mem=4MB
-      -c maintenance_work_mem=32MB -c effective_cache_size=256MB
-    environment:
-      POSTGRES_USER: ${DATABASE__USER:-postgres}
-      POSTGRES_PASSWORD: ${DATABASE__PASSWORD:-postgres}
-      POSTGRES_DB: ${DATABASE__NAME:-extraction}
-    # Reachable from this machine only (for psql and migrations without Docker), never from outside.
-    ports: ["127.0.0.1:5432:5432"]
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres-init.sql:/docker-entrypoint-initdb.d/10-accounts.sql:ro
-    healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-    restart: unless-stopped
-
-  redis:
-    <<: *logging
-    image: redis:7-alpine
-    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy noeviction
-    ports: ["127.0.0.1:6379:6379"]
-    volumes: [redis_data:/data]
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 5s
-      timeout: 3s
-      retries: 10
-    restart: unless-stopped
-
-  # PixelVault (github.com/RamizMohammad/PixelVault), pinned to a commit. Files are stored
-  # byte-for-byte; its admin panel on :8006/admin needs GOOGLE_CLIENT_ID and
-  # ADMIN_ALLOWED_EMAILS in .env.
-  pixelvault:
-    <<: *logging
-    build: https://github.com/RamizMohammad/PixelVault.git#8239d60652ed7decd2136bf06280d137ff6128af
-    env_file: *env-file
-    environment:
-      PYTHONUNBUFFERED: "1"
-      COOKIE_SECURE: ${PIXELVAULT_COOKIE_SECURE:-false}
-    # PixelVault's file API has no authentication: this machine only. The apps reach it over the
-    # compose network as http://pixelvault:8006.
-    ports: ["127.0.0.1:8006:8006"]
-    volumes:
-      - pixelvault_storage:/app/storage
-      - pixelvault_meta:/app/meta
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=3)"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    restart: unless-stopped
-
-volumes:
-  postgres_data:
-  redis_data:
-  pixelvault_storage:
-  pixelvault_meta:
+networks:
+  # Another Compose project's network, so the containers can reach its Postgres, Redis or
+  # PixelVault by service name: EXISTING_NETWORK=infra_default in .env. Unset, this is a
+  # private network of its own and the containers use host.docker.internal or hostnames.
+  existing:
+    name: ${EXISTING_NETWORK:-bear-docs-external}
+    external: ${EXISTING_NETWORK_EXTERNAL:-false}

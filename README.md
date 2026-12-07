@@ -167,9 +167,15 @@ The stack has these services:
 - `app` serves the accounts app, the customer API and the documents API on :8001, and runs the job worker.
 - `extraction` picks the engine and extracts; reachable only by `app` on the compose network.
 - `lightocr` reads text off pages (`services/lightocr`); reachable only by `extraction`.
-- `postgres` holds both databases (`extraction` and `accounts`), and `redis` backs the queue.
-- `migrate` applies both databases' migrations and exits.
-- `pixelvault` is the file store on :8006 ([PixelVault](https://github.com/RamizMohammad/PixelVault), built from a pinned commit).
+- `migrate` creates the `extraction` and `accounts` databases if they don't exist, applies both databases' migrations and exits.
+
+Postgres, Redis and [PixelVault](https://github.com/RamizMohammad/PixelVault) are not in Compose: the stack uses your existing servers, with their addresses and credentials in `.env` (`DATABASE__*`, `ACCOUNTS_DATABASE__*`, `REDIS__*`, `ACCOUNTS_REDIS__*`, `STORAGE__PIXELVAULT_URL`). Inside the containers:
+
+- **A server on the same machine** is `host.docker.internal`, not `localhost`. Postgres must listen on the Docker bridge (`listen_addresses`), with `pg_hba.conf` allowing the Docker subnet; Redis's `bind` must include it too.
+- **A server in another Compose project** is reachable by its service name: set `EXISTING_NETWORK` to that project's network (`docker network ls`) and `EXISTING_NETWORK_EXTERNAL=true`.
+- **A managed or remote server** is its hostname; set `DATABASE__SSL_MODE=require` where needed.
+
+The database user needs `CREATEDB` for `migrate` to create the databases; otherwise create `extraction` and `accounts` yourself first.
 
 The web panel is not in Compose; run it with `cd frontend && bun run dev` (:8080), or deploy it to Vercel.
 
@@ -230,7 +236,7 @@ What keeps it there:
 ## Tests and lint
 
 ```bash
-docker compose up -d postgres redis   # integration tests use real Postgres and Redis
+# integration tests use a real Postgres and Redis (TEST_POSTGRES_HOST etc., below)
 pytest                             # unit tests always; integration tests skip if those are down
 ruff check . && ruff format --check .
 (cd services/lightocr && npm install && npm test)   # real model: lazy load, OCR, idle unload, errors
