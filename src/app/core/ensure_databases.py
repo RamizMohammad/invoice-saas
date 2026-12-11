@@ -1,12 +1,11 @@
 """
-Create the extraction and accounts databases on an existing Postgres server, if missing.
+Make sure the database in DATABASE__URL exists, creating it only if it is missing.
 
     python -m src.app.core.ensure_databases
 
-Run before the migrations (the app container does). Connects with DATABASE__URL from the
-environment (both databases are on that server), to the server's `postgres` database; the user
-needs CREATEDB, or create the two databases yourself and this does nothing. Existing
-databases are left as they are.
+Run before the migrations (the app container does). Both apps share that one database (the
+accounts tables live in its `accounts` schema, which its migrations create), so with an
+existing database nothing is created and the user needs no CREATEDB privilege.
 """
 
 from __future__ import annotations
@@ -41,7 +40,12 @@ async def _ensure(db: DatabaseSettings) -> str:
 
 
 async def main() -> int:
+    # Both apps normally share one database (accounts uses its own schema): check it once.
+    seen: set[tuple[str, int, str]] = set()
     for db in (get_settings().database, get_accounts_settings().database):
+        if (db.host, db.port, db.name) in seen:
+            continue
+        seen.add((db.host, db.port, db.name))
         try:
             print(f"database {await _ensure(db)} on {db.host}:{db.port}")
         except (OSError, asyncpg.PostgresError) as exc:

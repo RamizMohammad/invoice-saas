@@ -23,8 +23,8 @@ class AccountsAppSettings(AppSettings):
 
 
 class AccountsDatabaseSettings(DatabaseSettings):
-    # Same server as DATABASE__URL, its own database (its tables share names with the extraction ones).
-    database_name: str | None = "accounts"
+    # Same database as DATABASE__URL, own schema: its table names overlap the extraction ones.
+    search_path: str | None = "accounts"
 
 
 class AuthSettings(BaseModel):

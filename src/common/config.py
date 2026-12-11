@@ -53,12 +53,15 @@ class DatabaseSettings(BaseModel):
         DATABASE__URL=postgresql://user:password@host:5432/extraction?sslmode=require
 
     Special characters in the password must be percent-encoded (e.g. @ -> %40).
-    `database_name`, when set, replaces the database in the URL: the accounts app
-    uses the same server with its own `accounts` database.
+    Both apps use this one database. `search_path`, when set, keeps an app's tables in
+    their own schema: the accounts app uses the `accounts` schema (its table names
+    overlap the extraction service's, which stay in `public`). `database_name`, when
+    set, replaces the database in the URL (tests use it).
     """
 
     url: SecretStr = SecretStr("postgresql://postgres:postgres@localhost:5432/extraction")
     database_name: str | None = None
+    search_path: str | None = None
     pool_size: int = 10
     max_overflow: int = 10
     pool_timeout_seconds: float = 30.0

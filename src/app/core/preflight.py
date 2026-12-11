@@ -43,11 +43,11 @@ async def _run() -> int:
 
     db = settings.database
     try:
-        conn = await asyncpg.connect(db.dsn(database="postgres"), timeout=db.connect_timeout_seconds)
+        conn = await asyncpg.connect(db.dsn(), timeout=db.connect_timeout_seconds)
         await conn.close()
     except Exception as exc:
         return _fail(f"postgres {db.host}:{db.port}", exc)
-    print(f"ok   postgres {db.host}:{db.port} (databases {db.name}, {accounts.database.name})", flush=True)
+    print(f"ok   postgres {db.host}:{db.port}/{db.name} (accounts schema: {accounts.database.search_path})", flush=True)
 
     try:
         arq_redis_settings(settings.redis)
