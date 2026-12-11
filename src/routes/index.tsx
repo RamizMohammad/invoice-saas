@@ -19,13 +19,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Bear Docs reads GST invoices, bank statements and payment advice, checks every GSTIN and total, and gives you JSON, CSV or Excel. A web panel for your team, a REST API for your systems.",
+          "Bear Docs reads GST invoices and e-invoices, runs the checks an accountant would, and gives you JSON, CSV or Excel. A web panel for your team, a REST API for your software.",
       },
       { property: "og:title", content: "Bear Docs" },
       {
         property: "og:description",
         content:
-          "GST invoices, bank statements and payment advice, read and checked.",
+          "GST invoices and e-invoices, read and checked.",
       },
     ],
   }),
@@ -134,9 +134,9 @@ function Hero() {
           Clean data out.
         </h1>
         <p className="mt-7 max-w-[46ch] text-[18px] leading-relaxed text-pencil">
-          Bear Docs reads GST invoices, bank statements and payment advice,
-          checks every GSTIN and total, and gives you JSON, CSV or Excel. Your
-          team works in the web panel; your software uses the API.
+          Bear Docs reads GST invoices and e-invoices, runs the checks an
+          accountant would, and gives you JSON, CSV or Excel. Your team works in
+          the web panel; your software uses the API.
         </p>
         <div className="mt-9 flex flex-wrap gap-3">
           {loggedIn ? (
@@ -231,7 +231,7 @@ function SectionHead({
 const STEPS = [
   {
     title: "Upload",
-    body: "PDFs, phone photos, scans, Excel or CSV, up to 30 MB and 100 pages each. A file you've sent before returns its first result, free.",
+    body: "PDFs, phone photos and scans, up to 30 MB and 100 pages each. An invoice you've sent before returns its first result, free.",
     art: <StackArt />,
   },
   {
@@ -241,7 +241,7 @@ const STEPS = [
   },
   {
     title: "Check",
-    body: "GSTIN check digits, signed e-invoice QR values and totals are verified. Every field gets a confidence score and its source.",
+    body: "Eleven cross-checks, from GSTIN check characters to whether the total adds up. A value that fails one is flagged, with the reason.",
     art: <CheckArt />,
   },
   {
@@ -402,44 +402,45 @@ function ExportArt() {
 
 // -- what it checks ----------------------------------------------------------------------------------
 
-const LEDGER: { heading: string; rows: [string, string][] }[] = [
+const READS: [string, string][] = [
+  ["Parties", "Supplier, buyer and consignee, with GSTIN, PAN and address."],
+  ["Invoice header", "Number, date, PO reference, freight and other charges."],
+  ["Line items", "Description, HSN, quantity, unit, price, discount and tax rates."],
+  ["E-invoice", "The IRN and signed QR, read before anything printed."],
+  ["Transport", "Transporter, vehicle number and the e-way bill, when attached."],
+  ["Signature", "Whether it is signed, stamped or digitally signed."],
+];
+
+const CHECKS: { group: string; rows: [string, string][] }[] = [
   {
-    heading: "Documents it reads",
+    group: "Identity",
     rows: [
-      [
-        "GST invoices",
-        "Supplier, buyer, consignee, taxes, transport and every line item with HSN.",
-      ],
-      [
-        "E-invoices",
-        "The signed IRN QR is read first, and its values win over the printed ones.",
-      ],
-      [
-        "Bank statements",
-        "Every transaction, with the running balance checked row by row.",
-      ],
-      [
-        "Payment advice",
-        "Payer, payee, UTR and each settled invoice with TDS and deductions.",
-      ],
+      ["GSTIN is valid", "Each GSTIN has the right format and check character."],
+      ["PAN matches GSTIN", "A party's PAN is characters 3 to 12 of its GSTIN."],
     ],
   },
   {
-    heading: "Checks it runs",
+    group: "Tax",
     rows: [
-      ["GSTIN and PAN", "Format and check digit verified, and repaired where one character was misread."],
-      ["Totals", "Taxable value plus tax must equal the total; statements must reconcile opening to closing."],
-      ["Confidence", "Each value says how sure it is and where it came from: model, QR, checksum or you."],
-      ["Duplicates", "The same file twice returns the first result and isn't counted again."],
+      ["Tax type matches the states", "CGST and SGST within one state, IGST across states."],
+      ["CGST equals SGST", "The two halves of intra-state tax use the same rate."],
+      ["HSN codes are well formed", "Every HSN or SAC code has 4, 6 or 8 digits."],
     ],
   },
   {
-    heading: "How it handles your files",
+    group: "Arithmetic",
     rows: [
-      ["OCR on our servers", "Pages are read locally; most documents never go to an outside vision model."],
-      ["Encrypted at rest", "AES-256-GCM, with GSTIN, PAN and account numbers masked in logs."],
-      ["Deleted on schedule", "Originals can be removed automatically after the days you choose."],
-      ["Clean exports", "Low-confidence cells are highlighted, and spreadsheet formula injection is escaped."],
+      ["Each line adds up", "Quantity times unit price, less discount, gives the amount."],
+      ["Lines fit the total", "Line amounts never exceed the invoice total."],
+      ["The total adds up", "Lines plus charges plus GST give the invoice total."],
+    ],
+  },
+  {
+    group: "Dates and documents",
+    rows: [
+      ["Dates can be read", "Every printed date is a real calendar date."],
+      ["Invoice date is plausible", "Not before GST began on 1 July 2017, and not in the future."],
+      ["E-way bill matches", "The attached e-way bill names this invoice, supplier and amount."],
     ],
   },
 ];
@@ -448,27 +449,53 @@ function Checks() {
   return (
     <section id="checks" className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}>
       <SectionHead
-        title="Made for Indian paperwork"
-        lead="Built around the documents a CA practice actually receives, and the checks an accountant would run on them by hand."
+        title="Eleven checks on every invoice"
+        lead="The checks an accountant runs by hand. When a value fails one, it is highlighted for review with the reason, so you never sign off on a number nobody verified."
       />
-      <div className="mt-14 grid gap-x-12 gap-y-14 lg:grid-cols-3">
-        {LEDGER.map((col) => (
-          <div key={col.heading}>
-            <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
-              {col.heading}
-            </h3>
-            <dl>
-              {col.rows.map(([t, d]) => (
-                <div key={t} className="border-b border-rule py-4">
-                  <dt className="text-[15px] font-medium">{t}</dt>
-                  <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">
-                    {d}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
+      <div className="mt-14 grid gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
+        <div>
+          <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
+            What it reads
+          </h3>
+          <dl>
+            {READS.map(([t, d]) => (
+              <div key={t} className="border-b border-rule py-4">
+                <dt className="text-[15px] font-medium">{t}</dt>
+                <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">{d}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
+            What it checks
+          </h3>
+          {CHECKS.map((g) => (
+            <div
+              key={g.group}
+              className="grid gap-x-8 border-b border-rule py-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
+            >
+              <p className="pt-px text-[13px] font-medium text-pencil">{g.group}</p>
+              <ul className="space-y-3">
+                {g.rows.map(([t, d]) => (
+                  <li key={t} className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+                    <span className="flex items-start gap-2 text-[15px] font-medium">
+                      <svg viewBox="0 0 16 16" className="mt-1 h-3.5 w-3.5 shrink-0 text-tick" aria-hidden>
+                        <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      {t}
+                    </span>
+                    <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">{d}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p className="mt-4 text-[13.5px] text-pencil">
+            Rounding is allowed for: ₹1 or 1% on a line, 2% (and at least ₹5) on
+            the invoice.
+          </p>
+        </div>
       </div>
     </section>
   );
@@ -549,8 +576,8 @@ function Api() {
           <ul className="mt-8 border-t border-rule text-[15px]">
             {[
               ["Any language", "Plain REST with multipart upload."],
-              ["Safe retries", "Send an Idempotency-Key and a retry is never charged twice."],
-              ["Your keys", "Rate-limited per key, revocable any time."],
+              ["No double charges", "Sending the same file again returns its first result."],
+              ["Your keys", "Create one per system; revoke any of them at any time."],
               ["Everything else too", "Corrections and exports work over the API."],
             ].map(([t, d]) => (
               <li key={t} className="flex gap-4 border-b border-rule py-3.5">
@@ -672,8 +699,8 @@ function Plans() {
         ))}
       </div>
       <p className="mt-5 text-[14px] text-pencil">
-        All three document types, the panel, the API and unlimited team members
-        on every plan.
+        The web panel, the API, every check and unlimited team members on every
+        plan.
       </p>
     </section>
   );
@@ -688,19 +715,19 @@ const FAQ = [
   },
   {
     q: "Where do my documents go?",
-    a: "Pages are read by our own OCR first. Only the text goes to the language model that structures it, and only unclear scans are sent as images. Stored files are encrypted, and originals can be deleted automatically after a set number of days.",
+    a: "Pages are read by our own OCR first. Only the text goes to the language model that structures it, and only unclear scans are sent as images. Stored files are encrypted with AES-256-GCM, and originals can be deleted automatically after a set number of days.",
   },
   {
     q: "How accurate is it?",
-    a: "Every value comes with a confidence score and the reason for it. GSTINs are checksum-verified, e-invoice QR values override printed ones, and totals and balances are reconciled. Anything below the threshold is highlighted for you to confirm.",
+    a: "Every value comes with a confidence score and where it came from. Eleven cross-checks run on each invoice, e-invoice QR values override printed ones, and any value that fails a check is highlighted for you to confirm.",
   },
   {
     q: "What happens if I upload the same invoice twice?",
     a: "You get the existing result back, and it isn't counted against your allowance again.",
   },
   {
-    q: "Which formats can I upload?",
-    a: "PDFs, phone photos, scans, Excel and CSV, up to 30 MB and 100 pages per file.",
+    q: "Which documents and formats can I upload?",
+    a: "GST tax invoices and e-invoices, with the e-way bill page if it's attached. Send PDFs, phone photos or scans, up to 30 MB and 100 pages per file.",
   },
   {
     q: "Can I fix a value the model got wrong?",

@@ -14,12 +14,12 @@ type Check = { id: string; note: string };
 
 // Order in which the bear reads the sheet. Each id marks a value on the invoice below.
 const CHECKS: Check[] = [
-  { id: "supplier", note: "Supplier name read" },
-  { id: "gstin", note: "GSTIN check digit valid" },
-  { id: "number", note: "Invoice no. and date read" },
-  { id: "items", note: "2 line items, HSN 6305, 3923" },
-  { id: "tax", note: "IGST 18% of 10,000.00" },
-  { id: "total", note: "Total = taxable + IGST" },
+  { id: "supplier", note: "Supplier and buyer read" },
+  { id: "gstin", note: "GSTIN check character valid" },
+  { id: "number", note: "Invoice date is plausible" },
+  { id: "items", note: "HSN codes have 4 to 8 digits" },
+  { id: "tax", note: "IGST, as Tamil Nadu ships to Karnataka" },
+  { id: "total", note: "Lines plus tax give the total" },
 ];
 
 const STEP_MS = 650;
@@ -159,7 +159,7 @@ export function ReadingInvoice({ className }: { className?: string }) {
             )}
           >
             <span className="text-[12px] font-bold tracking-[0.14em]">CHECKED</span>
-            <span className="tabular font-mono text-[10px]">6 of 6 values</span>
+            <span className="tabular font-mono text-[10px]">6 of 6 checks</span>
           </div>
         </div>
 
@@ -170,7 +170,7 @@ export function ReadingInvoice({ className }: { className?: string }) {
             stamped ? "opacity-100" : "opacity-0",
           )}
         >
-          <Tick /> 6 of 6 values read and checked
+          <Tick /> 6 of 6 checks passed
         </p>
 
         {/* margin notes */}
@@ -207,8 +207,9 @@ export function ReadingInvoice({ className }: { className?: string }) {
         className="absolute -bottom-16 -left-8 hidden w-36 sm:block xl:-left-10 xl:w-40"
       />
       <figcaption className="sr-only">
-        Values read from the invoice: supplier, GSTIN, invoice number and date,
-        line items, IGST and total. Every check passed.
+        The invoice is read and checked: parties, GSTIN check character, invoice
+        date, HSN codes, IGST for an inter-state sale, and the total. Every check
+        passed.
       </figcaption>
     </figure>
   );
