@@ -35,7 +35,7 @@ jobs:
           SERVICE=app
           BRANCH=${{ github.ref_name }}
           REPO_URL=git@github.com:${{ github.repository }}.git
-          BACKUP_BRANCH=backup
+          BACKUP_BRANCH=beardocs-prod{-1}-backup
           LAST_STATUS=unknown
           BUILD_FAILED=0
           PREFLIGHT_FAILED=0
