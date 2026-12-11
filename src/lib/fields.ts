@@ -1,7 +1,59 @@
 import type { Extraction, FieldValue } from "@/lib/api";
 
-/** "invoice.invoice_number" -> "Invoice number"; "account.ifsc" -> "IFSC". */
+/** Invoice fields whose generated names read badly: [label inside its group, label on its own]. */
+const LABELS: Record<string, [string, string]> = {
+  gstin: ["GSTIN", "GSTIN"],
+  is_e_invoice: ["E-invoice", "E-invoice"],
+  irn: ["IRN", "IRN"],
+  po_number: ["PO number", "PO number"],
+  "invoice.invoice_number": ["Number", "Invoice number"],
+  "invoice.invoice_date": ["Date", "Invoice date"],
+  "invoice.invoice_total": ["Total", "Invoice total"],
+  "invoice.additional_charges.freight_charge": ["Freight", "Freight charge"],
+  "invoice.additional_charges.loading_charge": ["Loading", "Loading charge"],
+  "invoice.additional_charges.other_charge.name": ["Other charge", "Other charge name"],
+  "invoice.additional_charges.other_charge.amount": ["Other charge amount", "Other charge amount"],
+  "invoice.transport_details.transporter_name": ["Transporter", "Transporter"],
+  "invoice.transport_details.vehicle_number": ["Vehicle number", "Vehicle number"],
+  "invoice.transport_details.awb_number": ["AWB number", "AWB number"],
+  "invoice.ewaybill_details.ewaybill_number": ["E-way bill number", "E-way bill number"],
+  "invoice.ewaybill_details.ewaybill_date": ["E-way bill date", "E-way bill date"],
+  "document_flags.is_original_invoice": ["Marked original", "Marked original"],
+  "document_flags.is_not_duplicate": ["Not a duplicate copy", "Not a duplicate copy"],
+  "document_flags.is_tax_invoice": ["Says tax invoice", "Says tax invoice"],
+  "document_flags.overwriting_not_allowed": ["No overwriting", "No overwriting"],
+  "document_flags.qr_present": ["QR code present", "QR code"],
+  "signature.signatory_name": ["Signatory", "Signatory"],
+  "signature.name_matches_supplier": ["Matches supplier", "Signatory matches supplier"],
+  "signature.is_digitally_signed": ["Digitally signed", "Digital signature"],
+  "signature.is_signed": ["Signed", "Signature"],
+  "signature.is_stamped": ["Stamped", "Stamp"],
+  "signature.is_signed_inside_stamp": ["Signed inside stamp", "Signed inside stamp"],
+  "gst.cgst_sgst_mentioned": ["CGST and SGST shown", "CGST and SGST shown"],
+  "gst.igst_mentioned": ["IGST shown", "IGST shown"],
+  "gst.cgst_rate": ["CGST rate", "CGST rate"],
+  "gst.sgst_rate": ["SGST rate", "SGST rate"],
+  "gst.igst_rate": ["IGST rate", "IGST rate"],
+  extracted_item_count: ["Line items read", "Line items read"],
+};
+
+/** A field's name with its group, for places that show it alone: "supplier.address" -> "Supplier address". */
+export function fieldLabel(path: string): string {
+  const known = LABELS[path];
+  if (known) return known[1];
+  const parts = path.split(".");
+  if (parts.length === 1) return humanize(path);
+  const group = humanize(parts[0] ?? "");
+  const own = humanize(path);
+  return own.toLowerCase().startsWith(group.toLowerCase())
+    ? own
+    : `${group} ${own.charAt(0).toLowerCase()}${own.slice(1)}`;
+}
+
+/** "invoice.invoice_number" -> "Number" (inside its group); "account.ifsc" -> "IFSC". */
 export function humanize(path: string): string {
+  const known = LABELS[path];
+  if (known) return known[0];
   const last = path.split(".").at(-1) ?? path;
   const acronyms: Record<string, string> = {
     gstin: "GSTIN",
@@ -27,7 +79,9 @@ export function humanize(path: string): string {
 /** The group a field belongs to: its first path segment, or "General" for top-level fields. */
 export function groupOf(path: string): string {
   const parts = path.split(".");
-  return parts.length > 1 ? humanize(parts[0] ?? "") : "General";
+  if (parts.length === 1) return "Invoice";
+  const g = parts[0] ?? "";
+  return g === "document_flags" ? "Document" : g === "gst" ? "GST" : humanize(g);
 }
 
 export function groupFields(paths: string[]): [string, string[]][] {
@@ -42,9 +96,13 @@ export function groupFields(paths: string[]): [string, string[]][] {
 export const display = (v: unknown): string =>
   v === null || v === undefined
     ? ""
-    : typeof v === "object"
-      ? JSON.stringify(v)
-      : String(v);
+    : typeof v === "boolean"
+      ? v
+        ? "Yes"
+        : "No"
+      : typeof v === "object"
+        ? JSON.stringify(v)
+        : String(v);
 
 /**
  * Turn the text a user typed back into a value for PATCH /fields, using the type of
@@ -66,11 +124,7 @@ export function coerce(text: string, previous: unknown): unknown {
 
 export const pct = (c: number) => `${Math.round(c * 100)}%`;
 export const confidenceClass = (c: number, threshold = 0.8) =>
-  c > 0.95
-    ? "bg-mint/15 text-mint ring-1 ring-mint/30"
-    : c >= threshold
-      ? "bg-gold/15 text-gold ring-1 ring-gold/30"
-      : "bg-destructive/20 text-[oklch(0.85_0.1_20)] ring-1 ring-destructive/40";
+  c >= threshold ? "bg-tick-wash text-tick" : "bg-highlight text-ink";
 
 export const formatBytes = (n: number) =>
   n < 1024
@@ -79,7 +133,15 @@ export const formatBytes = (n: number) =>
       ? `${(n / 1024).toFixed(1)} KB`
       : `${(n / 1024 / 1024).toFixed(1)} MB`;
 export const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleString() : "—";
+  iso
+    ? new Date(iso).toLocaleString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "—";
 
 export type { FieldValue };
 
@@ -153,4 +215,21 @@ export function needsReview(e: Extraction): boolean {
   return Object.values(e.result.fields).some(
     (f) => f.value !== null && f.confidence < REVIEW_THRESHOLD,
   );
+}
+
+/** Field paths that read below the review threshold, least confident first. */
+export function lowFields(e: Extraction): string[] {
+  if (!e.result) return [];
+  return Object.entries(e.result.fields)
+    .filter(([, f]) => f.value !== null && f.confidence < REVIEW_THRESHOLD)
+    .sort(([, a], [, b]) => a.confidence - b.confidence)
+    .map(([path]) => path);
+}
+
+/** The supplier's name on an invoice, when it was read. */
+export function supplierOf(
+  fields: Record<string, FieldValue> | undefined,
+): string | null {
+  const v = fields?.["supplier.name"]?.value;
+  return typeof v === "string" && v ? v : null;
 }

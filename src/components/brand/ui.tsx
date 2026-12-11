@@ -1,6 +1,7 @@
 import { forwardRef, type ReactNode } from "react";
 import type { ExtractionStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { REVIEW_THRESHOLD } from "@/lib/fields";
 
 // -- buttons --------------------------------------------------------------------
 //
@@ -233,7 +234,7 @@ export function StatusBadge({
 /** Confidence as a figure with a tone: green when sure, highlighter when it needs a look. */
 export function Confidence({
   value,
-  threshold = 0.85,
+  threshold = REVIEW_THRESHOLD,
   className,
 }: {
   value: number;

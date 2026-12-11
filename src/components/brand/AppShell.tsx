@@ -9,7 +9,7 @@ import {
   KeyRound,
   LogOut,
   Menu,
-  ScanLine,
+  Upload,
   Users,
   X,
 } from "lucide-react";
@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils";
 
 const NAV = [
   { to: "/dashboard", label: "Overview", icon: Gauge },
-  { to: "/extract", label: "New extraction", icon: ScanLine },
+  { to: "/extract", label: "Upload", icon: Upload },
   { to: "/documents", label: "Documents", icon: FileStack },
   { to: "/developers", label: "Developers", icon: BookOpenText },
   { to: "/api-keys", label: "API keys", icon: KeyRound },
@@ -63,34 +63,42 @@ export function useUsage(enabled = true) {
 function UsageMeter() {
   const usage = useUsage();
   const u = usage.data;
-  if (!u) return null;
+  if (!u) return <div className="h-[74px]" aria-hidden />;
   const pct = u.documents_limit
     ? Math.min(100, (u.documents_used / u.documents_limit) * 100)
     : 0;
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-mono uppercase tracking-widest text-muted-foreground">
-          {u.plan} plan
+    <div className="px-3">
+      <div className="flex items-baseline justify-between text-[13px]">
+        <span className="font-medium text-ink">
+          {u.plan.charAt(0).toUpperCase() + u.plan.slice(1)} plan
         </span>
-        <span className="text-muted-foreground">
-          {u.documents_used}
-          {u.documents_limit !== null && ` / ${u.documents_limit}`}
+        <span className="tabular text-pencil">
+          {u.documents_used.toLocaleString("en-IN")}
+          {u.documents_limit !== null &&
+            ` of ${u.documents_limit.toLocaleString("en-IN")}`}
         </span>
       </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+      <div
+        className="mt-2 h-1 overflow-hidden rounded-full bg-rule"
+        role="meter"
+        aria-label="Documents used this month"
+        aria-valuenow={u.documents_used}
+        aria-valuemin={0}
+        aria-valuemax={u.documents_limit ?? undefined}
+      >
         <div
           className={cn(
-            "h-full rounded-full bg-gold-grad transition-[width] duration-700",
-            pct > 90 && "bg-destructive",
+            "h-full rounded-full bg-plum transition-[width] duration-700",
+            pct > 90 && "bg-stamp",
           )}
-          style={{ width: `${u.documents_limit ? pct : 8}%` }}
+          style={{ width: `${u.documents_limit ? pct : 100}%` }}
         />
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">
+      <p className="mt-2 text-xs text-pencil">
         {u.documents_remaining === null
           ? "No monthly limit"
-          : `${u.documents_remaining} documents left this month`}
+          : `${u.documents_remaining.toLocaleString("en-IN")} documents left this month`}
       </p>
     </div>
   );
@@ -139,102 +147,100 @@ export function AppShell({ children }: { children: ReactNode }) {
     .toUpperCase();
 
   const sidebar = (
-    <div className="flex h-full flex-col gap-6 p-5">
-      <Link to="/dashboard" className="px-2">
+    <div className="flex h-full flex-col">
+      <Link to="/dashboard" className="flex h-16 items-center px-6">
         <Logo />
       </Link>
-      <nav className="flex flex-col gap-1" aria-label="Main">
-        {NAV.map(({ to, label, icon: Icon }) => {
+      <nav className="flex flex-col gap-0.5 px-3 pt-2" aria-label="Main">
+        {NAV.map(({ to, label, icon: Icon }, i) => {
           const active = pathname === to || pathname.startsWith(`${to}/`);
           return (
             <Link
               key={to}
               to={to}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition hover:bg-white/5 hover:text-foreground",
-                active && "bg-white/[0.08] text-foreground",
+                "flex items-center gap-3 rounded-md px-3 py-2 text-[14px] text-pencil transition-colors hover:bg-ledger hover:text-ink",
+                active && "bg-plum-wash font-medium text-plum-deep hover:bg-plum-wash hover:text-plum-deep",
+                i === 3 && "mt-5",
               )}
             >
-              {active && (
-                <span className="absolute left-0 top-2 bottom-2 w-0.5 rounded-full bg-gold" />
-              )}
-              <Icon className={cn("h-4 w-4", active && "text-gold")} />
+              <Icon
+                className={cn("h-4 w-4", active ? "text-plum" : "text-pencil/80")}
+                strokeWidth={1.75}
+              />
               {label}
             </Link>
           );
         })}
       </nav>
-      <div className="mt-auto space-y-4">
-        <div className="relative mx-auto w-28">
-          <Bear
-            pose={
-              idle
-                ? "read"
-                : pathname.startsWith("/extract")
-                  ? "upload"
-                  : "read"
-            }
-            sleepy={idle}
-            bubble="none"
-            glow={false}
-          />
-        </div>
-        <UsageMeter />
-        {data && (
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold">
-              {initials}
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold">{data.user.name}</p>
-              <p className="truncate text-xs text-muted-foreground">
-                {data.account.name}
-              </p>
-            </div>
-            <button
-              onClick={logout}
-              aria-label="Log out"
-              title="Log out"
-              className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-white/10 hover:text-foreground"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
+      <div className="mt-auto">
+        {/* Pages with a bear of their own (upload, an invoice) don't get a second one here. */}
+        {!pathname.startsWith("/extract") && !/^\/documents\/./.test(pathname) && (
+          <div className="relative mx-auto -mb-3 w-24" aria-hidden>
+            <Bear pose="read" sleepy={idle} bubble="none" glow={false} />
           </div>
         )}
+        <div className="border-t border-rule pb-4 pt-5">
+          <UsageMeter />
+          {data && (
+            <div className="mx-3 mt-5 flex items-center gap-3 border-t border-rule pt-4">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum text-[11px] font-semibold text-white">
+                {initials}
+              </span>
+              <div className="min-w-0 flex-1 leading-tight">
+                <p className="truncate text-[13px] font-medium text-ink">
+                  {data.user.name}
+                </p>
+                <p className="truncate text-xs text-pencil">
+                  {data.account.name}
+                </p>
+              </div>
+              <button
+                onClick={logout}
+                aria-label="Log out"
+                title="Log out"
+                className="grid h-8 w-8 place-items-center rounded-md text-pencil transition-colors hover:bg-ledger hover:text-ink"
+              >
+                <LogOut className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 
   return (
-    <div className="grain min-h-screen">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r hairline bg-sidebar/70 backdrop-blur-xl lg:block">
+    <div className="min-h-screen bg-ledger">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-rule bg-sheet lg:block">
         {sidebar}
       </aside>
 
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b hairline bg-background/70 px-4 py-3 backdrop-blur-xl lg:hidden">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule bg-sheet px-4 lg:hidden">
         <Link to="/dashboard">
           <Logo />
         </Link>
         <button
           onClick={() => setOpen(true)}
           aria-label="Open menu"
-          className="grid h-9 w-9 place-items-center rounded-full bg-white/10"
+          className="grid h-9 w-9 place-items-center rounded-md text-ink hover:bg-ledger"
         >
-          <Menu className="h-4 w-4" />
+          <Menu className="h-5 w-5" strokeWidth={1.75} />
         </button>
       </header>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
             aria-label="Close menu"
-            className="absolute inset-0 bg-black/50"
+            className="absolute inset-0 bg-ink/40"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-sidebar shadow-2xl">
+          <aside className="absolute inset-y-0 left-0 w-72 border-r border-rule bg-sheet shadow-lift">
             <button
               onClick={() => setOpen(false)}
               aria-label="Close menu"
-              className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/10"
+              className="absolute right-3 top-4 grid h-8 w-8 place-items-center rounded-md text-pencil hover:bg-ledger"
             >
               <X className="h-4 w-4" />
             </button>
@@ -243,10 +249,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <main className="relative z-10 px-5 py-8 md:px-10 lg:ml-64 lg:py-12">
-        <div className="w-full animate-rise">
-          {ready ? children : null}
-        </div>
+      <main className="px-5 py-8 md:px-10 lg:ml-60 lg:py-10 xl:px-14">
+        {ready ? children : null}
       </main>
     </div>
   );

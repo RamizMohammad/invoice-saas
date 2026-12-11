@@ -1,24 +1,19 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import {
-  ArrowRight,
-  BookOpenText,
-  FileStack,
-  KeyRound,
-  ScanLine,
-} from "lucide-react";
+import { ArrowRight, BookOpenText, KeyRound, Upload } from "lucide-react";
 import { Bear } from "@/components/bear/Bear";
 import { AppShell, useSession, useUsage } from "@/components/brand/AppShell";
-import { GlassCard, GradientButton, StatusBadge } from "@/components/brand/ui";
+import { InvoiceTable } from "@/components/brand/InvoiceTable";
+import { buttonClass } from "@/components/brand/ui";
 import { api } from "@/lib/api";
 import {
   headline,
-  inr,
+  fieldLabel,
+  lowFields,
   needsReview,
   relativeTime,
-  totalOf,
 } from "@/lib/fields";
-import { useDocTypes } from "@/lib/queries";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Overview · Bear Docs" }] }),
@@ -31,42 +26,44 @@ export const Route = createFileRoute("/dashboard")({
 
 function greeting() {
   const h = new Date().getHours();
-  return h < 5
-    ? "Burning the midnight oil"
-    : h < 12
-      ? "Good morning"
-      : h < 17
-        ? "Good afternoon"
-        : "Good evening";
+  return h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-function Stat({
+const n = (v: number) => v.toLocaleString("en-IN");
+
+function Figure({
   label,
   value,
-  sub,
+  note,
+  tone,
 }: {
   label: string;
-  value: React.ReactNode;
-  sub?: string | undefined;
+  value: string;
+  note?: string | undefined;
+  tone?: "highlight" | undefined;
 }) {
   return (
-    <GlassCard className="p-5">
-      <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
-        {label}
+    <div className="px-6 py-5">
+      <p className="text-[13px] text-pencil">{label}</p>
+      <p
+        className={cn(
+          "tabular mt-1.5 w-fit text-[30px] font-semibold leading-none tracking-[-0.02em] text-ink",
+          tone === "highlight" && "rounded-sm bg-highlight-wash px-1.5 -mx-1.5",
+        )}
+      >
+        {value}
       </p>
-      <p className="mt-3 font-display text-4xl font-semibold">{value}</p>
-      {sub && <p className="mt-1 text-sm text-muted-foreground">{sub}</p>}
-    </GlassCard>
+      {note && <p className="mt-2 text-xs text-pencil">{note}</p>}
+    </div>
   );
 }
 
 function Dashboard() {
   const { me } = useSession();
   const usage = useUsage();
-  const types = useDocTypes();
   const recent = useQuery({
     queryKey: ["extractions", "recent"],
-    queryFn: () => api.extractions.list({ limit: 8 }),
+    queryFn: () => api.extractions.list({ limit: 10 }),
     refetchInterval: (q) =>
       q.state.data?.items.some(
         (e) =>
@@ -79,191 +76,172 @@ function Dashboard() {
   });
 
   const items = recent.data?.items ?? [];
-  const review = items.filter(needsReview).length;
+  const toReview = items.filter(needsReview);
+  const failed = items.filter((e) => e.status === "failed");
   const working = items.filter(
-    (e) => e.status === "queued" || e.status === "processing",
+    (e) =>
+      e.status === "queued" || e.status === "processing" || e.status === "pending",
   ).length;
   const u = usage.data;
   const firstName = me?.user.name.split(" ")[0];
-
-  const bearLine =
-    working > 0
-      ? `Reading ${working} document${working > 1 ? "s" : ""} right now…`
-      : review > 0
-        ? `${review} need${review === 1 ? "s" : ""} a second look.`
-        : items.length === 0
-          ? "My desk is empty. Feed me?"
-          : "All caught up. Honey break?";
+  const attention = [...toReview, ...failed];
 
   return (
     <>
-      <div className="relative mb-10 grid items-center gap-6 overflow-hidden rounded-[2rem] border border-white/10 bg-gradient-to-br from-primary/25 via-white/[0.04] to-plum/25 p-8 md:grid-cols-[1fr_12rem] md:p-10">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <p className="font-mono text-xs uppercase tracking-[0.25em] text-gold">
-            {me?.account.name ?? " "}
-          </p>
-          <h1 className="mt-2 font-display text-4xl font-semibold md:text-5xl">
+          <p className="text-[14px] text-pencil">{me?.account.name ?? " "}</p>
+          <h1 className="mt-1 text-[30px] font-semibold leading-tight tracking-[-0.015em] md:text-[34px]">
             {greeting()}
-            {firstName ? `, ${firstName}` : ""}.
+            {firstName ? `, ${firstName}` : ""}
           </h1>
-          <p className="mt-3 max-w-lg text-muted-foreground">
-            Upload a document, or let your systems send them over the API. The
-            bear handles the rest.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/extract">
-              <GradientButton>
-                <ScanLine className="h-4 w-4" /> New extraction
-              </GradientButton>
-            </Link>
-            <Link
-              to="/developers"
-              className="inline-flex items-center gap-2 rounded-full px-4 py-3 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
-            >
-              Connect your software <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
         </div>
-        <Bear
-          pose={
-            working
-              ? "scan"
-              : review
-                ? "review"
-                : items.length
-                  ? "done"
-                  : "upload"
-          }
-          say={bearLine}
-          bubble="left"
-          glow={false}
-          className="mx-auto hidden w-44 md:block"
-        />
+        <div className="flex gap-2">
+          <Link to="/developers" className={buttonClass("secondary")}>
+            Connect your software
+          </Link>
+          <Link to="/extract" className={buttonClass("primary")}>
+            <Upload /> Upload invoices
+          </Link>
+        </div>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat
-          label="This month"
-          value={u ? u.documents_used : "–"}
-          sub={
+      <div className="sheet grid grid-cols-2 divide-rule rounded-[10px] max-lg:[&>*:nth-child(-n+2)]:border-b max-lg:[&>*]:border-rule lg:grid-cols-4 lg:divide-x [&>*:nth-child(odd)]:max-lg:border-r">
+        <Figure
+          label="Invoices this month"
+          value={u ? n(u.documents_used) : "–"}
+          note={
             u?.documents_limit
-              ? `of ${u.documents_limit} documents`
-              : "documents"
+              ? `of ${n(u.documents_limit)} on the ${u.plan} plan`
+              : u
+                ? `${u.plan} plan`
+                : undefined
           }
         />
-        <Stat
+        <Figure
           label="Pages read"
-          value={u ? u.pages_used : "–"}
-          sub="this month"
+          value={u ? n(u.pages_used) : "–"}
+          note="this month"
         />
-        <Stat
-          label="Left this month"
-          value={u ? (u.documents_remaining ?? "∞") : "–"}
-          sub={u ? `${u.plan} plan` : undefined}
+        <Figure
+          label="In progress"
+          value={recent.data ? n(working) : "–"}
+          note={working ? "Updates every few seconds" : "Nothing in the queue"}
         />
-        <Stat label="Needs review" value={review} sub="in recent documents" />
+        <Figure
+          label="Waiting on you"
+          value={recent.data ? n(attention.length) : "–"}
+          note={attention.length ? "Low-confidence values or failures" : "All clear"}
+          tone={attention.length ? "highlight" : undefined}
+        />
       </div>
 
-      <div className="mt-10 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
-        <GlassCard className="p-0">
-          <div className="flex items-center justify-between border-b hairline px-6 py-4">
-            <h2 className="text-lg font-semibold">Recent documents</h2>
+      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="sheet overflow-hidden rounded-[10px]">
+          <header className="flex items-center justify-between border-b border-rule px-6 py-4">
+            <h2 className="text-[15px] font-semibold">Recent invoices</h2>
             <Link
               to="/documents"
-              className="text-sm text-accent hover:underline"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-plum hover:underline underline-offset-4"
             >
-              View all
+              All documents <ArrowRight className="h-3.5 w-3.5" />
             </Link>
-          </div>
-          {items.length === 0 ? (
-            <div className="flex flex-col items-center px-6 py-12 text-center">
+          </header>
+          {recent.isLoading ? (
+            <div className="space-y-3 p-6">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="h-9 animate-pulse rounded bg-ledger" />
+              ))}
+            </div>
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center px-6 py-14 text-center">
               <Bear pose="upload" bubble="none" glow={false} className="w-28" />
-              <p className="mt-4 font-semibold">No documents yet</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Your first extraction takes about ten seconds.
+              <p className="mt-5 font-medium">No invoices yet</p>
+              <p className="mt-1 max-w-xs text-sm text-pencil">
+                Upload a PDF or a photo of an invoice and the values show up
+                here, checked.
               </p>
+              <Link to="/extract" className={buttonClass("primary", "md", "mt-5")}>
+                Upload your first invoice
+              </Link>
             </div>
           ) : (
-            <ul className="divide-y divide-white/[0.06]">
-              {items.map((e) => {
-                const total = totalOf(e.result?.fields);
-                return (
-                  <li key={e.id}>
-                    <Link
-                      to="/documents/$id"
-                      params={{ id: e.id }}
-                      className="flex items-center gap-4 px-6 py-3.5 transition hover:bg-white/[0.03]"
-                    >
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.06]">
-                        <FileStack className="h-4 w-4 text-accent" />
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium">
-                          {headline(e.result?.fields) ?? e.file.filename}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {types.byName(e.doc_type)?.label ?? e.doc_type} ·{" "}
-                          {relativeTime(e.created_at)}
-                        </p>
-                      </div>
-                      {total !== null && (
-                        <span className="hidden font-mono text-sm sm:block">
-                          {inr(total)}
-                        </span>
-                      )}
-                      {needsReview(e) ? (
-                        <span className="rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-semibold text-gold ring-1 ring-gold/30">
-                          Review
-                        </span>
-                      ) : (
-                        <StatusBadge
-                          status={e.status}
-                          reviewed={e.result?.reviewed}
-                        />
-                      )}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <InvoiceTable items={items} />
           )}
-        </GlassCard>
+        </section>
 
-        <div className="space-y-4">
-          {[
-            {
-              to: "/extract",
-              icon: ScanLine,
-              title: "Upload documents",
-              body: "Invoices, statements, payment advice.",
-            },
-            {
-              to: "/api-keys",
-              icon: KeyRound,
-              title: "Create an API key",
-              body: "Let your software send documents.",
-            },
-            {
-              to: "/developers",
-              icon: BookOpenText,
-              title: "Integration guide",
-              body: "Copy-paste examples for your stack.",
-            },
-          ].map((a) => (
-            <Link key={a.to} to={a.to} className="block">
-              <GlassCard lift className="flex items-center gap-4 p-5">
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/20 text-accent ring-1 ring-primary/30">
-                  <a.icon className="h-5 w-5" />
-                </span>
-                <div className="flex-1">
-                  <p className="font-semibold">{a.title}</p>
-                  <p className="text-sm text-muted-foreground">{a.body}</p>
-                </div>
-                <ArrowRight className="h-4 w-4 text-muted-foreground" />
-              </GlassCard>
-            </Link>
-          ))}
-        </div>
+        <aside className="space-y-8">
+          <section>
+            <h2 className="text-[15px] font-semibold">Waiting on you</h2>
+            {attention.length === 0 ? (
+              <div className="mt-3 flex items-center gap-4 rounded-[10px] border border-dashed border-rule-strong px-5 py-4">
+                <Bear pose="done" bubble="none" glow={false} className="w-14 shrink-0" />
+                <p className="text-sm text-pencil">
+                  Nothing to check. Every recent invoice passed or was reviewed.
+                </p>
+              </div>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {attention.slice(0, 5).map((e) => {
+                  const low = lowFields(e);
+                  return (
+                    <li key={e.id}>
+                      <Link
+                        to="/documents/$id"
+                        params={{ id: e.id }}
+                        className="block rounded-[10px] border border-rule bg-sheet px-4 py-3 transition-colors hover:border-rule-strong"
+                      >
+                        <div className="flex items-baseline justify-between gap-3">
+                          <span className="truncate text-[14px] font-medium">
+                            {headline(e.result?.fields) ?? e.file.filename}
+                          </span>
+                          <span className="shrink-0 text-xs text-pencil">
+                            {relativeTime(e.created_at)}
+                          </span>
+                        </div>
+                        <p
+                          className={cn(
+                            "mt-1 truncate text-[13px]",
+                            e.status === "failed" ? "text-stamp" : "text-pencil",
+                          )}
+                        >
+                          {e.status === "failed"
+                            ? (e.error?.message ?? "Couldn't read this file")
+                            : `Check ${low
+                                .slice(0, 2)
+                                .map((p) => { const l = fieldLabel(p); return /^[A-Z]{2}/.test(l) ? l : l.toLowerCase(); })
+                                .join(" and ")}${low.length > 2 ? ` and ${low.length - 2} more` : ""}`}
+                        </p>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+
+          <section>
+            <h2 className="text-[15px] font-semibold">Send invoices from your software</h2>
+            <div className="mt-3 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
+              {[
+                { to: "/api-keys", icon: KeyRound, title: "Create an API key", body: "One key per system you connect." },
+                { to: "/developers", icon: BookOpenText, title: "Read the integration guide", body: "Upload, wait, fetch. Examples in curl, Python and Node." },
+              ].map((a) => (
+                <Link
+                  key={a.to}
+                  to={a.to}
+                  className="flex items-start gap-3 px-4 py-3.5 transition-colors first:rounded-t-[10px] last:rounded-b-[10px] hover:bg-ledger/70"
+                >
+                  <a.icon className="mt-0.5 h-4 w-4 shrink-0 text-plum" strokeWidth={1.75} />
+                  <span>
+                    <span className="block text-[14px] font-medium">{a.title}</span>
+                    <span className="block text-[13px] text-pencil">{a.body}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </aside>
       </div>
     </>
   );

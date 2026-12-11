@@ -1,10 +1,10 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Bear, PeekingBear } from "@/components/bear/Bear";
-import { GradientButton, Logo } from "@/components/brand/ui";
+import { Bear } from "@/components/bear/Bear";
+import { Button, Field, inputClass, Logo } from "@/components/brand/ui";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -21,31 +21,20 @@ export const Route = createFileRoute("/login")({
         : undefined,
     mode: s["mode"] === "signup" ? "signup" : undefined,
   }),
-  head: () => ({ meta: [{ title: "Log in · Bear Docs" }] }),
+  head: () => ({ meta: [{ title: "Log in to Bear Docs" }] }),
   component: Login,
 });
 
-function Field({
-  label,
-  hint,
-  ...input
-}: React.InputHTMLAttributes<HTMLInputElement> & {
-  label: string;
-  hint?: string | undefined;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium">{label}</span>
-      <input
-        {...input}
-        className="w-full rounded-xl border border-white/12 bg-white/[0.05] px-4 py-3 outline-none transition placeholder:text-muted-foreground/60 focus:border-accent/60 focus:bg-white/[0.08] focus:ring-4 focus:ring-primary/20"
-      />
-      {hint && (
-        <span className="mt-1 block text-xs text-muted-foreground">{hint}</span>
-      )}
-    </label>
-  );
-}
+const POINTS = {
+  login: [
+    "Your queue, reviews and exports are where you left them.",
+    "Every value comes with the page it was read from.",
+  ],
+  signup: [
+    "50 invoices a month on the free plan, no card needed.",
+    "Invite your team and share one set of API keys.",
+  ],
+} as const;
 
 function Login() {
   const { redirect, mode: initialMode } = Route.useSearch();
@@ -71,11 +60,7 @@ function Login() {
       if (mode === "signup") await api.auth.signup(form);
       else await api.auth.login(form.email, form.password);
       queryClient.clear();
-      toast.success(
-        mode === "signup"
-          ? "Account created. The bear is ready."
-          : "Welcome back!",
-      );
+      if (mode === "signup") toast.success("Account created");
       navigate({
         to: redirect ?? (mode === "signup" ? "/extract" : "/dashboard"),
       });
@@ -86,151 +71,157 @@ function Login() {
     }
   };
 
+  const signup = mode === "signup";
+
   return (
-    <div className="grain relative grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
-      <div className="relative hidden overflow-hidden border-r hairline lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div
-          aria-hidden
-          className="animate-aurora absolute -left-20 top-20 h-[30rem] w-[30rem] rounded-full bg-primary/30 blur-[120px]"
-        />
-        <Link to="/" className="relative">
+    <div className="grid min-h-screen bg-ledger lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <aside className="ruled relative hidden flex-col justify-between overflow-hidden border-r border-rule bg-plum-wash px-12 py-10 [--rule-tint:rgb(110_35_80/7%)] lg:flex xl:px-16">
+        <Link to="/" className="w-fit">
           <Logo />
         </Link>
-        <div className="relative">
-          <Bear
-            pose={mode === "signup" ? "upload" : "read"}
-            say={
-              mode === "signup"
-                ? "A new desk! Where do I put these?"
-                : "Your documents missed you."
-            }
-            bubble="right"
-            className="w-72"
-          />
-          <h2 className="mt-10 max-w-md font-display text-4xl font-semibold leading-tight">
-            {mode === "signup" ? (
-              <>
-                Fifty documents free,{" "}
-                <span className="text-gold">every month.</span>
-              </>
-            ) : (
-              <>
-                Back to the <span className="text-gold">pile.</span>
-              </>
-            )}
-          </h2>
-        </div>
-        <p className="relative text-sm text-muted-foreground">
-          GST invoices · Bank statements · Payment advice
-        </p>
-      </div>
 
-      <div className="relative z-10 flex items-center justify-center px-6 py-16">
-        <div className="w-full max-w-md">
-          <Link to="/" className="mb-10 inline-block lg:hidden">
-            <Logo />
-          </Link>
-          <div className="relative">
-            <PeekingBear className="-top-[4.1rem] right-8 h-[4.4rem] w-28" />
-            <form
-              onSubmit={submit}
-              className="glass-strong relative space-y-5 rounded-3xl p-8"
-            >
-              <div className="flex rounded-full bg-white/[0.06] p-1 text-sm font-semibold">
-                {(["login", "signup"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMode(m)}
-                    className={cn(
-                      "flex-1 rounded-full py-2 transition",
-                      mode === m
-                        ? "bg-secondary text-secondary-foreground shadow"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {m === "login" ? "Log in" : "Create account"}
-                  </button>
-                ))}
+        <div className="relative mx-auto w-full max-w-sm py-12" aria-hidden>
+          <div className="absolute inset-x-6 bottom-10 top-20 rotate-[-4deg] rounded-[3px] border border-rule bg-sheet shadow-sheet" />
+          <div className="absolute inset-x-3 bottom-6 top-16 rotate-[2.5deg] rounded-[3px] border border-rule bg-sheet shadow-sheet" />
+          <div className="relative mx-auto mt-16 rounded-[3px] border border-rule bg-sheet px-7 pb-8 pt-6 shadow-lift">
+            <div className="flex items-baseline justify-between border-b border-rule pb-3">
+              <span className="text-[13px] font-semibold text-ink">Tax invoice</span>
+              <span className="font-mono text-[11px] text-pencil">SE/25-26/1741</span>
+            </div>
+            {[78, 62, 70, 48].map((w, i) => (
+              <div key={i} className="mt-3.5 flex items-center justify-between gap-6">
+                <span className="h-1.5 rounded-full bg-rule" style={{ width: `${w}%` }} />
+                <span className="h-1.5 w-10 rounded-full bg-rule-strong/70" />
               </div>
-              <div>
-                <h1 className="font-display text-3xl font-semibold">
-                  {mode === "login" ? "Welcome back" : "Set up your desk"}
-                </h1>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {mode === "login"
-                    ? "Log in to your Bear Docs account."
-                    : "One account for your whole team."}
-                </p>
-              </div>
-              {mode === "signup" && (
-                <>
-                  <Field
-                    label="Your name"
-                    required
-                    value={form.name}
-                    onChange={set("name")}
-                    autoComplete="name"
-                  />
-                  <Field
-                    label="Firm or company"
-                    required
-                    value={form.organization_name}
-                    onChange={set("organization_name")}
-                    autoComplete="organization"
-                    placeholder="Sharma & Associates"
-                  />
-                </>
-              )}
-              <Field
-                label="Email"
-                type="email"
-                required
-                value={form.email}
-                onChange={set("email")}
-                autoComplete="email"
-                placeholder="you@company.in"
-              />
-              <div className="relative">
-                <Field
-                  label="Password"
-                  type={show ? "text" : "password"}
-                  required
-                  minLength={mode === "signup" ? 10 : undefined}
-                  value={form.password}
-                  onChange={set("password")}
-                  autoComplete={
-                    mode === "signup" ? "new-password" : "current-password"
-                  }
-                  hint={
-                    mode === "signup" ? "At least 10 characters." : undefined
-                  }
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow((v) => !v)}
-                  aria-label={show ? "Hide password" : "Show password"}
-                  className="absolute right-3 top-[2.35rem] grid h-7 w-7 place-items-center rounded-full text-muted-foreground hover:text-foreground"
-                >
-                  {show ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              <GradientButton
-                type="submit"
-                disabled={busy}
-                className="w-full py-3.5 text-base"
-              >
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-                {mode === "login" ? "Log in" : "Create account"}
-              </GradientButton>
-            </form>
+            ))}
+            <div className="mt-5 flex items-center justify-between border-t border-rule pt-3">
+              <span className="text-[12px] text-pencil">Total</span>
+              <span className="tabular rounded-sm bg-highlight-wash px-1.5 font-mono text-[13px] font-medium text-ink">
+                ₹11,800.00
+              </span>
+            </div>
+          </div>
+          <div className="absolute -right-12 top-0 w-36">
+            <Bear pose={signup ? "upload" : "read"} bubble="none" glow={false} />
           </div>
         </div>
-      </div>
+
+        <div>
+          <h2 className="max-w-sm text-[28px] font-semibold leading-[1.15] tracking-[-0.015em] text-ink">
+            {signup ? "Start with this month's pile." : "Back to your invoices."}
+          </h2>
+          <ul className="mt-5 space-y-2.5">
+            {POINTS[mode].map((p) => (
+              <li key={p} className="flex gap-2.5 text-[14px] leading-snug text-pencil">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-tick" strokeWidth={2} />
+                {p}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
+
+      <main className="flex flex-col px-6 py-8 sm:px-10">
+        <div className="flex items-center justify-between lg:justify-end">
+          <Link to="/" className="lg:hidden">
+            <Logo />
+          </Link>
+          <p className="text-[13px] text-pencil">
+            {signup ? "Have an account? " : "New to Bear Docs? "}
+            <button
+              type="button"
+              onClick={() => setMode(signup ? "login" : "signup")}
+              className="font-medium text-plum underline-offset-4 hover:underline"
+            >
+              {signup ? "Log in" : "Create an account"}
+            </button>
+          </p>
+        </div>
+
+        <div className="flex flex-1 items-center justify-center py-12">
+          <form onSubmit={submit} className="w-full max-w-[380px]">
+            <h1 className="text-[28px] font-semibold tracking-[-0.015em] text-ink">
+              {signup ? "Create your account" : "Log in"}
+            </h1>
+            <p className="mt-1.5 text-[14px] text-pencil">
+              {signup
+                ? "One account for your whole firm or finance team."
+                : "Use the email you signed up with."}
+            </p>
+
+            <div className="mt-8 space-y-4">
+              {signup && (
+                <>
+                  <Field label="Your name">
+                    <input
+                      className={inputClass}
+                      required
+                      value={form.name}
+                      onChange={set("name")}
+                      autoComplete="name"
+                    />
+                  </Field>
+                  <Field label="Firm or company">
+                    <input
+                      className={inputClass}
+                      required
+                      value={form.organization_name}
+                      onChange={set("organization_name")}
+                      autoComplete="organization"
+                      placeholder="Sharma & Associates"
+                    />
+                  </Field>
+                </>
+              )}
+              <Field label="Work email">
+                <input
+                  className={inputClass}
+                  type="email"
+                  required
+                  value={form.email}
+                  onChange={set("email")}
+                  autoComplete="email"
+                  placeholder="you@company.in"
+                />
+              </Field>
+              <Field
+                label="Password"
+                hint={signup ? "At least 10 characters." : undefined}
+              >
+                <div className="relative">
+                  <input
+                    className={cn(inputClass, "pr-10")}
+                    type={show ? "text" : "password"}
+                    required
+                    minLength={signup ? 10 : undefined}
+                    value={form.password}
+                    onChange={set("password")}
+                    autoComplete={signup ? "new-password" : "current-password"}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShow((v) => !v)}
+                    aria-label={show ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 grid w-10 place-items-center text-pencil hover:text-ink"
+                  >
+                    {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </Field>
+            </div>
+
+            <Button type="submit" size="lg" disabled={busy} className="mt-7 w-full">
+              {busy && <Loader2 className="animate-spin" />}
+              {signup ? "Create account" : "Log in"}
+            </Button>
+            {signup && (
+              <p className="mt-4 text-center text-xs text-pencil">
+                Free plan: 50 invoices a month. Upgrade any time.
+              </p>
+            )}
+          </form>
+        </div>
+      </main>
     </div>
   );
 }

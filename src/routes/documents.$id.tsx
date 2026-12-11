@@ -23,7 +23,7 @@ import {
 import { Bear } from "@/components/bear/Bear";
 import { AppShell, USAGE_KEY, useSession } from "@/components/brand/AppShell";
 import { FieldsEditor, LineItemsTable } from "@/components/brand/Review";
-import { GhostButton, GlassCard, StatusBadge } from "@/components/brand/ui";
+import { Button, buttonClass, Meta, StatusBadge } from "@/components/brand/ui";
 import {
   api,
   errorMessage,
@@ -36,13 +36,14 @@ import {
   formatBytes,
   formatDate,
   headline,
+  inr,
   REVIEW_THRESHOLD,
 } from "@/lib/fields";
 import { useDocTypes } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/documents/$id")({
-  head: () => ({ meta: [{ title: "Review · Bear Docs" }] }),
+  head: () => ({ meta: [{ title: "Invoice · Bear Docs" }] }),
   component: () => (
     <AppShell>
       <DocumentPage />
@@ -103,7 +104,7 @@ function DocumentPage() {
       await api.extractions.remove(id);
       queryClient.invalidateQueries({ queryKey: ["extractions"] });
       queryClient.invalidateQueries({ queryKey: USAGE_KEY });
-      toast.success("Deleted. The bear shredded it.");
+      toast.success("Invoice deleted");
       navigate({ to: "/documents" });
     } catch (err) {
       toast.error(errorMessage(err));
@@ -112,23 +113,21 @@ function DocumentPage() {
 
   if (q.isLoading)
     return (
-      <div className="grid place-items-center py-32">
-        <Loader2 className="h-6 w-6 animate-spin text-accent" />
+      <div className="space-y-4">
+        <div className="h-4 w-24 animate-pulse rounded bg-rule" />
+        <div className="h-9 w-72 animate-pulse rounded bg-rule" />
+        <div className="h-28 animate-pulse rounded-[10px] bg-sheet" />
       </div>
     );
   if (!e)
     return (
       <div className="flex flex-col items-center py-24 text-center">
-        <Bear
-          pose="review"
-          say="Can't find that one."
-          bubble="right"
-          className="w-40"
-        />
-        <p className="mt-6 text-muted-foreground">
-          {q.error ? errorMessage(q.error) : "Not found."}
+        <Bear pose="review" bubble="none" glow={false} className="w-32" />
+        <h1 className="mt-6 text-xl font-semibold">This document isn't here</h1>
+        <p className="mt-1.5 max-w-sm text-sm text-pencil">
+          {q.error ? errorMessage(q.error) : "It may have been deleted, or the link is wrong."}
         </p>
-        <Link to="/documents" className="mt-4 text-accent hover:underline">
+        <Link to="/documents" className={buttonClass("secondary", "md", "mt-6")}>
           Back to documents
         </Link>
       </div>
@@ -156,193 +155,231 @@ function DocumentPage() {
         .length
     : 0;
 
-  const bear = !isDone(e.status)
-    ? { pose: "scan" as const, say: ["Reading every page…", "Almost there…"] }
+  const value = (path: string) => {
+    const v = result?.fields[path]?.value;
+    return v === null || v === undefined || v === "" ? null : v;
+  };
+  const total = value("invoice.invoice_total");
+  const working = !isDone(e.status);
+
+  const verdict = working
+    ? { pose: "scan" as const, title: "Reading the invoice", body: "This page updates on its own when the values are in." }
     : e.status === "failed"
-      ? {
-          pose: "review" as const,
-          say: e.error?.message ?? "I couldn't read this one.",
-        }
+      ? { pose: "review" as const, title: "Couldn't read this file", body: e.error?.message ?? "Upload it again, ideally a sharper scan or the original PDF." }
       : result?.reviewed
-        ? { pose: "done" as const, say: "Reviewed and ready to export!" }
+        ? { pose: "done" as const, title: "Reviewed", body: "Someone on your team has checked these values. Ready to export." }
         : low
-          ? {
-              pose: "review" as const,
-              say: `${low} value${low === 1 ? "" : "s"} I'm not sure about.`,
-            }
-          : { pose: "done" as const, say: "Everything looks right to me." };
+          ? { pose: "review" as const, title: `${low} value${low === 1 ? "" : "s"} to check`, body: "Highlighted values read below the confidence line. Fix them in place, or leave them if they're right." }
+          : { pose: "done" as const, title: "Everything read clearly", body: "Every value is above the confidence line. Export when ready." };
 
   return (
     <>
       <Link
         to="/documents"
-        className="mb-6 inline-flex items-center gap-2 text-sm text-muted-foreground transition hover:text-foreground"
+        className="inline-flex items-center gap-1.5 text-[13px] text-pencil transition-colors hover:text-ink"
       >
-        <ArrowLeft className="h-4 w-4" /> Documents
+        <ArrowLeft className="h-3.5 w-3.5" /> Documents
       </Link>
 
-      <div className="mb-8 grid items-center gap-6 md:grid-cols-[1fr_10rem]">
-        <div>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b border-rule pb-6">
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
+            <h1 className="break-all text-[28px] font-semibold leading-tight tracking-[-0.015em] md:text-[32px]">
+              {headline(result?.fields) ?? e.file.filename}
+            </h1>
             <StatusBadge status={e.status} reviewed={result?.reviewed} />
-            <span className="text-sm text-muted-foreground">
-              {type?.label ?? e.doc_type}
-            </span>
           </div>
-          <h1 className="mt-3 break-all font-display text-3xl font-semibold md:text-4xl">
-            {headline(result?.fields) ?? e.file.filename}
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {e.file.filename} · {e.file.page_count} page
-            {e.file.page_count === 1 ? "" : "s"} ·{" "}
-            {formatBytes(e.file.size_bytes)} · added {formatDate(e.created_at)}
-            {result?.engine && (
-              <>
-                {" "}
-                · read by{" "}
-                <span className="font-mono text-accent">{result.engine}</span>
-              </>
-            )}
+          <p className="mt-1.5 text-[13px] text-pencil">
+            {e.file.filename}, {e.file.page_count} page
+            {e.file.page_count === 1 ? "" : "s"}, {formatBytes(e.file.size_bytes)}. Added{" "}
+            {formatDate(e.created_at)}.
           </p>
-          <div className="mt-5 flex flex-wrap gap-2">
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex overflow-hidden rounded-md border border-rule-strong bg-sheet shadow-control" role="group" aria-label="Export">
+            <span className="flex items-center gap-1.5 border-r border-rule px-3 text-[13px] text-pencil">
+              <Download className="h-3.5 w-3.5" /> Export
+            </span>
             {(["xlsx", "csv", "json"] as const).map((f) => (
-              <GhostButton
+              <button
                 key={f}
                 onClick={() => download(f)}
                 disabled={!result || !!exporting}
-                className="px-4 py-2"
+                className="inline-flex h-9 items-center gap-1.5 border-r border-rule px-3 text-[13px] font-medium text-ink transition-colors last:border-0 hover:bg-ledger disabled:opacity-45"
               >
-                {exporting === f ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="h-4 w-4" />
-                )}
-                {f.toUpperCase()}
-              </GhostButton>
+                {exporting === f && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {f === "xlsx" ? "Excel" : f.toUpperCase()}
+              </button>
             ))}
-            {isAdmin && (
-              <>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <GhostButton className="px-4 py-2 text-[oklch(0.85_0.1_20)] hover:bg-destructive/20">
-                      <Trash2 className="h-4 w-4" /> Delete
-                    </GhostButton>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="border-white/10 bg-popover">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Delete this document?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        The file and its extracted data are removed for good.
-                        This month's usage stays as it is.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={remove}
-                        className="bg-destructive text-destructive-foreground"
-                      >
-                        Delete
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </>
-            )}
           </div>
+          {isAdmin && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="quiet" size="md" className="text-stamp hover:bg-stamp-wash hover:text-stamp">
+                  <Trash2 /> Delete
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete this invoice?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    The file and every value read from it are removed for good.
+                    This month's usage doesn't change.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Keep it</AlertDialogCancel>
+                  <AlertDialogAction onClick={remove} className={buttonClass("danger")}>
+                    Delete invoice
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
-        <Bear
-          pose={bear.pose}
-          say={bear.say}
-          bubble="left"
-          glow={false}
-          className="mx-auto hidden w-40 md:block"
-        />
       </div>
 
-      {e.status === "failed" && (
-        <GlassCard className="mb-6 flex items-start gap-4 border-destructive/40">
-          <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-[oklch(0.85_0.1_20)]" />
-          <div>
-            <p className="font-semibold">
-              {e.error?.message ?? "Extraction failed"}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Code <span className="font-mono">{e.error?.code}</span>. Upload
-              the file again to retry; a clearer scan usually helps.
-            </p>
-          </div>
-        </GlassCard>
-      )}
-
-      {!isDone(e.status) && (
-        <GlassCard className="flex items-center gap-4">
-          <Loader2 className="h-5 w-5 animate-spin text-accent" />
-          <p>
-            The bear is reading this document. This page updates on its own.
-          </p>
-        </GlassCard>
-      )}
-
       {result && (
-        <div className="space-y-8">
-          {result.warnings.length > 0 && (
-            <GlassCard className="border-gold/30 bg-gold/[0.05]">
-              <p className="font-semibold text-gold">Heads up</p>
-              <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
-                {result.warnings.map((w) => (
-                  <li key={w.code + w.message}>{w.message}</li>
-                ))}
-              </ul>
-            </GlassCard>
-          )}
+        <dl className="sheet mt-6 grid grid-cols-2 divide-rule rounded-[10px] md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(-n+2)]:border-b max-md:[&>*]:border-rule max-md:[&>*:nth-child(odd)]:border-r">
+          {[
+            ["Supplier", value("supplier.name"), value("supplier.gstin")],
+            ["Buyer", value("buyer.name"), value("buyer.gstin")],
+            ["Invoice date", value("invoice.invoice_date"), value("is_e_invoice") ? "E-invoice" : null],
+            ["Total", typeof total === "number" ? inr(total) : total, null],
+          ].map(([label, v, sub]) => (
+            <div key={String(label)} className="min-w-0 px-5 py-4">
+              <dt className="text-[12.5px] text-pencil">{String(label)}</dt>
+              <dd
+                className={cn(
+                  "mt-1 truncate text-[15px] font-medium text-ink",
+                  label === "Total" && "tabular font-mono text-[17px]",
+                  v === null && "font-normal italic text-pencil/70",
+                )}
+              >
+                {v === null ? "Not found" : String(v)}
+              </dd>
+              {sub !== null && (
+                <dd className="mt-0.5 truncate font-mono text-[12px] text-pencil">{String(sub)}</dd>
+              )}
+            </div>
+          ))}
+        </dl>
+      )}
 
-          <GlassCard>
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">Fields</h2>
-              <div className="flex rounded-full border border-white/10 bg-white/[0.04] p-1 text-sm">
-                {(["review", "all"] as const).map((f) => (
-                  <button
-                    key={f}
-                    onClick={() => setFilter(f)}
-                    className={cn(
-                      "rounded-full px-4 py-1.5 font-medium transition",
-                      filter === f
-                        ? "bg-secondary text-secondary-foreground"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {f === "review" ? `To check (${toCheck})` : "All fields"}
-                  </button>
-                ))}
+      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-10">
+          {working && (
+            <div className="sheet flex items-center gap-4 rounded-[10px] px-6 py-5">
+              <Loader2 className="h-5 w-5 animate-spin text-plum" />
+              <p className="text-[14px]">Reading the invoice. Values appear here as soon as they're in.</p>
+            </div>
+          )}
+          {e.status === "failed" && (
+            <div className="flex items-start gap-4 rounded-[10px] border border-stamp/30 bg-stamp-wash px-6 py-5">
+              <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-stamp" />
+              <div>
+                <p className="font-medium text-ink">{e.error?.message ?? "This file couldn't be read"}</p>
+                <p className="mt-1 text-[13px] text-pencil">
+                  Error code <span className="font-mono">{e.error?.code}</span>. Upload the
+                  file again to retry. The original PDF or a sharper scan usually works.
+                </p>
               </div>
             </div>
-            <FieldsEditor
-              data={result}
-              paths={type?.fields ?? []}
-              threshold={REVIEW_THRESHOLD}
-              filter={filter}
-              onCorrect={correct}
-            />
-          </GlassCard>
+          )}
 
-          <GlassCard>
+          {result && (
+            <section>
+              <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="text-[15px] font-semibold">Values</h2>
+                  <p className="mt-0.5 text-[13px] text-pencil">
+                    Click any value to correct it. Changes save when you leave the field.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-md border border-rule-strong bg-sheet p-0.5 text-[13px]" role="tablist">
+                  {(["review", "all"] as const).map((f) => (
+                    <button
+                      key={f}
+                      role="tab"
+                      aria-selected={filter === f}
+                      onClick={() => setFilter(f)}
+                      className={cn(
+                        "rounded-[4px] px-3 py-1.5 font-medium transition-colors",
+                        filter === f ? "bg-ink text-white" : "text-pencil hover:text-ink",
+                      )}
+                    >
+                      {f === "review" ? (
+                        <>To check <span className="tabular opacity-70">{toCheck}</span></>
+                      ) : (
+                        "All values"
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <FieldsEditor
+                data={result}
+                paths={type?.fields ?? []}
+                threshold={REVIEW_THRESHOLD}
+                filter={filter}
+                onCorrect={correct}
+              />
+            </section>
+          )}
+
+          {result && (
             <LineItemsTable
               data={result}
               columns={type?.line_item_fields ?? []}
               threshold={REVIEW_THRESHOLD}
               onCorrect={correct}
-              title={
-                e.doc_type === "bank_statement"
-                  ? "Transactions"
-                  : e.doc_type === "payment_advice"
-                    ? "Settled invoices"
-                    : "Line items"
-              }
+              title="Line items"
             />
-          </GlassCard>
+          )}
         </div>
-      )}
+
+        <aside className="space-y-6 xl:sticky xl:top-8 xl:self-start">
+          <div className="sheet rounded-[10px] px-5 pb-5 pt-4">
+            <div className="flex items-start gap-3">
+              <Bear pose={verdict.pose} bubble="none" glow={false} className="-mb-2 -ml-1 w-16 shrink-0" />
+              <div className="pt-2">
+                <p className="text-[14px] font-semibold">{verdict.title}</p>
+                <p className="mt-1 text-[13px] leading-snug text-pencil">{verdict.body}</p>
+              </div>
+            </div>
+          </div>
+
+          {result && result.warnings.length > 0 && (
+            <section>
+              <h2 className="text-[13px] font-semibold">
+                Check results{" "}
+                <span className="font-normal text-pencil">
+                  {result.warnings.length} flagged
+                </span>
+              </h2>
+              <ul className="mt-2 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
+                {result.warnings.map((w) => (
+                  <li key={w.code + w.message} className="flex gap-3 px-4 py-3">
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-highlight ring-2 ring-highlight-wash" aria-hidden />
+                    <span className="text-[13px] leading-snug text-ink">{w.message}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <section>
+            <h2 className="text-[13px] font-semibold">File</h2>
+            <div className="mt-2 rounded-[10px] border border-rule bg-sheet px-4 py-1">
+              <Meta label="Name">{e.file.filename}</Meta>
+              <Meta label="Pages">{e.file.page_count}</Meta>
+              <Meta label="Size">{formatBytes(e.file.size_bytes)}</Meta>
+              {result?.engine && <Meta label="Read by"><span className="font-mono text-[12.5px]">{result.engine}</span></Meta>}
+              {result && <Meta label="Revision">{result.revision}</Meta>}
+            </div>
+          </section>
+        </aside>
+      </div>
     </>
   );
 }

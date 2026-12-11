@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useRef, useState } from "react";
 import {
   ArrowRight,
-  CheckCircle2,
+  Check,
   FileUp,
   Loader2,
   RotateCcw,
@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { Bear, type Pose } from "@/components/bear/Bear";
 import { AppShell, USAGE_KEY } from "@/components/brand/AppShell";
-import { GlassCard, GradientButton, PageHeader } from "@/components/brand/ui";
+import { Button, buttonClass, PageHeader } from "@/components/brand/ui";
 import {
   errorMessage,
   uploadAndWait,
@@ -20,11 +20,10 @@ import {
   type ExtractionStatus,
 } from "@/lib/api";
 import { formatBytes, headline } from "@/lib/fields";
-import { useDocTypes } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/extract")({
-  head: () => ({ meta: [{ title: "New extraction · Bear Docs" }] }),
+  head: () => ({ meta: [{ title: "Upload invoices · Bear Docs" }] }),
   component: () => (
     <AppShell>
       <Extract />
@@ -32,7 +31,7 @@ export const Route = createFileRoute("/extract")({
   ),
 });
 
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.gif,.xlsx,.csv";
+const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.gif";
 const PARALLEL = 2;
 
 type Job = {
@@ -45,22 +44,26 @@ type Job = {
 };
 
 const STATE_LABEL: Record<Job["state"], string> = {
-  waiting: "Waiting in line",
+  waiting: "Waiting to upload",
   pending: "Uploading",
-  queued: "In the queue",
-  processing: "Bear is reading",
+  queued: "Queued",
+  processing: "Reading",
   completed: "Done",
-  failed: "Could not read",
+  failed: "Couldn't read",
   error: "Upload failed",
 };
 
+const TIPS = [
+  ["The original PDF reads best.", "If you have it, use it instead of a scan or a printout."],
+  ["Photos: flat, lit, all four corners.", "A phone photo works when the whole page is in frame and in focus."],
+  ["One invoice per file.", "Multi-page invoices are fine, up to 100 pages and 30 MB."],
+] as const;
+
 function Extract() {
   const queryClient = useQueryClient();
-  const types = useDocTypes();
-  const [docType, setDocType] = useState("invoice");
+  const docType = "invoice";
   const [jobs, setJobs] = useState<Job[]>([]);
   const [dragging, setDragging] = useState(false);
-  const [party, setParty] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const running = useRef(0);
   const queue = useRef<Job[]>([]);
@@ -79,7 +82,6 @@ function Extract() {
       })
         .then((extraction) => {
           update(job.key, { state: extraction.status, extraction });
-          if (extraction.status === "completed") setParty((p) => p + 1);
         })
         .catch((e) =>
           update(job.key, { state: "error", error: errorMessage(e) }),
@@ -127,218 +129,189 @@ function Extract() {
   ).length;
 
   let pose: Pose = "upload";
-  let say: string | string[] = "Drop files here. I'll catch them.";
+  let status = "Drop invoices anywhere in this box.";
   if (dragging) {
-    say = "Ooh, paper! Let go!";
+    status = "Let go to upload.";
   } else if (active) {
     pose = "scan";
-    say = [
-      "Beep… reading every page",
-      "Checking GSTINs…",
-      "Adding up the totals…",
-    ];
+    status = `Reading ${active} invoice${active === 1 ? "" : "s"}. You can leave this page; they keep going.`;
   } else if (failed && !done) {
     pose = "review";
-    say = "That one was hard to read. Try a clearer scan?";
+    status = "That file couldn't be read. A sharper scan or the original PDF usually works.";
   } else if (done) {
     pose = "done";
-    say = done === 1 ? "Done! Have a look." : `All ${done} done!`;
+    status = done === 1 ? "Done. Open it to check the values." : `All ${done} done. Open each to check the values.`;
   }
-
-  const selected = types.byName(docType);
 
   return (
     <>
       <PageHeader
-        title="New extraction"
-        subtitle="Pick what you're uploading, then drop as many files as you like. You can keep working while the bear reads."
+        title="Upload invoices"
+        subtitle="Drop as many as you like. They're read two at a time, and you can keep working while they finish."
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        {types.items.map((t) => (
-          <button
-            key={t.name}
-            onClick={() => setDocType(t.name)}
+      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              add(e.dataTransfer.files);
+            }}
             className={cn(
-              "rounded-2xl border p-4 text-left transition",
-              docType === t.name
-                ? "border-gold/50 bg-gold/[0.08] shadow-[0_20px_50px_-30px_oklch(0.86_0.12_85/0.7)]"
-                : "border-white/10 bg-white/[0.03] hover:bg-white/[0.06]",
+              "group relative grid min-h-[19rem] cursor-pointer items-center overflow-hidden rounded-[10px] border-[1.5px] border-dashed bg-sheet px-8 py-10 transition-colors focus-within:border-plum sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-12",
+              dragging ? "border-plum bg-plum-wash" : "border-rule-strong hover:border-plum/60",
             )}
           >
-            <p className="font-semibold">{t.label}</p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t.description}
-            </p>
-          </button>
-        ))}
-      </div>
-
-      <div className="grid items-stretch gap-6 lg:grid-cols-[1fr_17rem]">
-        <label
-          onDragOver={(e) => {
-            e.preventDefault();
-            setDragging(true);
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            add(e.dataTransfer.files);
-          }}
-          className={cn(
-            "group relative flex min-h-[18rem] cursor-pointer flex-col items-center justify-center rounded-[2rem] border-2 border-dashed p-10 text-center transition",
-            dragging
-              ? "border-gold bg-gold/[0.07] scale-[1.01]"
-              : "border-white/15 bg-white/[0.03] hover:border-accent/50 hover:bg-white/[0.05]",
-          )}
-        >
-          <input
-            ref={input}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            className="sr-only"
-            onChange={(e) => {
-              if (e.target.files) add(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <span className="grid h-16 w-16 place-items-center rounded-3xl bg-brand glow transition group-hover:scale-105">
-            <FileUp className="h-7 w-7" />
-          </span>
-          <p className="mt-5 font-display text-2xl font-semibold">
-            {dragging
-              ? "Let go, he's got it"
-              : `Drop ${selected?.label.toLowerCase() ?? "document"}s here`}
-          </p>
-          <p className="mt-2 text-sm text-muted-foreground">
-            or{" "}
-            <span className="text-accent underline-offset-4 group-hover:underline">
-              browse your files
-            </span>{" "}
-            · PDF, images{docType !== "invoice" && ", Excel, CSV"} · up to 30 MB
-          </p>
-        </label>
-        <GlassCard className="relative hidden items-end justify-center overflow-visible lg:flex">
-          <Bear
-            pose={pose}
-            say={say}
-            bubble="top"
-            catching={dragging}
-            celebrate={party}
-            glow={false}
-            className="w-52"
-          />
-        </GlassCard>
-      </div>
-
-      {jobs.length > 0 && (
-        <GlassCard className="mt-8 p-0">
-          <div className="flex items-center justify-between border-b hairline px-6 py-4">
-            <h2 className="font-semibold">
-              This session{" "}
-              <span className="text-muted-foreground">
-                · {done} done{active ? ` · ${active} in progress` : ""}
-                {failed ? ` · ${failed} failed` : ""}
+            <input
+              ref={input}
+              type="file"
+              multiple
+              accept={ACCEPT}
+              className="sr-only"
+              onChange={(e) => {
+                if (e.target.files) add(e.target.files);
+                e.target.value = "";
+              }}
+            />
+            <div>
+              <span className="grid h-11 w-11 place-items-center rounded-md border border-rule bg-ledger text-plum">
+                <FileUp className="h-5 w-5" strokeWidth={1.75} />
               </span>
-            </h2>
-            {!active && (
-              <button
-                onClick={() => setJobs([])}
-                className="text-sm text-muted-foreground transition hover:text-foreground"
-              >
-                Clear
-              </button>
-            )}
-          </div>
-          <ul className="divide-y divide-white/[0.06]">
-            {jobs.map((j) => (
-              <li key={j.key} className="flex items-center gap-4 px-6 py-4">
-                <span
-                  className={cn(
-                    "grid h-10 w-10 shrink-0 place-items-center rounded-xl",
-                    j.state === "completed"
-                      ? "bg-mint/15 text-mint"
-                      : j.state === "failed" || j.state === "error"
-                        ? "bg-destructive/20 text-[oklch(0.85_0.1_20)]"
-                        : "bg-white/[0.06] text-accent",
-                  )}
-                >
-                  {j.state === "completed" ? (
-                    <CheckCircle2 className="h-5 w-5" />
-                  ) : j.state === "failed" || j.state === "error" ? (
-                    <TriangleAlert className="h-5 w-5" />
-                  ) : (
-                    <Loader2
-                      className={cn(
-                        "h-5 w-5",
-                        j.state !== "waiting" && "animate-spin",
+              <p className="mt-5 text-[22px] font-semibold tracking-[-0.01em] text-ink">
+                {dragging ? "Let go to upload" : "Drop invoices here"}
+              </p>
+              <p className="mt-1.5 text-[14px] text-pencil">
+                or <span className="font-medium text-plum underline-offset-4 group-hover:underline">choose files</span>.
+                PDF, JPG, PNG, WebP or TIFF, up to 30 MB each.
+              </p>
+              <p className="mt-6 text-[13px] text-pencil" aria-live="polite">{status}</p>
+            </div>
+            <div className="pointer-events-none hidden self-end sm:block" aria-hidden>
+              <Bear pose={pose} bubble="none" catching={dragging} glow={false} className="-mb-10 ml-auto w-44" />
+            </div>
+          </label>
+
+          {jobs.length > 0 && (
+            <section className="sheet mt-8 overflow-hidden rounded-[10px]">
+              <header className="flex items-center justify-between border-b border-rule px-6 py-3.5">
+                <h2 className="text-[14px] font-semibold">
+                  This upload{" "}
+                  <span className="font-normal text-pencil">
+                    {done} done{active ? `, ${active} in progress` : ""}
+                    {failed ? `, ${failed} failed` : ""}
+                  </span>
+                </h2>
+                {!active && (
+                  <button
+                    onClick={() => setJobs([])}
+                    className="text-[13px] text-pencil transition-colors hover:text-ink"
+                  >
+                    Clear list
+                  </button>
+                )}
+              </header>
+              <ul className="divide-y divide-rule">
+                {jobs.map((j) => {
+                  const bad = j.state === "failed" || j.state === "error";
+                  const busy = ["pending", "queued", "processing"].includes(j.state);
+                  return (
+                    <li key={j.key} className="flex items-center gap-4 px-6 py-3.5">
+                      <span
+                        className={cn(
+                          "grid h-8 w-8 shrink-0 place-items-center rounded-full",
+                          j.state === "completed"
+                            ? "bg-tick-wash text-tick"
+                            : bad
+                              ? "bg-stamp-wash text-stamp"
+                              : "bg-ledger text-pencil",
+                        )}
+                      >
+                        {j.state === "completed" ? (
+                          <Check className="h-4 w-4" strokeWidth={2.25} />
+                        ) : bad ? (
+                          <TriangleAlert className="h-4 w-4" />
+                        ) : (
+                          <Loader2 className={cn("h-4 w-4", j.state !== "waiting" && "animate-spin")} />
+                        )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-medium">
+                          {(j.extraction && headline(j.extraction.result?.fields)) ?? j.file.name}
+                        </p>
+                        <p className={cn("truncate text-xs", bad ? "text-stamp" : "text-pencil")}>
+                          {STATE_LABEL[j.state]}
+                          {j.extraction?.error && `: ${j.extraction.error.message}`}
+                          {j.error && `: ${j.error}`}
+                          {!bad && `, ${j.file.name}, ${formatBytes(j.file.size)}`}
+                        </p>
+                        {busy && (
+                          <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-rule">
+                            <div
+                              className="h-full rounded-full bg-plum transition-[width] duration-700"
+                              style={{ width: j.state === "pending" ? "20%" : j.state === "queued" ? "45%" : "80%" }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                      {j.state === "completed" && j.extraction && (
+                        <Link
+                          to="/documents/$id"
+                          params={{ id: j.extraction.id }}
+                          className={buttonClass("secondary", "sm")}
+                        >
+                          Check values <ArrowRight />
+                        </Link>
                       )}
-                    />
-                  )}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
-                    {(j.extraction && headline(j.extraction.result?.fields)) ??
-                      j.file.name}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {j.file.name} · {formatBytes(j.file.size)} ·{" "}
-                    {STATE_LABEL[j.state]}
-                    {j.extraction?.error && ` · ${j.extraction.error.message}`}
-                    {j.error && ` · ${j.error}`}
-                  </p>
-                  {["pending", "queued", "processing"].includes(j.state) && (
-                    <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/10">
-                      <div
-                        className="h-full rounded-full bg-gold-grad transition-[width] duration-700"
-                        style={{
-                          width:
-                            j.state === "pending"
-                              ? "20%"
-                              : j.state === "queued"
-                                ? "45%"
-                                : "80%",
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
-                {j.state === "completed" && j.extraction && (
-                  <Link to="/documents/$id" params={{ id: j.extraction.id }}>
-                    <GradientButton className="px-4 py-2">
-                      Review <ArrowRight className="h-4 w-4" />
-                    </GradientButton>
-                  </Link>
-                )}
-                {(j.state === "error" || j.state === "failed") && (
-                  <button
-                    onClick={() => retry(j)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/15 px-3 py-1.5 text-sm font-semibold hover:bg-white/10"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" /> Retry
-                  </button>
-                )}
-                {j.state === "waiting" && (
-                  <button
-                    aria-label={`Remove ${j.file.name}`}
-                    onClick={() => {
-                      queue.current = queue.current.filter(
-                        (q) => q.key !== j.key,
-                      );
-                      setJobs((js) => js.filter((x) => x.key !== j.key));
-                    }}
-                    className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-white/10"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
+                      {bad && (
+                        <Button variant="secondary" size="sm" onClick={() => retry(j)}>
+                          <RotateCcw /> Try again
+                        </Button>
+                      )}
+                      {j.state === "waiting" && (
+                        <button
+                          aria-label={`Remove ${j.file.name}`}
+                          onClick={() => {
+                            queue.current = queue.current.filter((q) => q.key !== j.key);
+                            setJobs((js) => js.filter((x) => x.key !== j.key));
+                          }}
+                          className="grid h-8 w-8 place-items-center rounded-md text-pencil hover:bg-ledger hover:text-ink"
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        <aside>
+          <h2 className="text-[13px] font-semibold">Getting clean reads</h2>
+          <ul className="mt-3 space-y-4">
+            {TIPS.map(([t, b]) => (
+              <li key={t} className="border-l-2 border-rule pl-4">
+                <p className="text-[14px] font-medium text-ink">{t}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-pencil">{b}</p>
               </li>
             ))}
           </ul>
-        </GlassCard>
-      )}
+          <p className="mt-6 text-[13px] leading-snug text-pencil">
+            Sending invoices from your own software instead?{" "}
+            <Link to="/developers" className="font-medium text-plum underline-offset-4 hover:underline">
+              Use the API
+            </Link>
+            .
+          </p>
+        </aside>
+      </div>
     </>
   );
 }

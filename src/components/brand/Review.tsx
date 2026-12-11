@@ -7,47 +7,17 @@ import {
   type FieldValue,
   type LineItemChange,
 } from "@/lib/api";
-import {
-  coerce,
-  confidenceClass,
-  display,
-  groupFields,
-  humanize,
-  pct,
-} from "@/lib/fields";
+import { Button, Confidence } from "@/components/brand/ui";
+import { coerce, display, groupFields, humanize, pct } from "@/lib/fields";
 import { cn } from "@/lib/utils";
 
 const SOURCE_LABEL: Record<FieldValue["source"], string> = {
-  model: "model",
-  qr: "QR",
-  checksum: "checksum fix",
-  derived: "derived",
-  user: "edited",
+  model: "Read from the page",
+  qr: "From the QR code",
+  checksum: "Corrected by check digit",
+  derived: "Worked out from other values",
+  user: "Edited",
 };
-
-export function ConfidencePill({
-  field,
-  threshold,
-}: {
-  field: FieldValue | undefined;
-  threshold?: number;
-}) {
-  const c =
-    field && field.value !== null && field.value !== undefined
-      ? field.confidence
-      : 0;
-  return (
-    <span
-      className={cn(
-        "shrink-0 rounded-full px-2 py-0.5 font-mono text-xs",
-        confidenceClass(c, threshold),
-      )}
-      title="Confidence"
-    >
-      {pct(c)}
-    </span>
-  );
-}
 
 /**
  * An input that saves on blur or Enter and goes back to the saved value when the
@@ -99,7 +69,7 @@ export function EditableValue({
         }
       }}
       className={cn(
-        "w-full bg-transparent font-mono outline-none placeholder:text-muted-foreground/70",
+        "w-full rounded-[4px] bg-transparent px-2 py-1 font-mono text-[13px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-pencil/60 placeholder:italic hover:bg-ink/[0.035] focus:bg-sheet focus:ring-2 focus:ring-plum/30",
         busy && "opacity-60",
         className,
       )}
@@ -135,57 +105,70 @@ export function FieldsEditor({
       : all;
   if (!shown.length)
     return (
-      <p className="text-sm text-muted-foreground">
-        Nothing to check here. The bear is confident about every field.
+      <p className="rounded-[10px] border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
+        Every value read above {pct(threshold)} confidence. Nothing to check.
       </p>
     );
   return (
     <div className="space-y-6">
       {groupFields(shown).map(([group, ps]) => (
-        <div key={group}>
-          <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+        <section key={group} className="sheet overflow-hidden rounded-[10px]">
+          <h3 className="border-b border-rule bg-ledger/60 px-5 py-2.5 text-[13px] font-semibold text-ink">
             {group}
-          </p>
-          <div className="grid gap-3 sm:grid-cols-2">
+          </h3>
+          <dl className="divide-y divide-rule">
             {ps.map((path) => {
               const f = data.fields[path];
               const label = labels[path] ?? humanize(path);
+              const present = f && f.value !== null && f.value !== undefined && f.value !== "";
+              const low = present && f.confidence < threshold;
+              const was =
+                f?.source === "user" && f.original
+                  ? display((f.original as { value?: unknown }).value) || "empty"
+                  : null;
               return (
-                <div key={path} className="glass rounded-xl p-4">
-                  <div className="flex items-center justify-between gap-2 text-sm">
-                    <span
-                      className="truncate text-muted-foreground"
-                      title={path}
-                    >
-                      {label}
-                    </span>
-                    <ConfidencePill field={f} threshold={threshold} />
-                  </div>
-                  <EditableValue
-                    value={f?.value ?? null}
-                    label={
-                      group === "General"
-                        ? label
-                        : `${group} ${label.toLowerCase()}`
-                    }
-                    className="mt-1"
-                    onSave={(text) =>
-                      onCorrect({ fields: { [path]: coerce(text, f?.value) } })
-                    }
-                  />
-                  {f && f.value !== null && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {SOURCE_LABEL[f.source]}
-                      {f.source === "user" && f.original
-                        ? ` · was ${display((f.original as { value?: unknown }).value) || "empty"}`
-                        : ""}
-                    </p>
+                <div
+                  key={path}
+                  className={cn(
+                    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto]",
+                    low && "bg-highlight-wash/60",
                   )}
+                >
+                  <dt className="col-span-2 truncate pt-1 text-[13px] text-pencil sm:col-span-1 sm:pt-0" title={path}>
+                    {label}
+                  </dt>
+                  <dd className="-mx-2 min-w-0">
+                    <EditableValue
+                      value={f?.value ?? null}
+                      label={group === "Invoice" ? label : `${group} ${label.toLowerCase()}`}
+                      onSave={(text) =>
+                        onCorrect({ fields: { [path]: coerce(text, f?.value) } })
+                      }
+                    />
+                    {(was !== null || (present && f.source !== "model")) && (
+                      <p className="px-2 pb-0.5 text-[11.5px] text-pencil">
+                        {was !== null ? `Edited, was ${was}` : SOURCE_LABEL[f!.source]}
+                      </p>
+                    )}
+                  </dd>
+                  <dd className="justify-self-end" title={present ? SOURCE_LABEL[f.source] : undefined}>
+                    {present ? (
+                      f.source === "user" ? (
+                        <span className="inline-flex h-5 items-center rounded-sm bg-plum-wash px-1.5 text-[11px] font-medium text-plum-deep">
+                          Edited
+                        </span>
+                      ) : (
+                        <Confidence value={f.confidence} threshold={threshold} />
+                      )
+                    ) : (
+                      <span className="text-[11px] text-pencil/70">Not found</span>
+                    )}
+                  </dd>
                 </div>
               );
             })}
-          </div>
-        </div>
+          </dl>
+        </section>
       ))}
     </div>
   );
@@ -224,37 +207,43 @@ export function LineItemsTable({
 
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-lg font-semibold">
-          {title}{" "}
-          <span className="text-muted-foreground">
-            ({data.line_items.length})
-          </span>
-        </h3>
-        <button
+      <div className="mb-3 flex items-end justify-between gap-2">
+        <div>
+          <h3 className="text-[15px] font-semibold">
+            {title}{" "}
+            <span className="tabular font-normal text-pencil">
+              {data.line_items.length}
+            </span>
+          </h3>
+          <p className="mt-0.5 text-[13px] text-pencil">
+            Highlighted cells read below {pct(threshold)} confidence. Hover a cell for its score.
+          </p>
+        </div>
+        <Button
+          variant="secondary"
+          size="sm"
           disabled={busy}
           onClick={() => run({ line_items: [{ values: {} }] })}
-          className="glass inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold disabled:opacity-50"
         >
-          <Plus className="h-4 w-4" /> Add row
-        </button>
+          <Plus /> Add row
+        </Button>
       </div>
       {data.line_items.length === 0 ? (
-        <p className="glass rounded-xl p-4 text-sm text-muted-foreground">
-          No rows were extracted.
+        <p className="rounded-[10px] border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
+          No line items were read. Add rows by hand if the invoice has them.
         </p>
       ) : (
-        <div className="relative glass overflow-x-auto rounded-xl">
+        <div className="sheet relative overflow-x-auto rounded-[10px]">
           <table className="w-full min-w-max text-sm">
             <thead>
-              <tr className="border-b border-border text-left">
-                <th className="px-3 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground">
+              <tr className="border-b border-rule bg-ledger/60 text-left">
+                <th className="w-10 px-3 py-2.5 text-right text-[12px] font-medium text-pencil">
                   #
                 </th>
                 {cols.map((c) => (
                   <th
                     key={c}
-                    className="px-3 py-2 font-mono text-xs uppercase tracking-widest text-muted-foreground"
+                    className="whitespace-nowrap px-3 py-2.5 text-[12px] font-medium text-pencil"
                   >
                     {labels[c] ?? humanize(c)}
                   </th>
@@ -266,8 +255,8 @@ export function LineItemsTable({
             </thead>
             <tbody>
               {data.line_items.map((row, i) => (
-                <tr key={i} className="border-b border-border/50 last:border-0">
-                  <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
+                <tr key={i} className="group border-b border-rule last:border-0">
+                  <td className="tabular px-3 py-2 text-right text-[13px] text-pencil">{i + 1}</td>
                   {cols.map((c) => {
                     const cell = row[c];
                     const low =
@@ -278,8 +267,8 @@ export function LineItemsTable({
                       <td
                         key={c}
                         className={cn(
-                          "px-3 py-1.5 align-top",
-                          low && "bg-destructive/30",
+                          "px-1.5 py-1 align-top",
+                          low && "bg-highlight-wash",
                         )}
                         title={
                           cell
@@ -290,7 +279,7 @@ export function LineItemsTable({
                         <EditableValue
                           value={cell?.value ?? null}
                           label={`Row ${i + 1} ${humanize(c)}`}
-                          className="min-w-24 text-sm"
+                          className={cn("min-w-24", c === "description" && "min-w-64 font-sans text-[13.5px]")}
                           onSave={(text) =>
                             onCorrect({
                               line_items: [
@@ -312,7 +301,7 @@ export function LineItemsTable({
                       onClick={() =>
                         run({ line_items: [{ index: i, remove: true }] })
                       }
-                      className="grid h-7 w-7 place-items-center rounded-full hover:bg-destructive disabled:opacity-50"
+                      className="grid h-7 w-7 place-items-center rounded-md text-pencil opacity-0 transition hover:bg-stamp-wash hover:text-stamp focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-50"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -323,10 +312,6 @@ export function LineItemsTable({
           </table>
         </div>
       )}
-      <p className="mt-2 text-xs text-muted-foreground">
-        Cells below {pct(threshold)} confidence are highlighted. Hover a cell
-        for its score.
-      </p>
     </div>
   );
 }
