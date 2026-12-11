@@ -1,14 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import {
-  Check,
-  Copy,
-  KeyRound,
-  Loader2,
-  ShieldAlert,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Loader2, ShieldAlert, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -21,12 +14,14 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Bear } from "@/components/bear/Bear";
 import { AppShell, useSession } from "@/components/brand/AppShell";
 import {
+  Button,
+  buttonClass,
   CodeBlock,
-  GlassCard,
-  GradientButton,
+  Field,
+  inputClass,
+  NotAllowed,
   PageHeader,
 } from "@/components/brand/ui";
 import { API_URL, api, errorMessage, type ApiKey } from "@/lib/api";
@@ -97,19 +92,7 @@ function ApiKeys() {
     return (
       <>
         <PageHeader title="API keys" />
-        <GlassCard className="flex flex-col items-center py-14 text-center">
-          <Bear
-            pose="review"
-            say="Owners and admins only, sorry!"
-            bubble="right"
-            glow={false}
-            className="w-36"
-          />
-          <p className="mt-6 max-w-md text-muted-foreground">
-            Ask the owner or an admin of {me.account.name} to create a key for
-            your integration.
-          </p>
-        </GlassCard>
+        <NotAllowed what="create API keys" account={me.account.name} />
       </>
     );
 
@@ -117,158 +100,189 @@ function ApiKeys() {
     <>
       <PageHeader
         title="API keys"
-        subtitle="Each key lets one system send documents to your account. Give every integration its own key so you can revoke it alone."
+        subtitle="A key lets one of your systems send invoices to this account. Give each integration its own key, so you can revoke one without breaking the others."
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
-        <GlassCard>
-          <h2 className="text-lg font-semibold">New key</h2>
-          <form
-            onSubmit={create}
-            className="mt-4 flex flex-col gap-3 sm:flex-row"
-          >
-            <input
-              required
-              maxLength={80}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Tally sync, ERP, Ops script"
-              aria-label="Key name"
-              className="flex-1 rounded-full border border-white/12 bg-white/[0.05] px-5 py-3 outline-none focus:border-accent/60"
-            />
-            <GradientButton type="submit" disabled={busy || !name.trim()}>
-              {busy ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <KeyRound className="h-4 w-4" />
-              )}{" "}
-              Create key
-            </GradientButton>
-          </form>
-
-          {created && (
-            <div className="mt-6 rounded-2xl border border-gold/40 bg-gold/[0.07] p-5 animate-rise">
-              <p className="flex items-center gap-2 font-semibold text-gold">
-                <ShieldAlert className="h-4 w-4" /> Copy it now. You won't see
-                it again.
-              </p>
-              <div className="mt-3 flex items-center gap-2">
-                <code className="flex-1 break-all rounded-xl bg-[oklch(0.14_0.04_285)] px-4 py-3 font-mono text-sm">
-                  {created.key}
-                </code>
-                <button
-                  onClick={() => copy(created.key)}
-                  aria-label="Copy key"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 hover:bg-white/15"
-                >
-                  {copied ? (
-                    <Check className="h-4 w-4 text-mint" />
-                  ) : (
-                    <Copy className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-              <p className="mt-4 mb-2 text-xs text-muted-foreground">Try it:</p>
-              <CodeBlock
-                className="text-xs"
-                code={`curl ${API_URL}/v1/extractions \\\n  -H "X-API-Key: ${created.key}" \\\n  -F file=@invoice.pdf -F doc_type=invoice`}
-              />
-            </div>
-          )}
-        </GlassCard>
-
-        <GlassCard className="flex items-center gap-6">
-          <Bear
-            pose="scan"
-            bubble="none"
-            glow={false}
-            className="w-28 shrink-0"
-          />
-          <div className="text-sm text-muted-foreground">
-            <p className="font-semibold text-foreground">
-              Keep keys on servers.
-            </p>
-            <p className="mt-2">
-              A key acts for the whole account. Don't put one in a mobile app or
-              browser code. Documents sent with a key count toward your monthly
-              allowance.
-            </p>
-            <Link
-              to="/developers"
-              className="mt-3 inline-block font-semibold text-gold hover:underline"
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-8">
+          <section className="sheet rounded-[10px] p-6">
+            <h2 className="text-[15px] font-semibold">Create a key</h2>
+            <form
+              onSubmit={create}
+              className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
             >
-              Read the integration guide
-            </Link>
-          </div>
-        </GlassCard>
-      </div>
+              <Field
+                label="Name it after the system that will use it"
+                className="flex-1"
+              >
+                <input
+                  required
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Tally sync"
+                  className={inputClass}
+                />
+              </Field>
+              <Button type="submit" disabled={busy || !name.trim()}>
+                {busy && <Loader2 className="animate-spin" />}
+                Create key
+              </Button>
+            </form>
 
-      <GlassCard className="mt-8 p-0">
-        <div className="border-b hairline px-6 py-4">
-          <h2 className="font-semibold">Active keys</h2>
+            {created && (
+              <div className="mt-6 animate-rise rounded-[10px] border border-highlight bg-highlight-wash/70 p-5">
+                <p className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+                  <ShieldAlert className="h-4 w-4 text-ink" /> Copy this key
+                  now. It won't be shown again.
+                </p>
+                <div className="mt-3 flex items-stretch gap-2">
+                  <code className="flex flex-1 items-center break-all rounded-md border border-rule bg-sheet px-3 py-2.5 font-mono text-[13px] text-ink">
+                    {created.key}
+                  </code>
+                  <Button
+                    variant="secondary"
+                    onClick={() => copy(created.key)}
+                    className="h-auto"
+                  >
+                    {copied ? <Check className="text-tick" /> : <Copy />}
+                    {copied ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+                <p className="mb-2 mt-5 text-[13px] text-pencil">
+                  Send a test invoice with it:
+                </p>
+                <CodeBlock
+                  className="text-xs"
+                  code={`curl ${API_URL}/v1/extractions \\\n  -H "X-API-Key: ${created.key}" \\\n  -F file=@invoice.pdf -F doc_type=invoice`}
+                />
+              </div>
+            )}
+          </section>
+
+          <section className="sheet overflow-hidden rounded-[10px]">
+            <header className="border-b border-rule px-6 py-3.5">
+              <h2 className="text-[15px] font-semibold">
+                Active keys{" "}
+                {keys.data && (
+                  <span className="tabular font-normal text-pencil">
+                    {keys.data.items.length}
+                  </span>
+                )}
+              </h2>
+            </header>
+            {keys.isLoading ? (
+              <div className="space-y-3 p-6">
+                {[0, 1].map((i) => (
+                  <div
+                    key={i}
+                    className="h-10 animate-pulse rounded bg-ledger"
+                  />
+                ))}
+              </div>
+            ) : !keys.data?.items.length ? (
+              <p className="px-6 py-10 text-center text-sm text-pencil">
+                No keys yet. Create one above when you're ready to connect a
+                system.
+              </p>
+            ) : (
+              <table className="w-full text-[14px]">
+                <thead>
+                  <tr className="border-b border-rule text-left text-[12px] text-pencil">
+                    <th className="px-6 py-2.5 font-medium">Name</th>
+                    <th className="hidden px-3 py-2.5 font-medium sm:table-cell">
+                      Key
+                    </th>
+                    <th className="hidden px-3 py-2.5 font-medium md:table-cell">
+                      Created
+                    </th>
+                    <th className="px-3 py-2.5 font-medium">Last used</th>
+                    <th className="w-14 px-6 py-2.5">
+                      <span className="sr-only">Revoke</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule">
+                  {keys.data.items.map((k) => (
+                    <tr key={k.id}>
+                      <td className="px-6 py-3 font-medium">{k.name}</td>
+                      <td className="hidden px-3 py-3 font-mono text-[12.5px] text-pencil sm:table-cell">
+                        {k.prefix}_••••••••
+                      </td>
+                      <td className="hidden px-3 py-3 text-[13px] text-pencil md:table-cell">
+                        {relativeTime(k.created_at)}
+                      </td>
+                      <td className="px-3 py-3 text-[13px] text-pencil">
+                        {k.last_used_at
+                          ? relativeTime(k.last_used_at)
+                          : "Never"}
+                      </td>
+                      <td className="px-6 py-2 text-right">
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <button
+                              aria-label={`Revoke ${k.name}`}
+                              title="Revoke"
+                              className="grid h-8 w-8 place-items-center rounded-md text-pencil transition-colors hover:bg-stamp-wash hover:text-stamp"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Revoke "{k.name}"?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                Requests that use this key start failing
+                                straight away. A revoked key can't be restored;
+                                you'd create a new one.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Keep it</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() => revoke(k)}
+                                className={buttonClass("danger")}
+                              >
+                                Revoke key
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </div>
-        {keys.isLoading ? (
-          <div className="grid place-items-center py-12">
-            <Loader2 className="h-5 w-5 animate-spin text-accent" />
-          </div>
-        ) : !keys.data?.items.length ? (
-          <p className="px-6 py-10 text-center text-muted-foreground">
-            No keys yet. Create one above.
+
+        <aside className="space-y-4 text-[13px] leading-snug text-pencil">
+          <h2 className="text-[13px] font-semibold text-ink">
+            Keeping keys safe
+          </h2>
+          <p>
+            A key acts for the whole account. Keep it on your servers, never in
+            a mobile app or in browser code.
           </p>
-        ) : (
-          <ul className="divide-y divide-white/[0.06]">
-            {keys.data.items.map((k) => (
-              <li key={k.id} className="flex items-center gap-4 px-6 py-4">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/[0.06]">
-                  <KeyRound className="h-4 w-4 text-gold" />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">{k.name}</p>
-                  <p className="truncate font-mono text-xs text-muted-foreground">
-                    {k.prefix}_••••••••
-                  </p>
-                </div>
-                <div className="hidden text-right text-xs text-muted-foreground sm:block">
-                  <p>Created {relativeTime(k.created_at)}</p>
-                  <p>
-                    {k.last_used_at
-                      ? `Last used ${relativeTime(k.last_used_at)}`
-                      : "Never used"}
-                  </p>
-                </div>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button
-                      aria-label={`Revoke ${k.name}`}
-                      className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground transition hover:bg-destructive/20 hover:text-[oklch(0.85_0.1_20)]"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent className="border-white/10 bg-popover">
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Revoke "{k.name}"?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Requests using this key fail immediately. This can't be
-                        undone; you'd create a new key instead.
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Keep it</AlertDialogCancel>
-                      <AlertDialogAction
-                        onClick={() => revoke(k)}
-                        className="bg-destructive text-destructive-foreground"
-                      >
-                        Revoke
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
-              </li>
-            ))}
-          </ul>
-        )}
-      </GlassCard>
+          <p>
+            Invoices sent with a key count toward this month's allowance, the
+            same as uploads.
+          </p>
+          <p>
+            Revoke a key the moment you think it has leaked, then create a new
+            one for that system.
+          </p>
+          <Link
+            to="/developers"
+            className="inline-block font-medium text-plum underline-offset-4 hover:underline"
+          >
+            Read the integration guide
+          </Link>
+        </aside>
+      </div>
     </>
   );
 }

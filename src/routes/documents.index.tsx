@@ -5,7 +5,12 @@ import { Loader2, Search, Upload } from "lucide-react";
 import { Bear } from "@/components/bear/Bear";
 import { AppShell } from "@/components/brand/AppShell";
 import { InvoiceTable } from "@/components/brand/InvoiceTable";
-import { Button, buttonClass, inputClass, PageHeader } from "@/components/brand/ui";
+import {
+  Button,
+  buttonClass,
+  inputClass,
+  PageHeader,
+} from "@/components/brand/ui";
 import { api, type Extraction } from "@/lib/api";
 import { headline, needsReview, supplierOf } from "@/lib/fields";
 import { cn } from "@/lib/utils";
@@ -33,7 +38,9 @@ const matches = (e: Extraction, f: Filter) =>
       ? needsReview(e)
       : f === "failed"
         ? e.status === "failed"
-        : e.status === "queued" || e.status === "processing" || e.status === "pending";
+        : e.status === "queued" ||
+          e.status === "processing" ||
+          e.status === "pending";
 
 function Documents() {
   const [filter, setFilter] = useState<Filter>("all");
@@ -53,9 +60,18 @@ function Documents() {
         : false,
   });
 
-  const all = useMemo(() => list.data?.pages.flatMap((p) => p.items) ?? [], [list.data]);
+  const all = useMemo(
+    () => list.data?.pages.flatMap((p) => p.items) ?? [],
+    [list.data],
+  );
   const counts = useMemo(
-    () => Object.fromEntries(FILTERS.map((f) => [f.key, all.filter((e) => matches(e, f.key)).length])),
+    () =>
+      Object.fromEntries(
+        FILTERS.map((f) => [
+          f.key,
+          all.filter((e) => matches(e, f.key)).length,
+        ]),
+      ),
     [all],
   ) as Record<Filter, number>;
   const items = useMemo(() => {
@@ -64,9 +80,12 @@ function Documents() {
       (e) =>
         matches(e, filter) &&
         (!q ||
-          [e.file.filename, headline(e.result?.fields) ?? "", supplierOf(e.result?.fields) ?? "", e.id].some((s) =>
-            s.toLowerCase().includes(q),
-          )),
+          [
+            e.file.filename,
+            headline(e.result?.fields) ?? "",
+            supplierOf(e.result?.fields) ?? "",
+            e.id,
+          ].some((s) => s.toLowerCase().includes(q))),
     );
   }, [all, filter, query]);
 
@@ -83,7 +102,11 @@ function Documents() {
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="inline-flex rounded-md border border-rule-strong bg-sheet p-0.5 text-[13px]" role="tablist" aria-label="Filter">
+        <div
+          className="inline-flex rounded-md border border-rule-strong bg-sheet p-0.5 text-[13px]"
+          role="tablist"
+          aria-label="Filter"
+        >
           {FILTERS.map((f) => (
             <button
               key={f.key}
@@ -92,7 +115,9 @@ function Documents() {
               onClick={() => setFilter(f.key)}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-medium transition-colors",
-                filter === f.key ? "bg-ink text-white" : "text-pencil hover:text-ink",
+                filter === f.key
+                  ? "bg-ink text-white"
+                  : "text-pencil hover:text-ink",
               )}
             >
               {f.label}
@@ -123,7 +148,12 @@ function Documents() {
           </div>
         ) : items.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center">
-            <Bear pose={all.length ? "review" : "upload"} bubble="none" glow={false} className="w-28" />
+            <Bear
+              pose={all.length ? "review" : "upload"}
+              bubble="none"
+              glow={false}
+              className="w-28"
+            />
             <p className="mt-5 font-medium">
               {!all.length
                 ? "No invoices yet"
@@ -137,7 +167,10 @@ function Documents() {
                 : "Try another search or filter. Only loaded invoices are searched."}
             </p>
             {!all.length && (
-              <Link to="/extract" className={buttonClass("primary", "md", "mt-5")}>
+              <Link
+                to="/extract"
+                className={buttonClass("primary", "md", "mt-5")}
+              >
                 Upload invoices
               </Link>
             )}

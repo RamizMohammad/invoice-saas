@@ -24,8 +24,7 @@ export const Route = createFileRoute("/")({
       { property: "og:title", content: "Bear Docs" },
       {
         property: "og:description",
-        content:
-          "GST invoices and e-invoices, read and checked.",
+        content: "GST invoices and e-invoices, read and checked.",
       },
     ],
   }),
@@ -95,10 +94,7 @@ function Nav() {
             </Link>
           ) : (
             <>
-              <Link
-                to="/login"
-                className={buttonClass("quiet", "sm")}
-              >
+              <Link to="/login" className={buttonClass("quiet", "sm")}>
                 Log in
               </Link>
               <Link
@@ -157,7 +153,7 @@ function Hero() {
           </a>
         </div>
         <p className="mt-5 text-[14px] text-pencil">
-          50 documents a month free. No card needed.
+          50 invoices a month free. No card needed.
         </p>
       </div>
       <ReadingInvoice className="lg:pl-4" />
@@ -253,7 +249,10 @@ const STEPS = [
 
 function HowItWorks() {
   return (
-    <section id="how-it-works" className={cn("scroll-mt-16 py-24 md:py-32", GUTTER)}>
+    <section
+      id="how-it-works"
+      className={cn("scroll-mt-16 py-24 md:py-32", GUTTER)}
+    >
       <SectionHead
         title="One invoice, four stops"
         lead="You only look at the values that need you; the rest is read and checked for you."
@@ -266,24 +265,24 @@ function HowItWorks() {
           glow={false}
           className="absolute right-8 bottom-full hidden w-32 translate-y-[18%] md:block lg:right-14 lg:w-36"
         />
-      <ol className="relative grid gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
-        {STEPS.map((s, i) => (
-          <li key={s.title} className="flex flex-col bg-sheet p-6 md:p-7">
-            <div className="grid h-36 place-items-center rounded-md bg-ledger">
-              {s.art}
-            </div>
-            <p className="tabular mt-6 font-mono text-[13px] text-pencil">
-              {i + 1} of 4
-            </p>
-            <h3 className="mt-1 text-[21px] font-semibold tracking-tight">
-              {s.title}
-            </h3>
-            <p className="mt-2 text-[15px] leading-relaxed text-pencil">
-              {s.body}
-            </p>
-          </li>
-        ))}
-      </ol>
+        <ol className="relative grid gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <li key={s.title} className="flex flex-col bg-sheet p-6 md:p-7">
+              <div className="grid h-36 place-items-center rounded-md bg-ledger">
+                {s.art}
+              </div>
+              <p className="tabular mt-6 font-mono text-[13px] text-pencil">
+                {i + 1} of 4
+              </p>
+              <h3 className="mt-1 text-[21px] font-semibold tracking-tight">
+                {s.title}
+              </h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-pencil">
+                {s.body}
+              </p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
@@ -312,7 +311,10 @@ function MiniSheet({
 
 function Bar({ w, className }: { w: string; className?: string }) {
   return (
-    <span className={cn("mb-1.5 block h-1 rounded-full bg-ink/15", className)} style={{ width: w }} />
+    <span
+      className={cn("mb-1.5 block h-1 rounded-full bg-ink/15", className)}
+      style={{ width: w }}
+    />
   );
 }
 
@@ -361,7 +363,12 @@ function CheckArt() {
           />
           {i !== 2 && (
             <svg viewBox="0 0 8 8" className="h-2 w-2 text-tick" aria-hidden>
-              <path d="M1 4.3l2 1.8L7 1.8" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path
+                d="M1 4.3l2 1.8L7 1.8"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.4"
+              />
             </svg>
           )}
         </div>
@@ -385,7 +392,10 @@ function ExportArt() {
           )}
         >
           {[0, 1, 2].map((c) => (
-            <span key={c} className="h-3.5 border-r border-rule px-1 py-1 last:border-0">
+            <span
+              key={c}
+              className="h-3.5 border-r border-rule px-1 py-1 last:border-0"
+            >
               <span
                 className={cn(
                   "block h-1 rounded-full",
@@ -405,9 +415,15 @@ function ExportArt() {
 const READS: [string, string][] = [
   ["Parties", "Supplier, buyer and consignee, with GSTIN, PAN and address."],
   ["Invoice header", "Number, date, PO reference, freight and other charges."],
-  ["Line items", "Description, HSN, quantity, unit, price, discount and tax rates."],
+  [
+    "Line items",
+    "Description, HSN, quantity, unit, price, discount and tax rates.",
+  ],
   ["E-invoice", "The IRN and signed QR, read before anything printed."],
-  ["Transport", "Transporter, vehicle number and the e-way bill, when attached."],
+  [
+    "Transport",
+    "Transporter, vehicle number and the e-way bill, when attached.",
+  ],
   ["Signature", "Whether it is signed, stamped or digitally signed."],
 ];
 
@@ -415,39 +431,69 @@ const CHECKS: { group: string; rows: [string, string][] }[] = [
   {
     group: "Identity",
     rows: [
-      ["GSTIN is valid", "Each GSTIN has the right format and check character."],
-      ["PAN matches GSTIN", "A party's PAN is characters 3 to 12 of its GSTIN."],
+      [
+        "GSTIN is valid",
+        "Each GSTIN has the right format and check character.",
+      ],
+      [
+        "PAN matches GSTIN",
+        "A party's PAN is characters 3 to 12 of its GSTIN.",
+      ],
     ],
   },
   {
     group: "Tax",
     rows: [
-      ["Tax type matches the states", "CGST and SGST within one state, IGST across states."],
-      ["CGST equals SGST", "The two halves of intra-state tax use the same rate."],
-      ["HSN codes are well formed", "Every HSN or SAC code has 4, 6 or 8 digits."],
+      [
+        "Tax type matches the states",
+        "CGST and SGST within one state, IGST across states.",
+      ],
+      [
+        "CGST equals SGST",
+        "The two halves of intra-state tax use the same rate.",
+      ],
+      [
+        "HSN codes are well formed",
+        "Every HSN or SAC code has 4, 6 or 8 digits.",
+      ],
     ],
   },
   {
     group: "Arithmetic",
     rows: [
-      ["Each line adds up", "Quantity times unit price, less discount, gives the amount."],
+      [
+        "Each line adds up",
+        "Quantity times unit price, less discount, gives the amount.",
+      ],
       ["Lines fit the total", "Line amounts never exceed the invoice total."],
-      ["The total adds up", "Lines plus charges plus GST give the invoice total."],
+      [
+        "The total adds up",
+        "Lines plus charges plus GST give the invoice total.",
+      ],
     ],
   },
   {
     group: "Dates and documents",
     rows: [
       ["Dates can be read", "Every printed date is a real calendar date."],
-      ["Invoice date is plausible", "Not before GST began on 1 July 2017, and not in the future."],
-      ["E-way bill matches", "The attached e-way bill names this invoice, supplier and amount."],
+      [
+        "Invoice date is plausible",
+        "Not before GST began on 1 July 2017, and not in the future.",
+      ],
+      [
+        "E-way bill matches",
+        "The attached e-way bill names this invoice, supplier and amount.",
+      ],
     ],
   },
 ];
 
 function Checks() {
   return (
-    <section id="checks" className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}>
+    <section
+      id="checks"
+      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
+    >
       <SectionHead
         title="Eleven checks on every invoice"
         lead="The checks an accountant runs by hand. When a value fails one, it is highlighted for review with the reason, so you never sign off on a number nobody verified."
@@ -461,7 +507,9 @@ function Checks() {
             {READS.map(([t, d]) => (
               <div key={t} className="border-b border-rule py-4">
                 <dt className="text-[15px] font-medium">{t}</dt>
-                <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">{d}</dd>
+                <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">
+                  {d}
+                </dd>
               </div>
             ))}
           </dl>
@@ -475,17 +523,35 @@ function Checks() {
               key={g.group}
               className="grid gap-x-8 border-b border-rule py-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
             >
-              <p className="pt-px text-[13px] font-medium text-pencil">{g.group}</p>
+              <p className="pt-px text-[13px] font-medium text-pencil">
+                {g.group}
+              </p>
               <ul className="space-y-3">
                 {g.rows.map(([t, d]) => (
-                  <li key={t} className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
+                  <li
+                    key={t}
+                    className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
+                  >
                     <span className="flex items-start gap-2 text-[15px] font-medium">
-                      <svg viewBox="0 0 16 16" className="mt-1 h-3.5 w-3.5 shrink-0 text-tick" aria-hidden>
-                        <path d="M3 8.5l3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="mt-1 h-3.5 w-3.5 shrink-0 text-tick"
+                        aria-hidden
+                      >
+                        <path
+                          d="M3 8.5l3.2 3L13 4.5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
                       </svg>
                       {t}
                     </span>
-                    <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">{d}</span>
+                    <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">
+                      {d}
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -562,7 +628,10 @@ const RESPONSE = `{
 function Api() {
   const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
   return (
-    <section id="api" className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}>
+    <section
+      id="api"
+      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
+    >
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="max-w-[34rem]">
           <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] md:text-[46px]">
@@ -576,9 +645,18 @@ function Api() {
           <ul className="mt-8 border-t border-rule text-[15px]">
             {[
               ["Any language", "Plain REST with multipart upload."],
-              ["No double charges", "Sending the same file again returns its first result."],
-              ["Your keys", "Create one per system; revoke any of them at any time."],
-              ["Everything else too", "Corrections and exports work over the API."],
+              [
+                "No double charges",
+                "Sending the same file again returns its first result.",
+              ],
+              [
+                "Your keys",
+                "Create one per system; revoke any of them at any time.",
+              ],
+              [
+                "Everything else too",
+                "Corrections and exports work over the API.",
+              ],
             ].map(([t, d]) => (
               <li key={t} className="flex gap-4 border-b border-rule py-3.5">
                 <span className="w-32 shrink-0 font-medium sm:w-40">{t}</span>
@@ -654,9 +732,12 @@ const PLANS = [
 
 function Plans() {
   return (
-    <section id="plans" className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}>
+    <section
+      id="plans"
+      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
+    >
       <SectionHead
-        title="Pay for documents, not seats"
+        title="Pay for invoices, not seats"
         lead="Every plan includes the full web panel, the API and your whole team."
       />
       <div className="sheet mt-14 grid overflow-hidden rounded-lg md:grid-cols-3">
@@ -669,7 +750,10 @@ function Plans() {
             )}
           >
             {p.featured && (
-              <span aria-hidden className="absolute inset-x-0 top-0 h-[3px] bg-plum" />
+              <span
+                aria-hidden
+                className="absolute inset-x-0 top-0 h-[3px] bg-plum"
+              />
             )}
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-[17px] font-semibold">{p.name}</h3>
@@ -682,7 +766,7 @@ function Plans() {
             <p className="tabular mt-6 text-[52px] leading-none font-semibold tracking-[-0.04em]">
               {p.docs}
             </p>
-            <p className="mt-2 text-[14px] text-pencil">documents a month</p>
+            <p className="mt-2 text-[14px] text-pencil">invoices a month</p>
             <p className="mt-6 text-[15px]">{p.who}</p>
             <Link
               to="/login"
@@ -749,10 +833,13 @@ function Questions() {
           Questions
         </h2>
         <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-pencil">
-          The short answers to what accountants ask us most before they
-          sign up.
+          The short answers to what accountants ask us most before they sign up.
         </p>
-        <Bear pose="read" bubble="none" className="mt-12 hidden w-40 lg:block" />
+        <Bear
+          pose="read"
+          bubble="none"
+          className="mt-12 hidden w-40 lg:block"
+        />
       </div>
       <Accordion type="single" collapsible className="border-t border-rule">
         {FAQ.map((f) => (
@@ -769,7 +856,6 @@ function Questions() {
 // -- closing ----------------------------------------------------------------------------------------------------------
 
 function Closing() {
-  const [celebrate, setCelebrate] = useState(0);
   return (
     <section className="ruled border-t border-rule bg-plum-wash [--rule-tint:rgb(110_35_80/7%)]">
       <div
@@ -783,22 +869,18 @@ function Closing() {
             Hand over this month's pile.
           </h2>
           <p className="mt-5 max-w-[48ch] text-[17px] leading-relaxed text-ink/70">
-            Fifty documents free every month. Set up takes less time than
-            finding last quarter's invoices.
+            Fifty invoices free every month, no card needed. Setting up takes
+            less time than finding last quarter's invoices.
           </p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link
               to="/login"
               search={{ mode: "signup" }}
               className={buttonClass("primary", "lg")}
-              onMouseEnter={() => setCelebrate((c) => c + 1)}
             >
               Create your account
             </Link>
-            <Link
-              to="/login"
-              className={buttonClass("secondary", "lg")}
-            >
+            <Link to="/login" className={buttonClass("secondary", "lg")}>
               Log in
             </Link>
           </div>
@@ -806,7 +888,6 @@ function Closing() {
         <Bear
           pose="done"
           bubble="none"
-          celebrate={celebrate}
           className="mx-auto -mb-1 w-48 md:w-60"
         />
       </div>

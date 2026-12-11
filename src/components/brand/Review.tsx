@@ -120,11 +120,16 @@ export function FieldsEditor({
             {ps.map((path) => {
               const f = data.fields[path];
               const label = labels[path] ?? humanize(path);
-              const present = f && f.value !== null && f.value !== undefined && f.value !== "";
+              const present =
+                f &&
+                f.value !== null &&
+                f.value !== undefined &&
+                f.value !== "";
               const low = present && f.confidence < threshold;
               const was =
                 f?.source === "user" && f.original
-                  ? display((f.original as { value?: unknown }).value) || "empty"
+                  ? display((f.original as { value?: unknown }).value) ||
+                    "empty"
                   : null;
               return (
                 <div
@@ -134,34 +139,53 @@ export function FieldsEditor({
                     low && "bg-highlight-wash/60",
                   )}
                 >
-                  <dt className="col-span-2 truncate pt-1 text-[13px] text-pencil sm:col-span-1 sm:pt-0" title={path}>
+                  <dt
+                    className="col-span-2 truncate pt-1 text-[13px] text-pencil sm:col-span-1 sm:pt-0"
+                    title={path}
+                  >
                     {label}
                   </dt>
                   <dd className="-mx-2 min-w-0">
                     <EditableValue
                       value={f?.value ?? null}
-                      label={group === "Invoice" ? label : `${group} ${label.toLowerCase()}`}
+                      label={
+                        group === "Invoice"
+                          ? label
+                          : `${group} ${label.toLowerCase()}`
+                      }
                       onSave={(text) =>
-                        onCorrect({ fields: { [path]: coerce(text, f?.value) } })
+                        onCorrect({
+                          fields: { [path]: coerce(text, f?.value) },
+                        })
                       }
                     />
                     {(was !== null || (present && f.source !== "model")) && (
                       <p className="px-2 pb-0.5 text-[11.5px] text-pencil">
-                        {was !== null ? `Edited, was ${was}` : SOURCE_LABEL[f!.source]}
+                        {was !== null
+                          ? `Edited, was ${was}`
+                          : SOURCE_LABEL[f!.source]}
                       </p>
                     )}
                   </dd>
-                  <dd className="justify-self-end" title={present ? SOURCE_LABEL[f.source] : undefined}>
+                  <dd
+                    className="justify-self-end"
+                    title={present ? SOURCE_LABEL[f.source] : undefined}
+                  >
                     {present ? (
                       f.source === "user" ? (
                         <span className="inline-flex h-5 items-center rounded-sm bg-plum-wash px-1.5 text-[11px] font-medium text-plum-deep">
                           Edited
                         </span>
                       ) : (
-                        <Confidence value={f.confidence} threshold={threshold} />
+                        <Confidence
+                          value={f.confidence}
+                          threshold={threshold}
+                        />
                       )
                     ) : (
-                      <span className="text-[11px] text-pencil/70">Not found</span>
+                      <span className="text-[11px] text-pencil/70">
+                        Not found
+                      </span>
                     )}
                   </dd>
                 </div>
@@ -216,7 +240,8 @@ export function LineItemsTable({
             </span>
           </h3>
           <p className="mt-0.5 text-[13px] text-pencil">
-            Highlighted cells read below {pct(threshold)} confidence. Hover a cell for its score.
+            Highlighted cells read below {pct(threshold)} confidence. Hover a
+            cell for its score.
           </p>
         </div>
         <Button
@@ -255,8 +280,13 @@ export function LineItemsTable({
             </thead>
             <tbody>
               {data.line_items.map((row, i) => (
-                <tr key={i} className="group border-b border-rule last:border-0">
-                  <td className="tabular px-3 py-2 text-right text-[13px] text-pencil">{i + 1}</td>
+                <tr
+                  key={i}
+                  className="group border-b border-rule last:border-0"
+                >
+                  <td className="tabular px-3 py-2 text-right text-[13px] text-pencil">
+                    {i + 1}
+                  </td>
                   {cols.map((c) => {
                     const cell = row[c];
                     const low =
@@ -279,7 +309,11 @@ export function LineItemsTable({
                         <EditableValue
                           value={cell?.value ?? null}
                           label={`Row ${i + 1} ${humanize(c)}`}
-                          className={cn("min-w-24", c === "description" && "min-w-64 font-sans text-[13.5px]")}
+                          className={cn(
+                            "min-w-24",
+                            c === "description" &&
+                              "min-w-64 font-sans text-[13.5px]",
+                          )}
                           onSave={(text) =>
                             onCorrect({
                               line_items: [

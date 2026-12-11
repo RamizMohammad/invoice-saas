@@ -11,24 +11,51 @@ const LABELS: Record<string, [string, string]> = {
   "invoice.invoice_total": ["Total", "Invoice total"],
   "invoice.additional_charges.freight_charge": ["Freight", "Freight charge"],
   "invoice.additional_charges.loading_charge": ["Loading", "Loading charge"],
-  "invoice.additional_charges.other_charge.name": ["Other charge", "Other charge name"],
-  "invoice.additional_charges.other_charge.amount": ["Other charge amount", "Other charge amount"],
+  "invoice.additional_charges.other_charge.name": [
+    "Other charge",
+    "Other charge name",
+  ],
+  "invoice.additional_charges.other_charge.amount": [
+    "Other charge amount",
+    "Other charge amount",
+  ],
   "invoice.transport_details.transporter_name": ["Transporter", "Transporter"],
-  "invoice.transport_details.vehicle_number": ["Vehicle number", "Vehicle number"],
+  "invoice.transport_details.vehicle_number": [
+    "Vehicle number",
+    "Vehicle number",
+  ],
   "invoice.transport_details.awb_number": ["AWB number", "AWB number"],
-  "invoice.ewaybill_details.ewaybill_number": ["E-way bill number", "E-way bill number"],
-  "invoice.ewaybill_details.ewaybill_date": ["E-way bill date", "E-way bill date"],
+  "invoice.ewaybill_details.ewaybill_number": [
+    "E-way bill number",
+    "E-way bill number",
+  ],
+  "invoice.ewaybill_details.ewaybill_date": [
+    "E-way bill date",
+    "E-way bill date",
+  ],
   "document_flags.is_original_invoice": ["Marked original", "Marked original"],
-  "document_flags.is_not_duplicate": ["Not a duplicate copy", "Not a duplicate copy"],
+  "document_flags.is_not_duplicate": [
+    "Not a duplicate copy",
+    "Not a duplicate copy",
+  ],
   "document_flags.is_tax_invoice": ["Says tax invoice", "Says tax invoice"],
-  "document_flags.overwriting_not_allowed": ["No overwriting", "No overwriting"],
+  "document_flags.overwriting_not_allowed": [
+    "No overwriting",
+    "No overwriting",
+  ],
   "document_flags.qr_present": ["QR code present", "QR code"],
   "signature.signatory_name": ["Signatory", "Signatory"],
-  "signature.name_matches_supplier": ["Matches supplier", "Signatory matches supplier"],
+  "signature.name_matches_supplier": [
+    "Matches supplier",
+    "Signatory matches supplier",
+  ],
   "signature.is_digitally_signed": ["Digitally signed", "Digital signature"],
   "signature.is_signed": ["Signed", "Signature"],
   "signature.is_stamped": ["Stamped", "Stamp"],
-  "signature.is_signed_inside_stamp": ["Signed inside stamp", "Signed inside stamp"],
+  "signature.is_signed_inside_stamp": [
+    "Signed inside stamp",
+    "Signed inside stamp",
+  ],
   "gst.cgst_sgst_mentioned": ["CGST and SGST shown", "CGST and SGST shown"],
   "gst.igst_mentioned": ["IGST shown", "IGST shown"],
   "gst.cgst_rate": ["CGST rate", "CGST rate"],
@@ -81,7 +108,11 @@ export function groupOf(path: string): string {
   const parts = path.split(".");
   if (parts.length === 1) return "Invoice";
   const g = parts[0] ?? "";
-  return g === "document_flags" ? "Document" : g === "gst" ? "GST" : humanize(g);
+  return g === "document_flags"
+    ? "Document"
+    : g === "gst"
+      ? "GST"
+      : humanize(g);
 }
 
 export function groupFields(paths: string[]): [string, string[]][] {
@@ -150,7 +181,7 @@ export function relativeTime(iso: string | null | undefined): string {
   if (!iso) return "—";
   const seconds = (Date.now() - new Date(iso).getTime()) / 1000;
   if (seconds < 45) return "just now";
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
   for (const [unit, size] of [
     ["minute", 60],
     ["hour", 3600],
@@ -159,7 +190,11 @@ export function relativeTime(iso: string | null | undefined): string {
     const next = unit === "minute" ? 3600 : unit === "hour" ? 86400 : 86400 * 7;
     if (seconds < next) return rtf.format(-Math.round(seconds / size), unit);
   }
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 /** The headline value of an extraction for list views (invoice number, account, payer...). */

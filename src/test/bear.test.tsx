@@ -34,8 +34,10 @@ describe("Bear", () => {
     expect(container.querySelectorAll(".bear-paper")).toHaveLength(3);
   });
 
-  it("throws confetti when done", () => {
-    const { container } = render(<Bear pose="done" bubble="none" />);
+  it("throws confetti only when something finishes", () => {
+    const { container, rerender } = render(<Bear pose="done" bubble="none" />);
+    expect(container.querySelectorAll(".bear-confetti")).toHaveLength(0);
+    rerender(<Bear pose="done" bubble="none" celebrate={1} />);
     expect(container.querySelectorAll(".bear-confetti").length).toBeGreaterThan(
       10,
     );

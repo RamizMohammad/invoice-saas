@@ -65,7 +65,9 @@ export function ReadingInvoice({ className }: { className?: string }) {
           <div className="flex items-start justify-between gap-6 border-b border-ink pb-4">
             <div>
               <p className="text-[17px] font-semibold tracking-tight">
-                <span className={mark("supplier")}>Chennai Poly Pack Pvt Ltd</span>
+                <span className={mark("supplier")}>
+                  Chennai Poly Pack Pvt Ltd
+                </span>
               </p>
               <p className="mt-1 hidden text-pencil sm:block">
                 Plot 14, SIDCO Industrial Estate, Ambattur, Chennai 600098
@@ -79,7 +81,9 @@ export function ReadingInvoice({ className }: { className?: string }) {
                 <p className="text-[11px] font-semibold tracking-[0.08em] whitespace-nowrap text-pencil">
                   TAX INVOICE
                 </p>
-                <p className="mt-1 hidden whitespace-nowrap text-pencil sm:block">Original for recipient</p>
+                <p className="mt-1 hidden whitespace-nowrap text-pencil sm:block">
+                  Original for recipient
+                </p>
               </div>
               <QrMark />
             </div>
@@ -89,18 +93,26 @@ export function ReadingInvoice({ className }: { className?: string }) {
             <div>
               <p className="text-pencil">Bill to</p>
               <p className="mt-0.5 font-medium">Acme Traders</p>
-              <p className="hidden text-pencil sm:block">Peenya, Bengaluru 560058</p>
-              <p className="tabular font-mono text-[12px]">GSTIN 29AACCA4412K1ZR</p>
+              <p className="hidden text-pencil sm:block">
+                Peenya, Bengaluru 560058
+              </p>
+              <p className="tabular font-mono text-[12px]">
+                GSTIN 29AACCA4412K1ZR
+              </p>
             </div>
             <div className="text-right">
               <p className="text-pencil">Invoice</p>
               <p className="tabular font-mono text-[12px]">
-                <span className={cn(mark("number"), "whitespace-nowrap")}>SE/25-26/1741</span>
+                <span className={cn(mark("number"), "whitespace-nowrap")}>
+                  SE/25-26/1741
+                </span>
               </p>
               <p className="tabular font-mono text-[12px]">
                 <span className={mark("number")}>05-11-2026</span>
               </p>
-              <p className="mt-1 hidden text-pencil sm:block">Place of supply: Karnataka (29)</p>
+              <p className="mt-1 hidden text-pencil sm:block">
+                Place of supply: Karnataka (29)
+              </p>
             </div>
           </div>
 
@@ -113,9 +125,16 @@ export function ReadingInvoice({ className }: { className?: string }) {
                 <th className="pb-2 text-right font-normal">Amount</th>
               </tr>
             </thead>
-            <tbody className={cn("font-mono text-[12px] transition-colors duration-500", on("items") && "bg-highlight-wash")}>
+            <tbody
+              className={cn(
+                "font-mono text-[12px] transition-colors duration-500",
+                on("items") && "bg-highlight-wash",
+              )}
+            >
               <tr className="border-b border-rule">
-                <td className="py-2 font-sans text-[12.5px]">PP woven bags, 50 kg</td>
+                <td className="py-2 font-sans text-[12.5px]">
+                  PP woven bags, 50 kg
+                </td>
                 <td>6305</td>
                 <td className="text-right">400</td>
                 <td className="text-right">8,000.00</td>
@@ -158,7 +177,9 @@ export function ReadingInvoice({ className }: { className?: string }) {
               stamped ? "scale-100 opacity-90" : "scale-125 opacity-0",
             )}
           >
-            <span className="text-[12px] font-bold tracking-[0.14em]">CHECKED</span>
+            <span className="text-[12px] font-bold tracking-[0.14em]">
+              CHECKED
+            </span>
             <span className="tabular font-mono text-[10px]">6 of 6 checks</span>
           </div>
         </div>
@@ -174,7 +195,10 @@ export function ReadingInvoice({ className }: { className?: string }) {
         </p>
 
         {/* margin notes */}
-        <ol className="hidden flex-col justify-center gap-3 lg:flex" aria-label="Checks">
+        <ol
+          className="hidden flex-col justify-center gap-3 lg:flex"
+          aria-label="Checks"
+        >
           {CHECKS.map((c, i) => (
             <li
               key={c.id}
@@ -183,7 +207,9 @@ export function ReadingInvoice({ className }: { className?: string }) {
                 i < read ? "opacity-100" : "opacity-0",
               )}
             >
-              <Tick className={cn("mt-0.5 shrink-0", i < read && "animate-tick-in")} />
+              <Tick
+                className={cn("mt-0.5 shrink-0", i < read && "animate-tick-in")}
+              />
               <span className="italic text-ink/80">{c.note}</span>
             </li>
           ))}
@@ -208,8 +234,8 @@ export function ReadingInvoice({ className }: { className?: string }) {
       />
       <figcaption className="sr-only">
         The invoice is read and checked: parties, GSTIN check character, invoice
-        date, HSN codes, IGST for an inter-state sale, and the total. Every check
-        passed.
+        date, HSN codes, IGST for an inter-state sale, and the total. Every
+        check passed.
       </figcaption>
     </figure>
   );
@@ -217,7 +243,11 @@ export function ReadingInvoice({ className }: { className?: string }) {
 
 function Tick({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 16 16" className={cn("h-4 w-4 text-tick", className)} aria-hidden>
+    <svg
+      viewBox="0 0 16 16"
+      className={cn("h-4 w-4 text-tick", className)}
+      aria-hidden
+    >
       <path
         d="M3 8.5l3.2 3L13 4.5"
         fill="none"
@@ -232,9 +262,13 @@ function Tick({ className }: { className?: string }) {
 
 /** A stand-in for the signed e-invoice QR code, drawn from a fixed pattern. */
 function QrMark() {
-  const cells = "1110111010001011101110100101001110101000111011101110110101011101";
+  const cells =
+    "1110111010001011101110100101001110101000111011101110110101011101";
   return (
-    <div className="grid h-14 w-14 grid-cols-8 gap-px rounded-[2px] border border-ink/70 p-1" aria-hidden>
+    <div
+      className="grid h-14 w-14 grid-cols-8 gap-px rounded-[2px] border border-ink/70 p-1"
+      aria-hidden
+    >
       {cells.split("").map((c, i) => (
         <span key={i} className={c === "1" ? "bg-ink" : ""} />
       ))}

@@ -1,11 +1,28 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Crown, Loader2, Trash2, UserPlus } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { Bear } from "@/components/bear/Bear";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { AppShell, useSession } from "@/components/brand/AppShell";
-import { GlassCard, GradientButton, PageHeader } from "@/components/brand/ui";
+import {
+  Button,
+  buttonClass,
+  Field,
+  inputClass,
+  NotAllowed,
+  PageHeader,
+} from "@/components/brand/ui";
 import { api, errorMessage, type User } from "@/lib/api";
 import { relativeTime } from "@/lib/fields";
 import { cn } from "@/lib/utils";
@@ -19,11 +36,15 @@ export const Route = createFileRoute("/team")({
   ),
 });
 
-const ROLE_STYLE: Record<User["role"], string> = {
-  owner: "bg-gold/15 text-gold ring-gold/30",
-  admin: "bg-primary/20 text-accent ring-primary/40",
-  member: "bg-white/10 text-muted-foreground ring-white/15",
+const ROLE_LABEL: Record<User["role"], string> = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
 };
+const ROLE_NOTE = {
+  member: "Uploads, reviews and exports invoices.",
+  admin: "Also manages API keys and members.",
+} as const;
 
 function Team() {
   const { me, isAdmin } = useSession();
@@ -49,7 +70,7 @@ function Team() {
     setBusy(true);
     try {
       const user = await api.members.add(form);
-      toast.success(`${user.name} added. Share their password with them.`);
+      toast.success(`${user.name} added. Send them their password privately.`);
       setForm({ name: "", email: "", password: "", role: "member" });
       refresh();
     } catch (err) {
@@ -69,194 +90,242 @@ function Team() {
     }
   };
 
-  const input =
-    "w-full rounded-xl border border-white/12 bg-white/[0.05] px-4 py-2.5 outline-none focus:border-accent/60";
+  const initials = (name: string) =>
+    name
+      .split(/\s+/)
+      .map((w) => w[0])
+      .slice(0, 2)
+      .join("")
+      .toUpperCase();
 
   return (
     <>
       <PageHeader
         title="Team"
         subtitle={
-          me ? (
-            <>
-              Everyone at{" "}
-              <span className="text-foreground">{me.account.name}</span> shares
-              one allowance and one document list.
-            </>
-          ) : undefined
+          me
+            ? `Everyone at ${me.account.name} shares one monthly allowance and one list of documents.`
+            : undefined
         }
       />
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <GlassCard className="p-0">
-          <div className="border-b hairline px-6 py-4">
-            <h2 className="font-semibold">
-              Members {members.data && `(${members.data.items.length})`}
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+        <section className="sheet self-start overflow-hidden rounded-[10px]">
+          <header className="border-b border-rule px-6 py-3.5">
+            <h2 className="text-[15px] font-semibold">
+              Members{" "}
+              {members.data && (
+                <span className="tabular font-normal text-pencil">
+                  {members.data.items.length}
+                </span>
+              )}
             </h2>
-          </div>
+          </header>
           {members.isLoading ? (
-            <div className="grid place-items-center py-12">
-              <Loader2 className="h-5 w-5 animate-spin text-accent" />
+            <div className="space-y-3 p-6">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-10 animate-pulse rounded bg-ledger" />
+              ))}
             </div>
           ) : (
-            <ul className="divide-y divide-white/[0.06]">
-              {members.data?.items.map((m) => (
-                <li
-                  key={m.id}
-                  className="flex flex-wrap items-center gap-4 px-6 py-4"
-                >
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand text-xs font-bold">
-                    {m.name
-                      .split(/\s+/)
-                      .map((w) => w[0])
-                      .slice(0, 2)
-                      .join("")
-                      .toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {m.name}{" "}
-                      {m.id === me?.user.id && (
-                        <span className="text-muted-foreground">(you)</span>
-                      )}
-                    </p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {m.email} ·{" "}
-                      {m.last_login_at
-                        ? `active ${relativeTime(m.last_login_at)}`
-                        : "never logged in"}
-                    </p>
-                  </div>
-                  {isOwner && m.role !== "owner" ? (
-                    <select
-                      value={m.role}
-                      aria-label={`Role of ${m.name}`}
-                      onChange={(e) =>
-                        act(
-                          () =>
-                            api.members.setRole(
-                              m.id,
-                              e.target.value as "admin" | "member",
-                            ),
-                          `${m.name} is now ${e.target.value === "admin" ? "an admin" : "a member"}`,
-                        )
-                      }
-                      className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-semibold outline-none"
-                    >
-                      <option value="member">Member</option>
-                      <option value="admin">Admin</option>
-                    </select>
-                  ) : (
+            <ul className="divide-y divide-rule">
+              {members.data?.items.map((m) => {
+                const removable =
+                  isAdmin &&
+                  m.role !== "owner" &&
+                  m.id !== me?.user.id &&
+                  (isOwner || m.role === "member");
+                return (
+                  <li
+                    key={m.id}
+                    className="flex flex-wrap items-center gap-4 px-6 py-3.5"
+                  >
                     <span
                       className={cn(
-                        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ring-1",
-                        ROLE_STYLE[m.role],
+                        "grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold",
+                        m.role === "owner"
+                          ? "bg-plum text-white"
+                          : "bg-plum-wash text-plum-deep",
                       )}
                     >
-                      {m.role === "owner" && <Crown className="h-3 w-3" />}
-                      {m.role}
+                      {initials(m.name)}
                     </span>
-                  )}
-                  {isAdmin &&
-                    m.role !== "owner" &&
-                    m.id !== me?.user.id &&
-                    (isOwner || m.role === "member") && (
-                      <button
-                        aria-label={`Remove ${m.name}`}
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Remove ${m.name} from ${me?.account.name}?`,
-                            )
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[14px] font-medium">
+                        {m.name}
+                        {m.id === me?.user.id && (
+                          <span className="font-normal text-pencil">
+                            {" "}
+                            (you)
+                          </span>
+                        )}
+                      </p>
+                      <p className="truncate text-[13px] text-pencil">
+                        {m.email}
+                        <span className="hidden sm:inline">
+                          {", "}
+                          {m.last_login_at
+                            ? `last active ${relativeTime(m.last_login_at)}`
+                            : "hasn't logged in yet"}
+                        </span>
+                      </p>
+                    </div>
+                    {isOwner && m.role !== "owner" ? (
+                      <select
+                        value={m.role}
+                        aria-label={`Role of ${m.name}`}
+                        onChange={(e) =>
+                          act(
+                            () =>
+                              api.members.setRole(
+                                m.id,
+                                e.target.value as "admin" | "member",
+                              ),
+                            `${m.name} is now ${e.target.value === "admin" ? "an admin" : "a member"}`,
                           )
-                            act(
-                              () => api.members.remove(m.id),
-                              `${m.name} removed`,
-                            );
-                        }}
-                        className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-destructive/20 hover:text-[oklch(0.85_0.1_20)]"
+                        }
+                        className={cn(
+                          inputClass,
+                          "h-8 w-auto pr-8 text-[13px]",
+                        )}
                       >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                        <option value="member">Member</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    ) : (
+                      <span className="text-[13px] text-pencil">
+                        {ROLE_LABEL[m.role]}
+                      </span>
                     )}
-                </li>
-              ))}
+                    <div className="w-8">
+                      {removable && (
+                        <AlertDialog>
+                          <AlertDialogTrigger asChild>
+                            <button
+                              aria-label={`Remove ${m.name}`}
+                              title="Remove from team"
+                              className="grid h-8 w-8 place-items-center rounded-md text-pencil transition-colors hover:bg-stamp-wash hover:text-stamp"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Remove {m.name}?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                They lose access to {me?.account.name} straight
+                                away. Invoices they uploaded stay in the
+                                account.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Keep them</AlertDialogCancel>
+                              <AlertDialogAction
+                                onClick={() =>
+                                  act(
+                                    () => api.members.remove(m.id),
+                                    `${m.name} removed`,
+                                  )
+                                }
+                                className={buttonClass("danger")}
+                              >
+                                Remove
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           )}
-        </GlassCard>
+        </section>
 
         {isAdmin ? (
-          <GlassCard>
-            <h2 className="flex items-center gap-2 text-lg font-semibold">
-              <UserPlus className="h-5 w-5 text-gold" /> Add a teammate
-            </h2>
-            <form onSubmit={add} className="mt-5 space-y-3">
-              <input
-                required
-                placeholder="Name"
-                aria-label="Name"
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-                className={input}
-              />
-              <input
-                required
-                type="email"
-                placeholder="Email"
-                aria-label="Email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                className={input}
-              />
-              <input
-                required
-                minLength={10}
-                type="text"
-                placeholder="Starting password (10+ characters)"
-                aria-label="Starting password"
-                value={form.password}
-                onChange={(e) => setForm({ ...form, password: e.target.value })}
-                className={input}
-              />
+          <section className="sheet self-start rounded-[10px] p-6">
+            <h2 className="text-[15px] font-semibold">Add a teammate</h2>
+            <p className="mt-1 text-[13px] text-pencil">
+              You set their first password. Share it with them privately.
+            </p>
+            <form onSubmit={add} className="mt-5 space-y-4">
+              <Field label="Name">
+                <input
+                  required
+                  value={form.name}
+                  onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Work email">
+                <input
+                  required
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="First password" hint="At least 10 characters.">
+                <input
+                  required
+                  minLength={10}
+                  type="text"
+                  autoComplete="off"
+                  value={form.password}
+                  onChange={(e) =>
+                    setForm({ ...form, password: e.target.value })
+                  }
+                  className={cn(inputClass, "font-mono")}
+                />
+              </Field>
               {isOwner && (
-                <div className="flex rounded-full bg-white/[0.06] p-1 text-sm font-semibold">
-                  {(["member", "admin"] as const).map((r) => (
-                    <button
-                      key={r}
-                      type="button"
-                      onClick={() => setForm({ ...form, role: r })}
-                      className={cn(
-                        "flex-1 rounded-full py-1.5 capitalize transition",
-                        form.role === r
-                          ? "bg-secondary text-secondary-foreground"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {r}
-                    </button>
-                  ))}
-                </div>
+                <fieldset>
+                  <legend className="mb-1.5 text-[13px] font-medium text-ink">
+                    Role
+                  </legend>
+                  <div className="space-y-2">
+                    {(["member", "admin"] as const).map((r) => (
+                      <label
+                        key={r}
+                        className={cn(
+                          "flex cursor-pointer gap-3 rounded-md border px-3 py-2.5 transition-colors",
+                          form.role === r
+                            ? "border-plum bg-plum-wash/50"
+                            : "border-rule-strong hover:border-ink/35",
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="role"
+                          checked={form.role === r}
+                          onChange={() => setForm({ ...form, role: r })}
+                          className="mt-0.5 accent-[var(--plum)]"
+                        />
+                        <span>
+                          <span className="block text-[14px] font-medium">
+                            {ROLE_LABEL[r]}
+                          </span>
+                          <span className="block text-[12.5px] text-pencil">
+                            {ROLE_NOTE[r]}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               )}
-              <GradientButton type="submit" disabled={busy} className="w-full">
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />} Add to
-                team
-              </GradientButton>
-              <p className="text-xs text-muted-foreground">
-                Members upload and review documents. Admins also manage API keys
-                and members.
-              </p>
+              <Button type="submit" disabled={busy} className="w-full">
+                {busy && <Loader2 className="animate-spin" />}
+                Add to team
+              </Button>
             </form>
-          </GlassCard>
+          </section>
         ) : (
-          <GlassCard className="flex flex-col items-center text-center">
-            <Bear
-              pose="read"
-              say="Ask your admin to add people."
-              bubble="top"
-              glow={false}
-              className="w-36"
-            />
-          </GlassCard>
+          me && <NotAllowed what="add people" account={me.account.name} />
         )}
       </div>
     </>

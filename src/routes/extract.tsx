@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   Check,
@@ -54,9 +54,18 @@ const STATE_LABEL: Record<Job["state"], string> = {
 };
 
 const TIPS = [
-  ["The original PDF reads best.", "If you have it, use it instead of a scan or a printout."],
-  ["Photos: flat, lit, all four corners.", "A phone photo works when the whole page is in frame and in focus."],
-  ["One invoice per file.", "Multi-page invoices are fine, up to 100 pages and 30 MB."],
+  [
+    "The original PDF reads best.",
+    "If you have it, use it instead of a scan or a printout.",
+  ],
+  [
+    "Photos: flat, lit, all four corners.",
+    "A phone photo works when the whole page is in frame and in focus.",
+  ],
+  [
+    "One invoice per file.",
+    "Multi-page invoices are fine, up to 100 pages and 30 MB.",
+  ],
 ] as const;
 
 function Extract() {
@@ -128,6 +137,15 @@ function Extract() {
     (j) => j.state === "failed" || j.state === "error",
   ).length;
 
+  // One small burst when a whole batch has finished and at least one invoice read cleanly.
+  const [party, setParty] = useState(0);
+  const wasActive = useRef(0);
+  useEffect(() => {
+    if (wasActive.current > 0 && active === 0 && done > 0)
+      setParty((p) => p + 1);
+    wasActive.current = active;
+  }, [active, done]);
+
   let pose: Pose = "upload";
   let status = "Drop invoices anywhere in this box.";
   if (dragging) {
@@ -137,10 +155,14 @@ function Extract() {
     status = `Reading ${active} invoice${active === 1 ? "" : "s"}. You can leave this page; they keep going.`;
   } else if (failed && !done) {
     pose = "review";
-    status = "That file couldn't be read. A sharper scan or the original PDF usually works.";
+    status =
+      "That file couldn't be read. A sharper scan or the original PDF usually works.";
   } else if (done) {
     pose = "done";
-    status = done === 1 ? "Done. Open it to check the values." : `All ${done} done. Open each to check the values.`;
+    status =
+      done === 1
+        ? "Done. Open it to check the values."
+        : `All ${done} done. Open each to check the values.`;
   }
 
   return (
@@ -150,7 +172,7 @@ function Extract() {
         subtitle="Drop as many as you like. They're read two at a time, and you can keep working while they finish."
       />
 
-      <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0">
           <label
             onDragOver={(e) => {
@@ -165,7 +187,9 @@ function Extract() {
             }}
             className={cn(
               "group relative grid min-h-[19rem] cursor-pointer items-center overflow-hidden rounded-[10px] border-[1.5px] border-dashed bg-sheet px-8 py-10 transition-colors focus-within:border-plum sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-12",
-              dragging ? "border-plum bg-plum-wash" : "border-rule-strong hover:border-plum/60",
+              dragging
+                ? "border-plum bg-plum-wash"
+                : "border-rule-strong hover:border-plum/60",
             )}
           >
             <input
@@ -187,13 +211,28 @@ function Extract() {
                 {dragging ? "Let go to upload" : "Drop invoices here"}
               </p>
               <p className="mt-1.5 text-[14px] text-pencil">
-                or <span className="font-medium text-plum underline-offset-4 group-hover:underline">choose files</span>.
-                PDF, JPG, PNG, WebP or TIFF, up to 30 MB each.
+                or{" "}
+                <span className="font-medium text-plum underline-offset-4 group-hover:underline">
+                  choose files
+                </span>
+                . PDF, JPG, PNG, WebP or TIFF, up to 30 MB each.
               </p>
-              <p className="mt-6 text-[13px] text-pencil" aria-live="polite">{status}</p>
+              <p className="mt-6 text-[13px] text-pencil" aria-live="polite">
+                {status}
+              </p>
             </div>
-            <div className="pointer-events-none hidden self-end sm:block" aria-hidden>
-              <Bear pose={pose} bubble="none" catching={dragging} glow={false} className="-mb-10 ml-auto w-44" />
+            <div
+              className="pointer-events-none hidden self-end sm:block"
+              aria-hidden
+            >
+              <Bear
+                pose={pose}
+                bubble="none"
+                catching={dragging}
+                celebrate={party}
+                glow={false}
+                className="-mb-10 ml-auto w-44"
+              />
             </div>
           </label>
 
@@ -219,9 +258,14 @@ function Extract() {
               <ul className="divide-y divide-rule">
                 {jobs.map((j) => {
                   const bad = j.state === "failed" || j.state === "error";
-                  const busy = ["pending", "queued", "processing"].includes(j.state);
+                  const busy = ["pending", "queued", "processing"].includes(
+                    j.state,
+                  );
                   return (
-                    <li key={j.key} className="flex items-center gap-4 px-6 py-3.5">
+                    <li
+                      key={j.key}
+                      className="flex items-center gap-4 px-6 py-3.5"
+                    >
                       <span
                         className={cn(
                           "grid h-8 w-8 shrink-0 place-items-center rounded-full",
@@ -237,24 +281,45 @@ function Extract() {
                         ) : bad ? (
                           <TriangleAlert className="h-4 w-4" />
                         ) : (
-                          <Loader2 className={cn("h-4 w-4", j.state !== "waiting" && "animate-spin")} />
+                          <Loader2
+                            className={cn(
+                              "h-4 w-4",
+                              j.state !== "waiting" && "animate-spin",
+                            )}
+                          />
                         )}
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-[14px] font-medium">
-                          {(j.extraction && headline(j.extraction.result?.fields)) ?? j.file.name}
+                          {(j.extraction &&
+                            headline(j.extraction.result?.fields)) ??
+                            j.file.name}
                         </p>
-                        <p className={cn("truncate text-xs", bad ? "text-stamp" : "text-pencil")}>
+                        <p
+                          className={cn(
+                            "truncate text-xs",
+                            bad ? "text-stamp" : "text-pencil",
+                          )}
+                        >
                           {STATE_LABEL[j.state]}
-                          {j.extraction?.error && `: ${j.extraction.error.message}`}
+                          {j.extraction?.error &&
+                            `: ${j.extraction.error.message}`}
                           {j.error && `: ${j.error}`}
-                          {!bad && `, ${j.file.name}, ${formatBytes(j.file.size)}`}
+                          {!bad &&
+                            `, ${j.file.name}, ${formatBytes(j.file.size)}`}
                         </p>
                         {busy && (
                           <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-rule">
                             <div
                               className="h-full rounded-full bg-plum transition-[width] duration-700"
-                              style={{ width: j.state === "pending" ? "20%" : j.state === "queued" ? "45%" : "80%" }}
+                              style={{
+                                width:
+                                  j.state === "pending"
+                                    ? "20%"
+                                    : j.state === "queued"
+                                      ? "45%"
+                                      : "80%",
+                              }}
                             />
                           </div>
                         )}
@@ -269,7 +334,11 @@ function Extract() {
                         </Link>
                       )}
                       {bad && (
-                        <Button variant="secondary" size="sm" onClick={() => retry(j)}>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => retry(j)}
+                        >
                           <RotateCcw /> Try again
                         </Button>
                       )}
@@ -277,7 +346,9 @@ function Extract() {
                         <button
                           aria-label={`Remove ${j.file.name}`}
                           onClick={() => {
-                            queue.current = queue.current.filter((q) => q.key !== j.key);
+                            queue.current = queue.current.filter(
+                              (q) => q.key !== j.key,
+                            );
                             setJobs((js) => js.filter((x) => x.key !== j.key));
                           }}
                           className="grid h-8 w-8 place-items-center rounded-md text-pencil hover:bg-ledger hover:text-ink"
@@ -299,13 +370,18 @@ function Extract() {
             {TIPS.map(([t, b]) => (
               <li key={t} className="border-l-2 border-rule pl-4">
                 <p className="text-[14px] font-medium text-ink">{t}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-pencil">{b}</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-pencil">
+                  {b}
+                </p>
               </li>
             ))}
           </ul>
           <p className="mt-6 text-[13px] leading-snug text-pencil">
             Sending invoices from your own software instead?{" "}
-            <Link to="/developers" className="font-medium text-plum underline-offset-4 hover:underline">
+            <Link
+              to="/developers"
+              className="font-medium text-plum underline-offset-4 hover:underline"
+            >
               Use the API
             </Link>
             .

@@ -82,7 +82,7 @@ function UsageMeter() {
       <div
         className="mt-2 h-1 overflow-hidden rounded-full bg-rule"
         role="meter"
-        aria-label="Documents used this month"
+        aria-label="Invoices used this month"
         aria-valuenow={u.documents_used}
         aria-valuemin={0}
         aria-valuemax={u.documents_limit ?? undefined}
@@ -98,7 +98,7 @@ function UsageMeter() {
       <p className="mt-2 text-xs text-pencil">
         {u.documents_remaining === null
           ? "No monthly limit"
-          : `${u.documents_remaining.toLocaleString("en-IN")} documents left this month`}
+          : `${u.documents_remaining.toLocaleString("en-IN")} invoices left this month`}
       </p>
     </div>
   );
@@ -161,12 +161,16 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-[14px] text-pencil transition-colors hover:bg-ledger hover:text-ink",
-                active && "bg-plum-wash font-medium text-plum-deep hover:bg-plum-wash hover:text-plum-deep",
+                active &&
+                  "bg-plum-wash font-medium text-plum-deep hover:bg-plum-wash hover:text-plum-deep",
                 i === 3 && "mt-5",
               )}
             >
               <Icon
-                className={cn("h-4 w-4", active ? "text-plum" : "text-pencil/80")}
+                className={cn(
+                  "h-4 w-4",
+                  active ? "text-plum" : "text-pencil/80",
+                )}
                 strokeWidth={1.75}
               />
               {label}
@@ -176,11 +180,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       </nav>
       <div className="mt-auto">
         {/* Pages with a bear of their own (upload, an invoice) don't get a second one here. */}
-        {!pathname.startsWith("/extract") && !/^\/documents\/./.test(pathname) && (
-          <div className="relative mx-auto -mb-3 w-24" aria-hidden>
-            <Bear pose="read" sleepy={idle} bubble="none" glow={false} />
-          </div>
-        )}
+        {!pathname.startsWith("/extract") &&
+          !/^\/documents\/./.test(pathname) && (
+            <div className="relative mx-auto -mb-3 w-24" aria-hidden>
+              <Bear pose="read" sleepy={idle} bubble="none" glow={false} />
+            </div>
+          )}
         <div className="border-t border-rule pb-4 pt-5">
           <UsageMeter />
           {data && (

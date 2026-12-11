@@ -85,12 +85,22 @@ function Login() {
           <div className="absolute inset-x-3 bottom-6 top-16 rotate-[2.5deg] rounded-[3px] border border-rule bg-sheet shadow-sheet" />
           <div className="relative mx-auto mt-16 rounded-[3px] border border-rule bg-sheet px-7 pb-8 pt-6 shadow-lift">
             <div className="flex items-baseline justify-between border-b border-rule pb-3">
-              <span className="text-[13px] font-semibold text-ink">Tax invoice</span>
-              <span className="font-mono text-[11px] text-pencil">SE/25-26/1741</span>
+              <span className="text-[13px] font-semibold text-ink">
+                Tax invoice
+              </span>
+              <span className="font-mono text-[11px] text-pencil">
+                SE/25-26/1741
+              </span>
             </div>
             {[78, 62, 70, 48].map((w, i) => (
-              <div key={i} className="mt-3.5 flex items-center justify-between gap-6">
-                <span className="h-1.5 rounded-full bg-rule" style={{ width: `${w}%` }} />
+              <div
+                key={i}
+                className="mt-3.5 flex items-center justify-between gap-6"
+              >
+                <span
+                  className="h-1.5 rounded-full bg-rule"
+                  style={{ width: `${w}%` }}
+                />
                 <span className="h-1.5 w-10 rounded-full bg-rule-strong/70" />
               </div>
             ))}
@@ -102,18 +112,30 @@ function Login() {
             </div>
           </div>
           <div className="absolute -right-12 top-0 w-36">
-            <Bear pose={signup ? "upload" : "read"} bubble="none" glow={false} />
+            <Bear
+              pose={signup ? "upload" : "read"}
+              bubble="none"
+              glow={false}
+            />
           </div>
         </div>
 
         <div>
           <h2 className="max-w-sm text-[28px] font-semibold leading-[1.15] tracking-[-0.015em] text-ink">
-            {signup ? "Start with this month's pile." : "Back to your invoices."}
+            {signup
+              ? "Start with this month's pile."
+              : "Back to your invoices."}
           </h2>
           <ul className="mt-5 space-y-2.5">
             {POINTS[mode].map((p) => (
-              <li key={p} className="flex gap-2.5 text-[14px] leading-snug text-pencil">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-tick" strokeWidth={2} />
+              <li
+                key={p}
+                className="flex gap-2.5 text-[14px] leading-snug text-pencil"
+              >
+                <Check
+                  className="mt-0.5 h-4 w-4 shrink-0 text-tick"
+                  strokeWidth={2}
+                />
                 {p}
               </li>
             ))}
@@ -204,13 +226,22 @@ function Login() {
                     aria-label={show ? "Hide password" : "Show password"}
                     className="absolute inset-y-0 right-0 grid w-10 place-items-center text-pencil hover:text-ink"
                   >
-                    {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {show ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
                   </button>
                 </div>
               </Field>
             </div>
 
-            <Button type="submit" size="lg" disabled={busy} className="mt-7 w-full">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={busy}
+              className="mt-7 w-full"
+            >
               {busy && <Loader2 className="animate-spin" />}
               {signup ? "Create account" : "Log in"}
             </Button>

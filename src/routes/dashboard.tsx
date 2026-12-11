@@ -80,7 +80,9 @@ function Dashboard() {
   const failed = items.filter((e) => e.status === "failed");
   const working = items.filter(
     (e) =>
-      e.status === "queued" || e.status === "processing" || e.status === "pending",
+      e.status === "queued" ||
+      e.status === "processing" ||
+      e.status === "pending",
   ).length;
   const u = usage.data;
   const firstName = me?.user.name.split(" ")[0];
@@ -131,12 +133,14 @@ function Dashboard() {
         <Figure
           label="Waiting on you"
           value={recent.data ? n(attention.length) : "–"}
-          note={attention.length ? "Low-confidence values or failures" : "All clear"}
+          note={
+            attention.length ? "Low-confidence values or failures" : "All clear"
+          }
           tone={attention.length ? "highlight" : undefined}
         />
       </div>
 
-      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <section className="sheet overflow-hidden rounded-[10px]">
           <header className="flex items-center justify-between border-b border-rule px-6 py-4">
             <h2 className="text-[15px] font-semibold">Recent invoices</h2>
@@ -161,7 +165,10 @@ function Dashboard() {
                 Upload a PDF or a photo of an invoice and the values show up
                 here, checked.
               </p>
-              <Link to="/extract" className={buttonClass("primary", "md", "mt-5")}>
+              <Link
+                to="/extract"
+                className={buttonClass("primary", "md", "mt-5")}
+              >
                 Upload your first invoice
               </Link>
             </div>
@@ -175,7 +182,12 @@ function Dashboard() {
             <h2 className="text-[15px] font-semibold">Waiting on you</h2>
             {attention.length === 0 ? (
               <div className="mt-3 flex items-center gap-4 rounded-[10px] border border-dashed border-rule-strong px-5 py-4">
-                <Bear pose="done" bubble="none" glow={false} className="w-14 shrink-0" />
+                <Bear
+                  pose="done"
+                  bubble="none"
+                  glow={false}
+                  className="w-14 shrink-0"
+                />
                 <p className="text-sm text-pencil">
                   Nothing to check. Every recent invoice passed or was reviewed.
                 </p>
@@ -202,15 +214,19 @@ function Dashboard() {
                         <p
                           className={cn(
                             "mt-1 truncate text-[13px]",
-                            e.status === "failed" ? "text-stamp" : "text-pencil",
+                            e.status === "failed"
+                              ? "text-stamp"
+                              : "text-pencil",
                           )}
                         >
                           {e.status === "failed"
                             ? (e.error?.message ?? "Couldn't read this file")
-                            : `Check ${low
+                            : `To check: ${low
                                 .slice(0, 2)
-                                .map((p) => { const l = fieldLabel(p); return /^[A-Z]{2}/.test(l) ? l : l.toLowerCase(); })
-                                .join(" and ")}${low.length > 2 ? ` and ${low.length - 2} more` : ""}`}
+                                .map(fieldLabel)
+                                .join(
+                                  ", ",
+                                )}${low.length > 2 ? `, and ${low.length - 2} more` : ""}`}
                         </p>
                       </Link>
                     </li>
@@ -221,21 +237,40 @@ function Dashboard() {
           </section>
 
           <section>
-            <h2 className="text-[15px] font-semibold">Send invoices from your software</h2>
+            <h2 className="text-[15px] font-semibold">
+              Send invoices from your software
+            </h2>
             <div className="mt-3 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
               {[
-                { to: "/api-keys", icon: KeyRound, title: "Create an API key", body: "One key per system you connect." },
-                { to: "/developers", icon: BookOpenText, title: "Read the integration guide", body: "Upload, wait, fetch. Examples in curl, Python and Node." },
+                {
+                  to: "/api-keys",
+                  icon: KeyRound,
+                  title: "Create an API key",
+                  body: "One key per system you connect.",
+                },
+                {
+                  to: "/developers",
+                  icon: BookOpenText,
+                  title: "Read the integration guide",
+                  body: "Upload, wait, fetch. Examples in curl, Python and Node.",
+                },
               ].map((a) => (
                 <Link
                   key={a.to}
                   to={a.to}
                   className="flex items-start gap-3 px-4 py-3.5 transition-colors first:rounded-t-[10px] last:rounded-b-[10px] hover:bg-ledger/70"
                 >
-                  <a.icon className="mt-0.5 h-4 w-4 shrink-0 text-plum" strokeWidth={1.75} />
+                  <a.icon
+                    className="mt-0.5 h-4 w-4 shrink-0 text-plum"
+                    strokeWidth={1.75}
+                  />
                   <span>
-                    <span className="block text-[14px] font-medium">{a.title}</span>
-                    <span className="block text-[13px] text-pencil">{a.body}</span>
+                    <span className="block text-[14px] font-medium">
+                      {a.title}
+                    </span>
+                    <span className="block text-[13px] text-pencil">
+                      {a.body}
+                    </span>
                   </span>
                 </Link>
               ))}

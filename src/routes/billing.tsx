@@ -1,16 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Check, CreditCard, Loader2, Sparkles } from "lucide-react";
+import { Check, CreditCard, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Bear } from "@/components/bear/Bear";
-import { AppShell, USAGE_KEY, useSession } from "@/components/brand/AppShell";
 import {
-  GhostButton,
-  GlassCard,
-  GradientButton,
-  PageHeader,
-} from "@/components/brand/ui";
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
+  AppShell,
+  USAGE_KEY,
+  useSession,
+  useUsage,
+} from "@/components/brand/AppShell";
+import { Button, buttonClass, PageHeader } from "@/components/brand/ui";
 import {
   api,
   errorMessage,
@@ -61,11 +71,6 @@ function loadCheckout(): Promise<RazorpayCtor> {
 }
 
 const title = (plan: string) => plan.charAt(0).toUpperCase() + plan.slice(1);
-const docs = (n: number | null) =>
-  n === null
-    ? "Unlimited documents"
-    : `${n.toLocaleString("en-IN")} documents / month`;
-
 const STATUS: Record<string, string> = {
   active: "Active",
   authenticated: "Active",
@@ -81,6 +86,7 @@ function BillingPage() {
   const { me, isAdmin } = useSession();
   const queryClient = useQueryClient();
   const billing = useQuery({ queryKey: BILLING_KEY, queryFn: api.billing.get });
+  const usage = useUsage();
   const [busy, setBusy] = useState<string | null>(null);
 
   const settle = (next: Billing) => {
@@ -100,13 +106,11 @@ function BillingPage() {
         description: `${title(checkout.plan)} plan`,
         prefill: { name: me?.user.name, email: me?.user.email },
         notes: { plan: checkout.plan },
-        theme: { color: "#f5b942" },
+        theme: { color: "#6e2350" },
         handler: async (payment: RazorpayPayment) => {
           try {
             settle(await api.billing.verify(payment));
-            toast.success(
-              `You're on ${title(checkout.plan)} now. The bear approves.`,
-            );
+            toast.success(`You're on the ${title(checkout.plan)} plan`);
           } catch (err) {
             // The webhook still applies the payment; refresh shortly after.
             toast.error(errorMessage(err));
@@ -142,12 +146,6 @@ function BillingPage() {
   };
 
   const cancel = async () => {
-    if (
-      !window.confirm(
-        "Stop renewing? Your plan stays until the end of the period you paid for.",
-      )
-    )
-      return;
     setBusy("cancel");
     try {
       settle(await api.billing.cancel());
@@ -160,125 +158,210 @@ function BillingPage() {
   };
 
   const b = billing.data;
+  const u = usage.data;
   const paid =
     b?.subscription_status === "active" ||
     b?.subscription_status === "authenticated";
+  const date = (iso: string) =>
+    new Date(iso).toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
+  const pct = u?.documents_limit
+    ? Math.min(100, (u.documents_used / u.documents_limit) * 100)
+    : 0;
 
   return (
     <>
       <PageHeader
         title="Billing"
-        subtitle="Plans set how many documents your account can send each month. Payments are handled by Razorpay."
+        subtitle="Your plan sets how many invoices the account can process each month. Payments go through Razorpay."
       />
 
       {billing.isLoading && (
-        <GlassCard className="grid place-items-center py-16">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </GlassCard>
+        <div className="h-40 animate-pulse rounded-[10px] bg-sheet" />
       )}
       {billing.isError && (
-        <GlassCard className="py-10 text-center text-muted-foreground">
+        <p className="rounded-[10px] border border-stamp/30 bg-stamp-wash px-6 py-5 text-sm text-stamp">
           {errorMessage(billing.error)}
-        </GlassCard>
+        </p>
       )}
 
       {b && (
-        <div className="flex flex-col gap-6">
-          <GlassCard className="flex flex-wrap items-center gap-6">
-            <Bear
-              pose={paid ? "done" : "read"}
-              bubble="none"
-              glow={paid}
-              className="w-24 shrink-0"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-muted-foreground">Current plan</p>
-              <p className="font-display text-3xl font-semibold">
+        <div className="space-y-10">
+          <section className="sheet grid rounded-[10px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:divide-x md:divide-rule">
+            <div className="p-6">
+              <p className="text-[13px] text-pencil">Current plan</p>
+              <p className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.015em]">
                 {title(b.plan)}
               </p>
-              {b.subscription_status && (
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {STATUS[b.subscription_status] ?? b.subscription_status}
-                  {b.renews_at &&
-                    (b.subscription_status === "cancelling"
-                      ? ` · until ${new Date(b.renews_at).toLocaleDateString("en-IN")}`
-                      : paid
-                        ? ` · renews ${new Date(b.renews_at).toLocaleDateString("en-IN")}`
-                        : "")}
-                </p>
+              <p className="mt-1.5 text-[13px] text-pencil">
+                {b.subscription_status
+                  ? `${STATUS[b.subscription_status] ?? b.subscription_status}${
+                      b.renews_at
+                        ? b.subscription_status === "cancelling"
+                          ? `, until ${date(b.renews_at)}`
+                          : paid
+                            ? `, renews ${date(b.renews_at)}`
+                            : ""
+                        : ""
+                    }`
+                  : "No subscription. The free plan doesn't renew or charge."}
+              </p>
+              {isAdmin && paid && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="mt-5"
+                      disabled={busy !== null}
+                    >
+                      {busy === "cancel" && (
+                        <Loader2 className="animate-spin" />
+                      )}
+                      Stop renewal
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>
+                        Stop renewing the {title(b.plan)} plan?
+                      </AlertDialogTitle>
+                      <AlertDialogDescription>
+                        You keep the plan until the end of the period you've
+                        paid for
+                        {b.renews_at ? ` (${date(b.renews_at)})` : ""}. After
+                        that the account moves to the free plan.
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>Keep renewing</AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={cancel}
+                        className={buttonClass("danger")}
+                      >
+                        Stop renewal
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               )}
             </div>
-            {isAdmin && paid && (
-              <GhostButton onClick={cancel} disabled={busy !== null}>
-                {busy === "cancel" && (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+            <div className="border-t border-rule p-6 md:border-t-0">
+              <p className="text-[13px] text-pencil">
+                This month
+                {u
+                  ? `, ${new Date(u.period_start).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} to ${new Date(u.period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
+                  : ""}
+              </p>
+              <p className="tabular mt-1 text-[28px] font-semibold leading-tight tracking-[-0.015em]">
+                {u ? u.documents_used.toLocaleString("en-IN") : "–"}
+                {u?.documents_limit != null && (
+                  <span className="text-[17px] font-normal text-pencil">
+                    {" "}
+                    of {u.documents_limit.toLocaleString("en-IN")} invoices
+                  </span>
                 )}
-                Stop renewal
-              </GhostButton>
-            )}
-          </GlassCard>
-
-          {!b.enabled && (
-            <GlassCard className="text-sm text-muted-foreground">
-              Online payments are not set up on this server yet. Contact us to
-              change your plan.
-            </GlassCard>
-          )}
-          {b.enabled && me && !isAdmin && (
-            <GlassCard className="text-sm text-muted-foreground">
-              Only the owner or an admin of {me.account.name} can change the
-              plan.
-            </GlassCard>
-          )}
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {b.plans.map((p) => {
-              const current = p.name === b.plan;
-              return (
-                <GlassCard
-                  key={p.name}
-                  className={cn(
-                    "flex flex-col gap-4",
-                    current && "border-gold/50 bg-gold/[0.05]",
-                  )}
-                >
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold">{title(p.name)}</h2>
-                    {current && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-3 py-1 text-xs font-semibold text-gold">
-                        <Check className="h-3 w-3" /> Current
-                      </span>
-                    )}
+              </p>
+              {u && (
+                <>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-rule">
+                    <div
+                      className={cn(
+                        "h-full rounded-full bg-plum",
+                        pct > 90 && "bg-stamp",
+                      )}
+                      style={{ width: `${u.documents_limit ? pct : 100}%` }}
+                    />
                   </div>
-                  <p className="text-muted-foreground">
-                    {docs(p.monthly_documents)}
+                  <p className="mt-2 text-[13px] text-pencil">
+                    {u.documents_remaining === null
+                      ? "No monthly limit."
+                      : `${u.documents_remaining.toLocaleString("en-IN")} left. ${u.pages_used.toLocaleString("en-IN")} pages read so far.`}
                   </p>
-                  <div className="mt-auto">
-                    {p.purchasable && !current && isAdmin && b.enabled && (
-                      <GradientButton
-                        className="w-full"
-                        onClick={() => upgrade(p.name)}
-                        disabled={busy !== null}
-                      >
-                        {busy === p.name ? (
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                        ) : (
-                          <Sparkles className="h-4 w-4" />
-                        )}
-                        Choose {title(p.name)}
-                      </GradientButton>
-                    )}
-                  </div>
-                </GlassCard>
-              );
-            })}
-          </div>
+                </>
+              )}
+            </div>
+          </section>
 
-          <p className="flex items-center gap-2 text-xs text-muted-foreground">
-            <CreditCard className="h-3.5 w-3.5" /> Cards, UPI AutoPay and
-            netbanking mandates through Razorpay. Bear Docs never sees your card
-            details.
-          </p>
+          <section>
+            <h2 className="text-[15px] font-semibold">Plans</h2>
+            {!b.enabled ? (
+              <p className="mt-1 text-[13px] text-pencil">
+                Online payments aren't set up on this server yet. Write to us to
+                change your plan.
+              </p>
+            ) : (
+              me &&
+              !isAdmin && (
+                <p className="mt-1 text-[13px] text-pencil">
+                  Only the owner or an admin of {me.account.name} can change the
+                  plan.
+                </p>
+              )
+            )}
+            <div className="sheet mt-4 grid divide-y divide-rule overflow-hidden rounded-[10px] md:grid-cols-3 md:divide-x md:divide-y-0">
+              {b.plans.map((p) => {
+                const current = p.name === b.plan;
+                return (
+                  <div
+                    key={p.name}
+                    className={cn(
+                      "relative flex flex-col p-6",
+                      current && "bg-plum-wash/40",
+                    )}
+                  >
+                    {current && (
+                      <span
+                        className="absolute inset-x-0 top-0 h-[3px] bg-plum"
+                        aria-hidden
+                      />
+                    )}
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="text-[17px] font-semibold">
+                        {title(p.name)}
+                      </h3>
+                      {current && (
+                        <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-plum-deep">
+                          <Check className="h-3.5 w-3.5" /> Your plan
+                        </span>
+                      )}
+                    </div>
+                    <p className="tabular mt-3 text-[24px] font-semibold tracking-[-0.01em]">
+                      {p.monthly_documents === null
+                        ? "Unlimited"
+                        : p.monthly_documents.toLocaleString("en-IN")}
+                    </p>
+                    <p className="text-[13px] text-pencil">invoices a month</p>
+                    <div className="mt-6 pt-1">
+                      {p.purchasable && !current && isAdmin && b.enabled ? (
+                        <Button
+                          variant={current ? "secondary" : "primary"}
+                          className="w-full"
+                          onClick={() => upgrade(p.name)}
+                          disabled={busy !== null}
+                        >
+                          {busy === p.name && (
+                            <Loader2 className="animate-spin" />
+                          )}
+                          Switch to {title(p.name)}
+                        </Button>
+                      ) : (
+                        <span className="block h-10" aria-hidden />
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-4 flex items-center gap-2 text-[12.5px] text-pencil">
+              <CreditCard className="h-3.5 w-3.5" /> Cards, UPI AutoPay and
+              netbanking mandates through Razorpay. Your card details never
+              reach Bear Docs.
+            </p>
+          </section>
         </div>
       )}
     </>

@@ -41,11 +41,7 @@ function NotFoundComponent() {
             </Link>
           </div>
         </div>
-        <Bear
-          pose="review"
-          bubble="none"
-          className="mx-auto w-48 md:w-full"
-        />
+        <Bear pose="review" bubble="none" className="mx-auto w-48 md:w-full" />
       </div>
     </div>
   );
@@ -61,12 +57,7 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   return (
     <div className="flex min-h-screen items-center justify-center px-6">
       <div className="sheet w-full max-w-md rounded-lg p-8">
-        <Bear
-          pose="read"
-          bubble="none"
-          quips={false}
-          className="mb-6 w-24"
-        />
+        <Bear pose="read" bubble="none" quips={false} className="mb-6 w-24" />
         <h1 className="text-2xl font-semibold">This page didn't load</h1>
         <p className="mt-2 text-[15px] text-pencil">
           Something failed on our side while drawing the page. Try again; if it

@@ -23,7 +23,7 @@ export function InvoiceTable({
   return (
     <table className="w-full table-fixed text-[14px]">
       <colgroup>
-        <col className="w-[46%] sm:w-[32%] lg:w-[26%]" />
+        <col className="sm:w-[32%] lg:w-[26%]" />
         <col className="hidden md:table-column" />
         <col className="hidden w-[9.5rem] sm:table-column" />
         <col className="w-[8.5rem]" />
@@ -32,10 +32,16 @@ export function InvoiceTable({
       <thead>
         <tr className="border-b border-rule text-left text-[12px] text-pencil">
           <th className="px-6 py-2.5 font-medium">Invoice</th>
-          <th className="hidden px-3 py-2.5 font-medium md:table-cell">Supplier</th>
-          <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Total</th>
+          <th className="hidden px-3 py-2.5 font-medium md:table-cell">
+            Supplier
+          </th>
+          <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">
+            Total
+          </th>
           <th className="px-3 py-2.5 font-medium">Status</th>
-          <th className="hidden px-6 py-2.5 text-right font-medium lg:table-cell">Added</th>
+          <th className="hidden px-6 py-2.5 text-right font-medium lg:table-cell">
+            Added
+          </th>
         </tr>
       </thead>
       <tbody className="divide-y divide-rule">
@@ -48,7 +54,10 @@ export function InvoiceTable({
               ? e.file.filename
               : null;
           return (
-            <tr key={e.id} className="relative transition-colors hover:bg-ledger/70">
+            <tr
+              key={e.id}
+              className="relative transition-colors hover:bg-ledger/70"
+            >
               <td className="max-w-0 px-6 py-3">
                 <Link
                   to="/documents/$id"
@@ -57,7 +66,11 @@ export function InvoiceTable({
                 >
                   {number ?? e.file.filename}
                 </Link>
-                {sub && <span className="block truncate text-xs text-pencil">{sub}</span>}
+                {sub && (
+                  <span className="block truncate text-xs text-pencil">
+                    {sub}
+                  </span>
+                )}
               </td>
               <td className="hidden max-w-0 truncate px-3 py-3 text-pencil md:table-cell">
                 {supplierOf(e.result?.fields) ?? "—"}
@@ -71,7 +84,10 @@ export function InvoiceTable({
                     Check values
                   </span>
                 ) : (
-                  <StatusBadge status={e.status} reviewed={e.result?.reviewed} />
+                  <StatusBadge
+                    status={e.status}
+                    reviewed={e.result?.reviewed}
+                  />
                 )}
               </td>
               <td className="hidden whitespace-nowrap px-6 py-3 text-right text-[13px] text-pencil lg:table-cell">

@@ -149,8 +149,22 @@ export function LogoMark({ className }: { className?: string }) {
       aria-hidden
       fill="none"
     >
-      <rect x="6" y="12" width="20" height="18" rx="2" fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
-      <path d="M10 21.5h12M10 25.5h8" stroke="var(--plum)" strokeWidth="1.6" strokeLinecap="round" />
+      <rect
+        x="6"
+        y="12"
+        width="20"
+        height="18"
+        rx="2"
+        fill="#fff"
+        stroke="var(--ink)"
+        strokeWidth="1.5"
+      />
+      <path
+        d="M10 21.5h12M10 25.5h8"
+        stroke="var(--plum)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
       <circle cx="9" cy="6.5" r="3.4" fill="var(--plum)" />
       <circle cx="23" cy="6.5" r="3.4" fill="var(--plum)" />
       <ellipse cx="16" cy="10.5" rx="8.6" ry="7" fill="var(--plum)" />
@@ -319,49 +333,38 @@ export function Meta({
   );
 }
 
-// -- legacy names (removed once every page uses the components above) --------------
-
-/** @deprecated use Panel */
-export function GlassCard({
-  className,
-  children,
+/** Shown to members on pages only owners and admins can use. */
+export function NotAllowed({
+  what,
+  account,
 }: {
-  className?: string | undefined;
-  children: ReactNode;
-  lift?: boolean;
+  what: string;
+  account: string;
 }) {
-  return <Panel className={className}>{children}</Panel>;
-}
-
-/** @deprecated use Button */
-export function GradientButton({
-  className,
-  ...p
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <Button {...p} className={className} />;
-}
-
-/** @deprecated use Button variant="secondary" */
-export function GhostButton({
-  className,
-  ...p
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <Button variant="secondary" {...p} className={className} />;
-}
-
-/** @deprecated content no longer fades in on scroll */
-export function Reveal({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string | undefined;
-  delay?: number;
-}) {
-  return <div className={className}>{children}</div>;
-}
-
-/** @deprecated section labels were removed */
-export function Eyebrow(_: { children: ReactNode; className?: string }) {
-  return null;
+  return (
+    <div className="sheet flex max-w-xl items-start gap-4 rounded-[10px] p-6">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ledger text-pencil">
+        <svg
+          viewBox="0 0 24 24"
+          className="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.75"
+          aria-hidden
+        >
+          <rect x="5" y="11" width="14" height="9" rx="1.5" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+        </svg>
+      </span>
+      <div>
+        <p className="text-[15px] font-semibold">
+          Only owners and admins can {what}
+        </p>
+        <p className="mt-1 text-[14px] text-pencil">
+          Ask the owner or an admin of {account} to do this for you, or to
+          change your role.
+        </p>
+      </div>
+    </div>
+  );
 }
