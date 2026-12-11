@@ -153,7 +153,7 @@
 
 /* The faint blue ruling of a ledger page. */
 @utility ruled {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, rgb(120 145 180 / 16%) 31px 32px);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 31px, var(--rule-tint, rgb(120 145 180 / 14%)) 31px 32px);
 }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
