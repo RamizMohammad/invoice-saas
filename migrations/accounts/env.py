@@ -3,4 +3,4 @@
 from src.app.accounts.tables import metadata
 from src.app.core.db import database_settings, run_migrations
 
-run_migrations(metadata, database_settings("accounts"))
+run_migrations(metadata, database_settings(search_path="accounts"))

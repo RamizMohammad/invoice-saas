@@ -76,6 +76,13 @@ def json_dumps(value: Any) -> str:
     return json.dumps(value, default=_json_default)
 
 
+def _connect_args(settings: DatabaseSettings) -> dict[str, Any]:
+    args: dict[str, Any] = {"timeout": settings.connect_timeout_seconds}
+    if settings.search_path:
+        args["server_settings"] = {"search_path": settings.search_path}
+    return args
+
+
 def build_engine(settings: DatabaseSettings, *, database: str | None = None, **kwargs: Any) -> AsyncEngine:
     return create_async_engine(
         settings.engine_url(database=database),
@@ -83,7 +90,7 @@ def build_engine(settings: DatabaseSettings, *, database: str | None = None, **k
         max_overflow=settings.max_overflow,
         pool_timeout=settings.pool_timeout_seconds,
         pool_pre_ping=True,
-        connect_args={"timeout": settings.connect_timeout_seconds},
+        connect_args=_connect_args(settings),
         json_serializer=json_dumps,
         **kwargs,
     )
@@ -186,8 +193,8 @@ def only(fields: Mapping[str, Any], allowed: set[str]) -> dict[str, Any]:
 # ---- migrations ----------------------------------------------------------------
 
 
-def database_settings(database_name: str | None = None) -> DatabaseSettings:
-    """DATABASE__* only; `database_name` replaces the database in the URL."""
+def database_settings(**overrides: Any) -> DatabaseSettings:
+    """DATABASE__* only, e.g. database_settings(search_path="accounts")."""
 
     class _Only(BaseSettings):
         model_config = SettingsConfigDict(
@@ -195,25 +202,33 @@ def database_settings(database_name: str | None = None) -> DatabaseSettings:
         )
         database: DatabaseSettings = Field(default_factory=DatabaseSettings)
 
-    return _Only().database.model_copy(update={"database_name": database_name})
+    return _Only().database.model_copy(update=overrides)
 
 
 def run_migrations(metadata: MetaData, settings: DatabaseSettings) -> None:
     url: str = context.config.attributes.get("url") or settings.engine_url().render_as_string(hide_password=False)
+    schema = settings.search_path
+    # Each app keeps its alembic_version in its own schema (public for the extraction service).
+    options: dict[str, Any] = {"target_metadata": metadata, "compare_type": True, "version_table_schema": schema}
 
     if context.is_offline_mode():
-        context.configure(url=url, target_metadata=metadata, literal_binds=True, compare_type=True)
+        context.configure(url=url, literal_binds=True, **options)
         with context.begin_transaction():
             context.run_migrations()
         return
 
     def _run(connection: Connection) -> None:
-        context.configure(connection=connection, target_metadata=metadata, compare_type=True)
+        if schema:
+            quoted = '"' + schema.replace('"', '""') + '"'
+            connection.execute(text(f"CREATE SCHEMA IF NOT EXISTS {quoted}"))
+            connection.commit()
+            connection.dialect.default_schema_name = schema
+        context.configure(connection=connection, **options)
         with context.begin_transaction():
             context.run_migrations()
 
     async def _online() -> None:
-        engine = create_async_engine(url, poolclass=NullPool)
+        engine = create_async_engine(url, poolclass=NullPool, connect_args=_connect_args(settings))
         async with engine.connect() as connection:
             await connection.run_sync(_run)
         await engine.dispose()

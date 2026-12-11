@@ -136,7 +136,7 @@ Everything is read from environment variables (or `.env`; copy `.env.example`). 
 
 | What | Extraction service | Accounts app |
 | --- | --- | --- |
-| Postgres | `DATABASE__URL` (`postgresql://user:pass@host:5432/extraction?sslmode=require`) | the same `DATABASE__URL`; its own `accounts` database on that server |
+| Postgres | `DATABASE__URL` (`postgresql://user:pass@host:5432/extraction?sslmode=require`) | the same `DATABASE__URL`; its tables in the `accounts` schema of that database |
 | Redis | `REDIS__URL` (`redis://user:pass@host:6379/0`, `rediss://` for TLS) | the same `REDIS__URL` |
 | File storage (PixelVault) | `STORAGE__PIXELVAULT_URL` | Needs `SECURITY__ENCRYPTION_KEYS` outside development; see [Storage](#storage) |
 | API access | `API__KEY` | `ACCOUNTS_AUTH__JWT_SECRET` |
@@ -174,7 +174,7 @@ The stack has these services:
 - `app` serves the accounts app, the customer API and the documents API on :8001, and runs the job worker.
 - `extraction` picks the engine and extracts; reachable only by `app` on the compose network.
 - `lightocr` reads text off pages (`services/lightocr`); reachable only by `extraction`.
-- `migrate` creates the `extraction` and `accounts` databases if they don't exist, applies both databases' migrations and exits.
+- The `app` container creates the database in `DATABASE__URL` only if it doesn't exist, then applies both apps' migrations (extraction tables in `public`, accounts tables in the `accounts` schema) before starting.
 
 Postgres, Redis and [PixelVault](https://github.com/RamizMohammad/PixelVault) are not in Compose: the stack uses your existing servers, with their addresses and credentials in `.env` (`DATABASE__URL` and `REDIS__URL`, shared by both apps, and `STORAGE__PIXELVAULT_URL`). Inside the containers:
 
@@ -274,7 +274,7 @@ src/
       billing.py         Razorpay plans, checkout and webhooks
       usage.py           monthly document limits
       my_documents.py    an account's own documents (checks ownership, then asks documents/)
-      tables.py          accounts database: every table and its queries
+      tables.py          accounts schema: every table and its queries
       settings.py        settings of the customer side (ACCOUNTS_*)
       models.py          request and response bodies
     documents/           each uploaded invoice, start to finish (reading it is extraction's job)
@@ -310,7 +310,7 @@ src/
     logs.py              logging setup; context.py (request id), errors.py (one JSON error envelope),
                          crypto.py (AES-GCM at rest), redaction.py (PII in logs), health.py, memory.py
 migrations/extraction/  Alembic history of the extraction database
-migrations/accounts/    Alembic history of the accounts database (alembic.ini has both)
+migrations/accounts/    Alembic history of the accounts schema (alembic.ini has both)
 services/lightocr/     the vendored light-ocr server (OCR only)
 frontend/              Bear Docs web panel (TanStack Start, React, Tailwind)
 scripts/loadtest.py    load test through the /v1 API
@@ -331,7 +331,7 @@ tests/unit/, tests/integration/
 
 ## Accounts app
 
-The customer side of the app container (accounts, members, keys, usage, billing in `src/app/`) has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_AUTH__JWT_SECRET`), its own `accounts` database on the shared Postgres server (`DATABASE__URL`), the shared Redis (`REDIS__URL`) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app/main.py`) or over the network when run on its own (`uvicorn src.app.accounts.api:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
+The customer side of the app container (accounts, members, keys, usage, billing in `src/app/`) has its own settings (prefixed `ACCOUNTS_`, e.g. `ACCOUNTS_AUTH__JWT_SECRET`), its own `accounts` schema in the shared Postgres database (`DATABASE__URL`), the shared Redis (`REDIS__URL`) and never imports the extraction code. It reaches the documents API through an HTTP client, in memory inside the app container (`src/app/main.py`) or over the network when run on its own (`uvicorn src.app.accounts.api:app`, `ACCOUNTS_EXTRACTION__URL`). Docs are at `/docs`.
 
 | Method | Path | Who |
 | --- | --- | --- |
@@ -361,7 +361,7 @@ The customer side of the app container (accounts, members, keys, usage, billing 
 - **Signup, login and refresh** are limited per IP (`ACCOUNTS_RATE_LIMIT__AUTH_REQUESTS_PER_MINUTE`, default 20).
 - **Outside development** it refuses to start without `ACCOUNTS_AUTH__JWT_SECRET`, `ACCOUNTS_AUTH__API_KEY_PEPPER` (both 32+ random characters) and `ACCOUNTS_EXTRACTION__API_KEY`.
 
-**Who owns which extraction.** The accounts database has an `extractions` table with one row per upload: the extraction id, the account, who uploaded it, the doc type, the filename and the file's hash. Every `/api/extractions` call checks that row first, and only then forwards to the extraction service. Responses are the extraction service's, plus `uploaded_by`.
+**Who owns which extraction.** The accounts schema has an `extractions` table with one row per upload: the extraction id, the account, who uploaded it, the doc type, the filename and the file's hash. Every `/api/extractions` call checks that row first, and only then forwards to the extraction service. Responses are the extraction service's, plus `uploaded_by`.
 
 - **Another account's extraction answers 404**, exactly like an id that does not exist, so ids cannot be probed.
 - **Duplicates are per account.** The same file twice in one account returns the existing extraction (200); if that one failed, it is replaced by a fresh one. Two accounts uploading the same file each get their own, because the accounts app uploads with `dedupe=false`, so one account's corrections or delete never reach another's.
