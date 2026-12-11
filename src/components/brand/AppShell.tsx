@@ -244,7 +244,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
 
       <main className="relative z-10 px-5 py-8 md:px-10 lg:ml-64 lg:py-12">
-        <div className="mx-auto max-w-6xl animate-rise">
+        <div className="w-full animate-rise">
           {ready ? children : null}
         </div>
       </main>

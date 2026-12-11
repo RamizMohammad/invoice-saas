@@ -191,7 +191,7 @@ function Hero() {
         <div className="animate-aurora absolute -top-40 right-[-10%] h-[38rem] w-[38rem] rounded-full bg-primary/30 blur-[120px]" />
         <div className="animate-aurora absolute top-40 left-[-15%] h-[30rem] w-[30rem] rounded-full bg-plum/40 blur-[120px] [animation-delay:-9s]" />
       </div>
-      <div className="relative mx-auto grid max-w-7xl items-center gap-14 px-6 lg:grid-cols-[1.05fr_1fr]">
+      <div className="relative grid w-full items-center gap-14 px-6 lg:px-12 lg:grid-cols-[1.05fr_1fr]">
         <div className="animate-rise">
           <Eyebrow>For CAs, startups and small finance teams</Eyebrow>
           <h1 className="font-display text-5xl font-semibold leading-[1.02] tracking-tight md:text-7xl">
@@ -380,7 +380,7 @@ function DayWithTheBear() {
   const current = STEPS[active] ?? STEPS[0]!;
 
   return (
-    <section id="how-it-works" className="mx-auto max-w-7xl px-6 py-28">
+    <section id="how-it-works" className="w-full px-6 lg:px-12 py-28">
       <Reveal className="mx-auto max-w-2xl text-center">
         <Eyebrow>How it works</Eyebrow>
         <h2 className="font-display text-4xl font-semibold md:text-5xl">
@@ -508,7 +508,7 @@ const FEATURES = [
 
 function Features() {
   return (
-    <section id="features" className="mx-auto max-w-7xl px-6 py-24">
+    <section id="features" className="w-full px-6 lg:px-12 py-24">
       <Reveal className="max-w-2xl">
         <Eyebrow>What he knows</Eyebrow>
         <h2 className="font-display text-4xl font-semibold md:text-5xl">
@@ -591,7 +591,7 @@ const RESPONSE = `{
 function Developers() {
   const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
   return (
-    <section id="developers" className="relative mx-auto max-w-7xl px-6 py-24">
+    <section id="developers" className="relative w-full px-6 lg:px-12 py-24">
       <div className="grid items-start gap-12 lg:grid-cols-[1fr_1.2fr]">
         <Reveal>
           <Eyebrow>For developers</Eyebrow>
@@ -679,7 +679,7 @@ const PLANS = [
 
 function Plans() {
   return (
-    <section id="pricing" className="mx-auto max-w-7xl px-6 py-24">
+    <section id="pricing" className="w-full px-6 lg:px-12 py-24">
       <Reveal className="mx-auto max-w-2xl text-center">
         <Eyebrow>Plans</Eyebrow>
         <h2 className="font-display text-4xl font-semibold md:text-5xl">
@@ -770,7 +770,7 @@ function Faq() {
   return (
     <section
       id="faq"
-      className="mx-auto grid max-w-7xl gap-12 px-6 py-24 md:grid-cols-[1fr_1.4fr]"
+      className="grid w-full gap-12 px-6 lg:px-12 py-24 md:grid-cols-[1fr_1.4fr]"
     >
       <Reveal>
         <Eyebrow>Questions</Eyebrow>
@@ -811,7 +811,7 @@ function Faq() {
 function Closing() {
   const [party, setParty] = useState(0);
   return (
-    <section className="mx-auto max-w-7xl px-6 pb-24">
+    <section className="w-full px-6 lg:px-12 pb-24">
       <div
         className="glass-strong relative overflow-hidden rounded-[2.5rem] px-8 py-16 md:px-16"
         onMouseEnter={() => setParty((p) => p + 1)}
@@ -872,7 +872,7 @@ function Nav() {
         scrolled && "border-b hairline bg-background/70 backdrop-blur-xl",
       )}
     >
-      <nav className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+      <nav className="flex w-full items-center justify-between px-6 lg:px-12 py-4">
         <Link to="/">
           <Logo />
         </Link>
@@ -922,7 +922,7 @@ function Nav() {
 function Footer() {
   return (
     <footer className="border-t hairline">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-6 py-10 text-sm text-muted-foreground">
+      <div className="flex w-full flex-wrap items-center justify-between gap-6 px-6 lg:px-12 py-10 text-sm text-muted-foreground">
         <Logo />
         <p className="flex items-center gap-2">
           <Building2 className="h-4 w-4" /> OCR by light-ocr (Apache-2.0)
