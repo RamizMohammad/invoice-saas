@@ -1,0 +1,40 @@
+
+name: Sync to Bear-Docs/invoice-saas
+
+on:
+  push:
+    branches:
+      - beardocs-fe
+  workflow_dispatch:
+
+concurrency:
+  group: sync-bear-docs
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'RamizMohammad/invoice-saas'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Configure SSH
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan github.com >> ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Load deploy key
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.BEAR_DOCS_DEPLOY_KEY }}
+
+      - name: Sync beardocs-fe to target main
+        run: |
+          git remote add target git@github.com:Bear-Docs/invoice-saas.git
+          git push target HEAD:refs/heads/main
