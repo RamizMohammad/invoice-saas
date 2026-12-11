@@ -5,36 +5,69 @@ on:
   push:
     branches:
       - beardocs-fe
+
   workflow_dispatch:
 
+# Prevent concurrent sync operations.
 concurrency:
   group: sync-bear-docs
   cancel-in-progress: false
 
 jobs:
   sync:
+    name: Mirror beardocs-fe to Bear-Docs/main
+
+    # Only run in the intended source repository.
     if: github.repository == 'RamizMohammad/invoice-saas'
+
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Checkout source branch with complete Git history.
       - name: Checkout source repository
         uses: actions/checkout@v4
         with:
+          ref: beardocs-fe
           fetch-depth: 0
           persist-credentials: false
 
+      # 2. Configure SSH host verification.
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
+      # 3. Load dedicated SSH deploy key.
       - name: Load deploy key
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.BEAR_DOCS_DEPLOY_KEY }}
 
-      - name: Sync beardocs-fe to target main
+      # 4. Verify SSH authentication.
+      - name: Verify target access
+        run: |
+          ssh -T git@github.com || true
+
+      # 5. Force-sync source branch to target main.
+      - name: Sync to Bear-Docs main
         run: |
           git remote add target git@github.com:Bear-Docs/invoice-saas.git
-          git push target HEAD:refs/heads/main
+
+          git push --force target \
+            refs/heads/beardocs-fe:refs/heads/main
+
+      # 6. Display successful synchronization details.
+      - name: Sync summary
+        run: |
+          echo "======================================"
+          echo "       REPOSITORY SYNC SUCCESS"
+          echo "======================================"
+          echo "Source: RamizMohammad/invoice-saas"
+          echo "Branch: beardocs-fe"
+          echo ""
+          echo "Target: Bear-Docs/invoice-saas"
+          echo "Branch: main"
+          echo ""
+          echo "Commit: $(git rev-parse HEAD)"
+          echo "======================================"
