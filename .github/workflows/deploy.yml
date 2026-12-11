@@ -33,14 +33,25 @@ jobs:
 
           APP_DIR=${{ secrets.VPS_APP_DIR }}
           SERVICE=app
-          BRANCH=main
+          BRANCH=${{ github.ref_name }}
+          REPO_URL=git@github.com:${{ github.repository }}.git
           BACKUP_BRANCH=backup
           LAST_STATUS=unknown
           BUILD_FAILED=0
 
           mark() { echo "@@$1=$2"; }
 
-          cd "$APP_DIR" || { mark stage "app dir missing"; exit 1; }
+          mkdir -p "$APP_DIR" && cd "$APP_DIR" || { mark stage "app dir missing"; exit 1; }
+
+          # ---------- 0. First deploy: make APP_DIR a clone (keeps .env and other untracked files) ----------
+          if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            echo "===> $APP_DIR is not a git repository, setting it up from $REPO_URL"
+            { git init -q \
+              && git remote add origin "$REPO_URL" \
+              && git fetch origin "$BRANCH" \
+              && git checkout -f -B "$BRANCH" "origin/$BRANCH"; } \
+              || { mark stage "git setup (can the VPS reach $REPO_URL? add its SSH key as a GitHub deploy key with write access)"; exit 1; }
+          fi
 
           # ---------- helpers ----------
           wait_healthy() {
@@ -113,7 +124,7 @@ jobs:
             exit 1
           fi
 
-          # ---------- 2. Pull main ----------
+          # ---------- 2. Pull the pushed branch ----------
           echo "===> Pulling latest $BRANCH"
           { git fetch origin "$BRANCH" && git reset --hard "origin/$BRANCH"; } || { mark stage "git pull"; exit 1; }
           NEW_SHA=$(git rev-parse HEAD)
@@ -236,7 +247,7 @@ jobs:
           MSG="$HEAD
           $LINE
           📁 <b>Project:</b> Bear Docs API
-          🌿 <b>Branch:</b> <code>main</code>
+          🌿 <b>Branch:</b> <code>${{ github.ref_name }}</code>
           📝 <b>Commit:</b> <a href=\"$REPO_URL/commit/$SHA\">$SHORT</a>
           💬 <b>Message:</b> $TITLE
           👤 <b>Author:</b> $(printf '%s' "$AUTHOR" | esc)
