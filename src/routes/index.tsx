@@ -332,7 +332,7 @@ function WorksWith() {
   );
 }
 
-// -- a day with the bear (sticky pose follows the step in view) ---------------------
+// -- a day with the bear (plays on its own loop, independent of scroll) -------------
 
 const STEPS: { pose: Pose; title: string; body: string; say: string }[] = [
   {
@@ -361,26 +361,49 @@ const STEPS: { pose: Pose; title: string; body: string; say: string }[] = [
   },
 ];
 
+/** How long each step plays before the bear moves on to the next. */
+const STEP_MS = 4200;
+
+/**
+ * Plays the four steps on a loop, like a short clip, whatever the scroll does.
+ * It runs while the section is on screen, pauses while the pointer rests on the
+ * step cards, and a card click jumps to that step.
+ */
 function DayWithTheBear() {
   const [active, setActive] = useState(0);
-  const refs = useRef<(HTMLDivElement | null)[]>([]);
+  const [onScreen, setOnScreen] = useState(false);
+  const [hovering, setHovering] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const playing = onScreen && !hovering;
+
   useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
     const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting)
-            setActive(Number((e.target as HTMLElement).dataset["step"]));
-        }
-      },
-      { rootMargin: "-45% 0px -45% 0px" },
+      ([e]) => setOnScreen(Boolean(e?.isIntersecting)),
+      { threshold: 0.25 },
     );
-    for (const el of refs.current) if (el) io.observe(el);
+    io.observe(el);
     return () => io.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!playing) return;
+    const id = window.setTimeout(
+      () => setActive((i) => (i + 1) % STEPS.length),
+      STEP_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [active, playing]);
+
   const current = STEPS[active] ?? STEPS[0]!;
 
   return (
-    <section id="how-it-works" className="w-full px-6 lg:px-12 py-28">
+    <section
+      ref={sectionRef}
+      id="how-it-works"
+      className="w-full px-6 lg:px-12 py-28"
+    >
       <Reveal className="mx-auto max-w-2xl text-center">
         <Eyebrow>How it works</Eyebrow>
         <h2 className="font-display text-4xl font-semibold md:text-5xl">
@@ -390,42 +413,60 @@ function DayWithTheBear() {
           Four steps. He does three of them.
         </p>
       </Reveal>
-      <div className="mt-16 grid gap-10 md:grid-cols-[minmax(0,22rem)_1fr]">
+      <div className="mt-16 grid items-center gap-10 md:grid-cols-[minmax(0,22rem)_1fr]">
         <div className="hidden md:block">
-          <div className="sticky top-28">
-            <Bear
-              key={current.pose}
-              pose={current.pose}
-              say={current.say}
-              bubble="right"
-              className="w-64"
-            />
-            <div className="mt-6 flex gap-2 pl-6">
-              {STEPS.map((s, i) => (
-                <span
-                  key={s.title}
-                  className={cn(
-                    "h-1.5 rounded-full bg-white/15 transition-all duration-500",
-                    i === active ? "w-10 bg-gold" : "w-4",
-                  )}
-                />
-              ))}
-            </div>
+          <Bear
+            morph
+            pose={current.pose}
+            say={current.say}
+            bubble="right"
+            className="w-64"
+          />
+          <div className="mt-6 flex gap-2 pl-6">
+            {STEPS.map((s, i) => (
+              <button
+                key={s.title}
+                type="button"
+                aria-label={`Step ${i + 1}: ${s.title}`}
+                onClick={() => setActive(i)}
+                className={cn(
+                  "relative h-1.5 overflow-hidden rounded-full bg-white/15 transition-all duration-500",
+                  i === active ? "w-10" : "w-4",
+                  i < active && "bg-gold/60",
+                )}
+              >
+                {i === active && (
+                  <span
+                    key={active}
+                    aria-hidden
+                    className="absolute inset-0 origin-left rounded-full bg-gold"
+                    style={{
+                      animation: `step-fill ${STEP_MS}ms linear forwards`,
+                      animationPlayState: playing ? "running" : "paused",
+                    }}
+                  />
+                )}
+              </button>
+            ))}
           </div>
         </div>
-        <div className="space-y-8 md:py-[18vh]">
+        <div
+          className="space-y-6"
+          onPointerEnter={() => setHovering(true)}
+          onPointerLeave={() => setHovering(false)}
+        >
           {STEPS.map((s, i) => (
             <div
               key={s.title}
-              data-step={i}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
+              onClick={() => setActive(i)}
+              className="cursor-pointer"
             >
               <GlassCard
                 className={cn(
-                  "transition-all duration-500 md:min-h-[14rem]",
-                  i === active ? "md:opacity-100" : "md:opacity-45",
+                  "w-full transition-all duration-700",
+                  i === active
+                    ? "md:scale-[1.01] md:opacity-100"
+                    : "md:opacity-45 md:hover:opacity-70",
                 )}
               >
                 <div className="flex items-start gap-5">

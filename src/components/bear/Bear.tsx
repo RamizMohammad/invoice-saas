@@ -140,6 +140,7 @@ export function Bear({
   glow = true,
   quips = true,
   priority = false,
+  morph = false,
 }: {
   pose?: Pose;
   /** A line, or lines cycled every few seconds. */
@@ -154,6 +155,12 @@ export function Bear({
   glow?: boolean;
   quips?: boolean;
   priority?: boolean;
+  /**
+   * Keep every pose mounted and blend between them, so a pose change reads as the
+   * same bear moving (soft crossfade on a shared baseline plus a small settle)
+   * instead of one picture swapping for another.
+   */
+  morph?: boolean;
 }) {
   const p = POSES[pose];
   const ref = useRef<HTMLDivElement>(null);
@@ -161,6 +168,16 @@ export function Bear({
   const [quip, setQuip] = useState<string | null>(null);
   const [lineIndex, setLineIndex] = useState(0);
   const [burst, setBurst] = useState(pose === "done" ? 1 : 0);
+  const [shifting, setShifting] = useState(false);
+  const firstPose = useRef(true);
+  useEffect(() => {
+    if (!morph) return;
+    if (firstPose.current) {
+      firstPose.current = false;
+      return;
+    }
+    setShifting(true);
+  }, [morph, pose]);
 
   const lines = useMemo(
     () => (say === undefined ? [] : Array.isArray(say) ? say : [say]),
@@ -263,24 +280,55 @@ export function Bear({
         <div
           key={hop}
           className={cn(
-            hop ? "animate-hop" : catching ? "animate-lean" : "animate-breathe",
+            hop
+              ? "animate-hop"
+              : shifting
+                ? "animate-pose-shift"
+                : catching
+                  ? "animate-lean"
+                  : "animate-breathe",
           )}
           onAnimationEnd={(e) => {
             if (e.animationName === "hop") setHop(0);
+            if (e.animationName === "pose-shift") setShifting(false);
           }}
         >
-          <img
-            src={p.src}
-            alt=""
-            width={p.w}
-            height={p.h}
-            loading={priority ? "eager" : "lazy"}
-            draggable={false}
-            className={cn(
-              "relative w-full drop-shadow-[0_30px_40px_oklch(0.1_0.06_285/0.55)] transition-[filter] duration-700",
-              sleepy && "saturate-[.7] brightness-[.85]",
-            )}
-          />
+          {morph ? (
+            // Every pose stacked in one box the size of the tallest, feet on the same
+            // baseline, so only the active one is visible and changes blend.
+            <div className="relative w-full" style={{ aspectRatio: "640 / 860" }}>
+              {(Object.keys(POSES) as Pose[]).map((k) => (
+                <img
+                  key={k}
+                  src={POSES[k].src}
+                  alt=""
+                  width={POSES[k].w}
+                  height={POSES[k].h}
+                  loading="eager"
+                  draggable={false}
+                  className={cn(
+                    "absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_30px_40px_oklch(0.1_0.06_285/0.55)] transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(.4,0,.2,1)]",
+                    k === pose
+                      ? "scale-100 opacity-100 blur-0"
+                      : "pointer-events-none scale-[.97] opacity-0 blur-[3px]",
+                  )}
+                />
+              ))}
+            </div>
+          ) : (
+            <img
+              src={p.src}
+              alt=""
+              width={p.w}
+              height={p.h}
+              loading={priority ? "eager" : "lazy"}
+              draggable={false}
+              className={cn(
+                "relative w-full drop-shadow-[0_30px_40px_oklch(0.1_0.06_285/0.55)] transition-[filter] duration-700",
+                sleepy && "saturate-[.7] brightness-[.85]",
+              )}
+            />
+          )}
 
           {pose === "scan" && (
             <span
