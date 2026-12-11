@@ -25,51 +25,62 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout source branch with complete history.
+      # 1. Checkout source branch.
       - name: Checkout source repository
         uses: actions/checkout@v4
         with:
           ref: beardocs-fe
-          fetch-depth: 0
+          fetch-depth: 1
           persist-credentials: false
 
-      # 2. Configure Bear-Docs Git identity.
+      # 2. Configure Bear-Docs identity.
       - name: Configure Git identity
         run: |
-          git config --global user.name "Bear-Docs"
-          git config --global user.email "beardocs6@gmail.com"
+          git config user.name "Bear-Docs"
+          git config user.email "beardocs6@gmail.com"
 
-      # 3. Configure SSH host verification.
+      # 3. Configure SSH.
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      # 4. Load dedicated SSH deploy key.
+      # 4. Load deploy key.
       - name: Load deploy key
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.BEAR_DOCS_DEPLOY_KEY }}
 
       # 5. Verify SSH authentication.
-      - name: Verify target access
+      - name: Verify SSH authentication
         run: |
           ssh -T git@github.com || true
 
-      # 6. Force-sync source branch to target main.
-      - name: Sync to Bear-Docs main
+      # 6. Create a fresh commit with Bear-Docs identity.
+      - name: Create Bear-Docs snapshot
+        run: |
+          git checkout --orphan sync-branch
+
+          git add -A
+
+          git -c user.name="Bear-Docs" \
+              -c user.email="beardocs6@gmail.com" \
+              commit -m "Sync from RamizMohammad/invoice-saas"
+
+      # 7. Force-sync snapshot to target main.
+      - name: Push to Bear-Docs main
         run: |
           git remote add target git@github.com:Bear-Docs/invoice-saas.git
 
           git push --force target \
-            refs/heads/beardocs-fe:refs/heads/main
+            HEAD:refs/heads/main
 
-      # 7. Display synchronization details.
+      # 8. Sync summary.
       - name: Sync summary
         run: |
           echo "======================================"
-          echo "       REPOSITORY SYNC SUCCESS"
+          echo "       SYNC SUCCESSFUL"
           echo "======================================"
           echo "Source: RamizMohammad/invoice-saas"
           echo "Branch: beardocs-fe"
@@ -77,8 +88,7 @@ jobs:
           echo "Target: Bear-Docs/invoice-saas"
           echo "Branch: main"
           echo ""
-          echo "Git identity: Bear-Docs"
-          echo "Git email: beardocs6@gmail.com"
-          echo ""
+          echo "Author: $(git log -1 --format='%an')"
+          echo "Email:  $(git log -1 --format='%ae')"
           echo "Commit: $(git rev-parse HEAD)"
           echo "======================================"
