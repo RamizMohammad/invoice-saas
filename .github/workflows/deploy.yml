@@ -35,9 +35,10 @@ jobs:
           SERVICE=app
           BRANCH=${{ github.ref_name }}
           REPO_URL=git@github.com:${{ github.repository }}.git
-          BACKUP_BRANCH=backup
+          BACKUP_BRANCH=beardocs-prod{-1}-backup
           LAST_STATUS=unknown
           BUILD_FAILED=0
+          PREFLIGHT_FAILED=0
 
           mark() { echo "@@$1=$2"; }
 
@@ -86,15 +87,39 @@ jobs:
             if [ "${PIPESTATUS[0]}" -ne 0 ]; then
               LAST_STATUS="build failed"; BUILD_FAILED=1; return 1
             fi
+            if [ "${2:-}" = preflight ]; then
+              preflight || return 1
+            fi
             echo "===> Starting containers"
             docker compose up -d --remove-orphans || { LAST_STATUS="start failed"; return 1; }
             echo "===> Waiting for health"
             wait_healthy
           }
 
+          # Runs in the NEW image before any running container is replaced:
+          # .env, both apps' settings, Postgres and Redis must all be good.
+          preflight() {
+            PREFLIGHT_FAILED=1
+            echo "===> Preflight checks"
+            [ -f .env ] || { LAST_STATUS="preflight: no .env in $APP_DIR"; echo "FAIL $LAST_STATUS" > /tmp/bear_docs_preflight.log; return 1; }
+            docker network inspect proxy_network >/dev/null 2>&1 \
+              || { LAST_STATUS="preflight: docker network proxy_network does not exist"; echo "FAIL $LAST_STATUS" > /tmp/bear_docs_preflight.log; return 1; }
+            docker compose run --rm --no-deps -T "$SERVICE" python -m src.app.core.preflight > /tmp/bear_docs_preflight.log 2>&1
+            local rc=$?
+            cat /tmp/bear_docs_preflight.log
+            if [ "$rc" -ne 0 ]; then
+              LAST_STATUS="preflight: $(grep -m1 '^FAIL' /tmp/bear_docs_preflight.log | cut -c6- | cut -c1-200)"
+              [ "$LAST_STATUS" = "preflight: " ] && LAST_STATUS="preflight failed (exit $rc)"
+              return 1
+            fi
+            PREFLIGHT_FAILED=0
+          }
+
           dump_logs() {
             echo "@@@LOGS_BEGIN"
-            if [ "$BUILD_FAILED" = 1 ]; then
+            if [ "$PREFLIGHT_FAILED" = 1 ]; then
+              tail -n 20 /tmp/bear_docs_preflight.log
+            elif [ "$BUILD_FAILED" = 1 ]; then
               tail -n 20 /tmp/bear_docs_build.log
             else
               # every service: app waits for extraction, so the real error is often there
@@ -135,7 +160,29 @@ jobs:
           mark diffstat "$(git diff --shortstat "$PREV_SHA" "$NEW_SHA" | sed 's/^ *//')"
 
           # ---------- 3. Build new code ----------
-          if build_and_start "--no-cache"; then
+          # Cached build by default. Full rebuild (no cache, fresh base images) when dependency,
+          # Docker or compose files changed, or the last full build is 24h+ old.
+          STAMP="$HOME/.cache/bear-docs/last-full-build"
+          FULL_REASON=""
+          if git diff --name-only "$PREV_SHA" "$NEW_SHA" \
+               | grep -qE '^(requirements[^/]*\.txt|Dockerfile|\.dockerignore|docker-compose\.yml|services/lightocr/(Dockerfile|\.dockerignore|package(-lock)?\.json))$'; then
+            FULL_REASON="dependency/Docker/compose files changed"
+          elif [ ! -f "$STAMP" ]; then
+            FULL_REASON="no full build recorded"
+          elif [ $(( $(date +%s) - $(cat "$STAMP" 2>/dev/null || echo 0) )) -ge 86400 ]; then
+            FULL_REASON="last full build over 24h ago"
+          fi
+          if [ -n "$FULL_REASON" ]; then
+            BUILD_FLAGS="--no-cache --pull"
+            mark build "full: $FULL_REASON"
+          else
+            BUILD_FLAGS=""
+            mark build "cached"
+          fi
+          echo "===> Build mode: ${FULL_REASON:-cached}"
+
+          if build_and_start "$BUILD_FLAGS" preflight; then
+            if [ -n "$FULL_REASON" ]; then mkdir -p "$(dirname "$STAMP")" && date +%s > "$STAMP"; fi
             mark new_result "$LAST_STATUS"
             mark rollback not_needed
             mark live new
@@ -149,6 +196,14 @@ jobs:
           mark new_result "$LAST_STATUS"
           echo "!!! New code FAILED ($LAST_STATUS)"
           dump_logs
+
+          # Preflight failed: nothing was restarted, so put the code back and stop. No rollback needed.
+          if [ "$PREFLIGHT_FAILED" = 1 ]; then
+            git reset --hard "$PREV_SHA" >/dev/null
+            mark stage "$LAST_STATUS"
+            mark rollback not_needed
+            exit 4
+          fi
 
           # ---------- 4. Rollback ----------
           echo "===> Rolling back to '$BACKUP_BRANCH'"
@@ -188,6 +243,7 @@ jobs:
           BACKUP: ${{ steps.deploy.outputs.backup }}
           BACKUP_SHA: ${{ steps.deploy.outputs.backup_sha }}
           BACKUP_FULL: ${{ steps.deploy.outputs.backup_full }}
+          BUILD: ${{ steps.deploy.outputs.build }}
           FILES: ${{ steps.deploy.outputs.files_changed }}
           DIFFSTAT: ${{ steps.deploy.outputs.diffstat }}
           NEW_RESULT: ${{ steps.deploy.outputs.new_result }}
@@ -217,6 +273,8 @@ jobs:
                FOOT="🛟 <i>New code NOT deployed, backup was rebuilt and is live</i>" ;;
             3) HEAD="🚨 <b>Deployment &amp; Rollback Failed</b>"
                FOOT="🔥 <i>API may be DOWN, manual action needed</i>" ;;
+            4) HEAD="🛑 <b>Deployment Blocked by Preflight</b>"
+               FOOT="🧪 <i>$(printf '%s' "$STAGE" | esc). Running containers untouched</i>" ;;
             *) HEAD="❌ <b>Deployment Aborted</b>"
                FOOT="🛑 <i>Stopped at: $(printf '%s' "${STAGE:-before deploy}" | esc). Running containers untouched</i>" ;;
           esac
@@ -259,6 +317,7 @@ jobs:
           🕐 <b>Time:</b> $(date -u '+%Y-%m-%d %H:%M UTC')
           $LINE
           💾 <b>Backup:</b> $B
+          🧱 <b>Build:</b> ${BUILD:-n/a}
           🏗️ <b>New code:</b> ${NEW_RESULT:-not built}
           🔁 <b>Rollback:</b> $R
           🟢 <b>Running now:</b> $L
@@ -266,9 +325,9 @@ jobs:
           $FOOT"
 
           # Attach error logs on failure
-          if [ "$CODE" = 2 ] || [ "$CODE" = 3 ]; then
+          if [ "$CODE" = 2 ] || [ "$CODE" = 3 ] || [ "$CODE" = 4 ]; then
             LOGS=$(sed -n '/^@@@LOGS_BEGIN/,/^@@@LOGS_END/{//!p}' /tmp/deploy.log 2>/dev/null \
-                   | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Error|error|Exception|must be set|exited|unhealthy|Traceback' | tail -n 15 | tail -c 1500 | esc)
+                   | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'FAIL|Error|error|Exception|must be set|exited|unhealthy|Traceback' | tail -n 15 | tail -c 1500 | esc)
             [ -n "$LOGS" ] && MSG+=$'\n\n'"📄 <b>Last logs (new code):</b>"$'\n'"<pre>$LOGS</pre>"
           fi
 

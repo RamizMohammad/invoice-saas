@@ -1,4 +1,4 @@
-# Build context of the backend image (docker/Dockerfile). It only needs alembic.ini,
+# Build context of the backend image (Dockerfile). It only needs alembic.ini,
 # migrations/, src/ and requirements.txt; everything else stays out so builds stay fast.
 .git
 .github

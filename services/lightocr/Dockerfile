@@ -1,10 +1,12 @@
+# syntax=docker/dockerfile:1
 # light-ocr sidecar for Bear Docs. Model and ONNX runtime come from the
 # @arcships/light-ocr npm package (prebuilt for linux x64 and arm64).
 FROM node:22-trixie-slim
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# npm's download cache stays in a BuildKit cache between builds, not in the image.
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 COPY src ./src
 COPY LICENSE NOTICE ./
 
