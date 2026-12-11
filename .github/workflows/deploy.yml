@@ -31,7 +31,7 @@ jobs:
           ssh ${{ secrets.VPS_USER }}@${{ secrets.VPS_IP }} bash 2>&1 <<'EOF' | tee /tmp/deploy.log
           set -uo pipefail
 
-          APP_DIR=${{ secrets.VPS_APP_DIR }}
+          APP_DIR=/home/ramiz-avn/project/invoice-saas
           SERVICE=app
           BRANCH=${{ github.ref_name }}
           REPO_URL=git@github.com:${{ github.repository }}.git
