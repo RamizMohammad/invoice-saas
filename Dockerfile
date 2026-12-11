@@ -39,4 +39,4 @@ USER app
 
 EXPOSE 8001
 # Run migrations first, then start the API. `exec` lets uvicorn receive stop signals.
-CMD ["sh", "-c", "python -m src.app.core.ensure_databases && alembic -n extraction upgrade head && alembic -n accounts upgrade head && exec uvicorn src.app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header"]
+CMD ["sh", "-c", "python -m src.app.core.ensure_databases && alembic -n extraction upgrade head && alembic -n accounts upgrade head && exec uvicorn src.app.main:app --host 0.0.0.0 --port 8010 --proxy-headers --no-server-header"]
