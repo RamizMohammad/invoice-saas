@@ -184,6 +184,7 @@ jobs:
           LIVE_SHA: ${{ steps.deploy.outputs.live_sha }}
           BOT: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          CHAT_2: ${{ secrets.TELEGRAM_CHAT_ID_2 }}
           COMMIT_MSG: ${{ github.event.head_commit.message }}
           AUTHOR: ${{ github.event.head_commit.author.name }}
           ACTOR: ${{ github.triggering_actor }}
@@ -263,16 +264,21 @@ jobs:
           LINKS+=" · <a href=\"$RUN_URL\">Workflow run</a>"
           MSG+=$'\n\n'"$LINKS"$'\n'"👤 <a href=\"https://github.com/$ACTOR\">$ACTOR on GitHub</a>"
 
-          RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
-            --data-urlencode chat_id="$CHAT" \
-            --data-urlencode parse_mode=HTML \
-            --data-urlencode text="$MSG")
+          PLAIN=$(printf '%s' "$MSG" | sed -e 's/<[^>]*>//g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g')
 
-          # If HTML parsing fails for any reason, still send a plain version
-          if ! echo "$RESP" | grep -q '"ok":true'; then
-            echo "HTML send failed: $RESP"
-            PLAIN=$(printf '%s' "$MSG" | sed -e 's/<[^>]*>//g' -e 's/&lt;/</g' -e 's/&gt;/>/g' -e 's/&amp;/\&/g')
-            curl -s -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
-              --data-urlencode chat_id="$CHAT" \
-              --data-urlencode text="$PLAIN" > /dev/null
-          fi
+          # Send to every chat that is set (a chat left empty is skipped)
+          for TO in "$CHAT" "$CHAT_2"; do
+            [ -z "$TO" ] && continue
+            RESP=$(curl -s -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
+              --data-urlencode chat_id="$TO" \
+              --data-urlencode parse_mode=HTML \
+              --data-urlencode text="$MSG")
+
+            # If HTML parsing fails for any reason, still send a plain version
+            if ! echo "$RESP" | grep -q '"ok":true'; then
+              echo "HTML send failed: $RESP"
+              curl -s -X POST "https://api.telegram.org/bot${BOT}/sendMessage" \
+                --data-urlencode chat_id="$TO" \
+                --data-urlencode text="$PLAIN" > /dev/null
+            fi
+          done

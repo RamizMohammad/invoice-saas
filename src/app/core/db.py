@@ -190,7 +190,9 @@ def database_settings(database_name: str | None = None) -> DatabaseSettings:
     """DATABASE__* only; `database_name` replaces the database in the URL."""
 
     class _Only(BaseSettings):
-        model_config = SettingsConfigDict(env_file=".env", env_nested_delimiter="__", extra="ignore")
+        model_config = SettingsConfigDict(
+            env_file=".env", env_nested_delimiter="__", env_ignore_empty=True, extra="ignore"
+        )
         database: DatabaseSettings = Field(default_factory=DatabaseSettings)
 
     return _Only().database.model_copy(update={"database_name": database_name})
