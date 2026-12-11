@@ -97,7 +97,9 @@ jobs:
             if [ "$BUILD_FAILED" = 1 ]; then
               tail -n 20 /tmp/bear_docs_build.log
             else
-              docker compose logs --tail=20 --no-color "$SERVICE" 2>&1 || true
+              # every service: app waits for extraction, so the real error is often there
+              docker compose ps -a 2>&1 || true
+              docker compose logs --tail=15 --no-color 2>&1 || true
             fi
             echo "@@@LOGS_END"
           }
@@ -266,7 +268,7 @@ jobs:
           # Attach error logs on failure
           if [ "$CODE" = 2 ] || [ "$CODE" = 3 ]; then
             LOGS=$(sed -n '/^@@@LOGS_BEGIN/,/^@@@LOGS_END/{//!p}' /tmp/deploy.log 2>/dev/null \
-                   | sed 's/\x1b\[[0-9;]*m//g' | tail -n 15 | tail -c 1500 | esc)
+                   | sed 's/\x1b\[[0-9;]*m//g' | grep -E 'Error|error|Exception|must be set|exited|unhealthy|Traceback' | tail -n 15 | tail -c 1500 | esc)
             [ -n "$LOGS" ] && MSG+=$'\n\n'"📄 <b>Last logs (new code):</b>"$'\n'"<pre>$LOGS</pre>"
           fi
 
