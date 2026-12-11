@@ -1,179 +1,204 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import type { ExtractionStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-export function GlassCard({
-  className,
-  children,
-  lift = false,
-}: {
-  className?: string;
-  children: ReactNode;
-  lift?: boolean;
-}) {
-  return (
-    <div
-      className={cn(
-        "glass-strong rounded-3xl p-6",
-        lift &&
-          "transition duration-300 hover:-translate-y-1 hover:border-white/20",
-        className,
-      )}
-    >
-      {children}
-    </div>
+// -- buttons --------------------------------------------------------------------
+//
+// One button, four jobs. Plum is reserved for the single most important action on a
+// screen; everything else is a sheet button or plain text.
+
+type Variant = "primary" | "secondary" | "quiet" | "danger" | "inverse";
+type Size = "sm" | "md" | "lg";
+
+const VARIANT: Record<Variant, string> = {
+  primary:
+    "bg-plum text-white shadow-control hover:bg-plum-deep active:bg-plum-deep",
+  secondary:
+    "border border-rule-strong bg-sheet text-ink shadow-[0_1px_0_rgb(34_23_42/5%)] hover:border-ink/40 hover:bg-white",
+  quiet: "text-ink hover:bg-ink/[0.05]",
+  danger:
+    "border border-stamp/30 bg-sheet text-stamp hover:border-stamp/60 hover:bg-stamp-wash",
+  inverse: "bg-white text-plum-deep hover:bg-plum-wash",
+};
+
+const SIZE: Record<Size, string> = {
+  sm: "h-8 gap-1.5 px-3 text-[13px]",
+  md: "h-10 gap-2 px-4 text-sm",
+  lg: "h-12 gap-2 px-6 text-[15px]",
+};
+
+/** Class string for a button, for when the clickable thing is a Link or an <a>. */
+export function buttonClass(
+  variant: Variant = "primary",
+  size: Size = "md",
+  className?: string,
+) {
+  return cn(
+    "inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-colors duration-150 select-none",
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum",
+    "disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
+    VARIANT[variant],
+    SIZE[size],
+    className,
   );
 }
 
-export function GradientButton({
-  className,
-  children,
-  ...p
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export const Button = forwardRef<
+  HTMLButtonElement,
+  React.ButtonHTMLAttributes<HTMLButtonElement> & {
+    variant?: Variant;
+    size?: Size;
+  }
+>(function Button(
+  { variant = "primary", size = "md", className, type = "button", ...p },
+  ref,
+) {
   return (
     <button
-      {...p}
-      className={cn(
-        "shine inline-flex items-center justify-center gap-2 rounded-full bg-brand px-6 py-3 text-sm font-semibold text-primary-foreground glow transition hover:brightness-110 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function GhostButton({
-  className,
-  children,
-  ...p
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return (
-    <button
-      {...p}
-      className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-full border border-white/15 bg-white/5 px-6 py-3 text-sm font-semibold backdrop-blur transition hover:bg-white/10 active:scale-[.98] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-50",
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-export function Reveal({
-  children,
-  className,
-  delay = 0,
-}: {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e?.isIntersecting) {
-          el.classList.add("in");
-          io.disconnect();
-        }
-      },
-      { threshold: 0.15 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  return (
-    <div
       ref={ref}
-      className={cn("reveal", className)}
-      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
-    >
-      {children}
-    </div>
+      type={type}
+      {...p}
+      className={buttonClass(variant, size, className)}
+    />
+  );
+});
+
+// -- surfaces -------------------------------------------------------------------
+
+/** A white sheet on the ledger background: the one container for grouped content. */
+export function Panel({
+  className,
+  children,
+  as: Tag = "div",
+}: {
+  className?: string | undefined;
+  children: ReactNode;
+  as?: "div" | "section" | "article";
+}) {
+  return (
+    <Tag className={cn("sheet rounded-lg p-6", className)}>{children}</Tag>
   );
 }
 
-export function Eyebrow({
+/** A panel with a title row and ruled body, for lists and settings groups. */
+export function Section({
+  title,
+  description,
+  actions,
   children,
   className,
 }: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
   children: ReactNode;
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
-    <p
-      className={cn(
-        "mb-4 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[11px] uppercase tracking-[0.22em] text-accent",
-        className,
-      )}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-gold" />
+    <section className={cn("sheet overflow-hidden rounded-lg", className)}>
+      <header className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-6 py-4">
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+          {description && (
+            <p className="mt-0.5 text-sm text-pencil">{description}</p>
+          )}
+        </div>
+        {actions && <div className="flex items-center gap-2">{actions}</div>}
+      </header>
       {children}
-    </p>
+    </section>
   );
 }
 
-/** Bear head over a folded page. */
+// -- form controls ---------------------------------------------------------------
+
+export const inputClass =
+  "block h-10 w-full rounded-md border border-rule-strong bg-sheet px-3 text-sm text-ink shadow-[inset_0_1px_1px_rgb(34_23_42/4%)] transition-colors placeholder:text-pencil/70 hover:border-ink/35 focus:border-plum focus:outline-none focus:ring-3 focus:ring-plum/15 disabled:opacity-50";
+
+export function Field({
+  label,
+  hint,
+  children,
+  className,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  children: ReactNode;
+  className?: string | undefined;
+}) {
+  return (
+    <label className={cn("block", className)}>
+      <span className="mb-1.5 block text-[13px] font-medium text-ink">
+        {label}
+      </span>
+      {children}
+      {hint && <span className="mt-1.5 block text-xs text-pencil">{hint}</span>}
+    </label>
+  );
+}
+
+// -- brand ------------------------------------------------------------------------
+
+/** The bear's head over a folded sheet, in his own plum. */
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 36 36" className={cn("h-8 w-8", className)} aria-hidden>
-      <defs>
-        <linearGradient id="bd-fur" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="oklch(0.55 0.16 345)" />
-          <stop offset="1" stopColor="oklch(0.4 0.13 340)" />
-        </linearGradient>
-      </defs>
-      <rect
-        x="7"
-        y="13"
-        width="22"
-        height="20"
-        rx="4"
-        fill="oklch(0.97 0.01 290)"
-      />
-      <path
-        d="M11 24h14M11 28h9"
-        stroke="oklch(0.62 0.2 290)"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="9.5" cy="7.5" r="4" fill="url(#bd-fur)" />
-      <circle cx="26.5" cy="7.5" r="4" fill="url(#bd-fur)" />
-      <ellipse cx="18" cy="12" rx="10" ry="8.5" fill="url(#bd-fur)" />
-      <ellipse cx="18" cy="15" rx="4.6" ry="3.4" fill="oklch(0.9 0.04 70)" />
-      <ellipse cx="18" cy="13.6" rx="1.8" ry="1.3" fill="oklch(0.3 0.09 340)" />
-      <circle cx="14" cy="10.4" r="1.2" fill="oklch(0.2 0.03 285)" />
-      <circle cx="22" cy="10.4" r="1.2" fill="oklch(0.2 0.03 285)" />
+    <svg
+      viewBox="0 0 32 32"
+      className={cn("h-7 w-7", className)}
+      aria-hidden
+      fill="none"
+    >
+      <rect x="6" y="12" width="20" height="18" rx="2" fill="#fff" stroke="var(--ink)" strokeWidth="1.5" />
+      <path d="M10 21.5h12M10 25.5h8" stroke="var(--plum)" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="9" cy="6.5" r="3.4" fill="var(--plum)" />
+      <circle cx="23" cy="6.5" r="3.4" fill="var(--plum)" />
+      <ellipse cx="16" cy="10.5" rx="8.6" ry="7" fill="var(--plum)" />
+      <ellipse cx="16" cy="13" rx="3.6" ry="2.6" fill="#efe3d3" />
+      <ellipse cx="16" cy="11.9" rx="1.4" ry="1" fill="var(--ink)" />
+      <circle cx="12.6" cy="9.2" r="1" fill="var(--ink)" />
+      <circle cx="19.4" cy="9.2" r="1" fill="var(--ink)" />
     </svg>
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+export function Logo({
+  className,
+  tone = "ink",
+}: {
+  className?: string | undefined;
+  tone?: "ink" | "white";
+}) {
   return (
     <span
       className={cn(
-        "flex items-center gap-2.5 text-lg font-bold tracking-tight",
+        "flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]",
+        tone === "white" ? "text-white" : "text-ink",
         className,
       )}
     >
       <LogoMark />
-      <span>
-        Bear<span className="text-gold"> Docs</span>
-      </span>
+      Bear Docs
     </span>
   );
 }
 
+// -- status -------------------------------------------------------------------------
+
 export const STATUS_LABEL: Record<ExtractionStatus, string> = {
-  pending: "Pending",
+  pending: "Waiting",
   queued: "Queued",
   processing: "Reading",
   completed: "Done",
   failed: "Failed",
+};
+
+const STATUS_TONE: Record<ExtractionStatus | "reviewed", string> = {
+  pending: "bg-ink/[0.06] text-pencil",
+  queued: "bg-ink/[0.06] text-pencil",
+  processing: "bg-plum-wash text-plum-deep",
+  completed: "bg-tick-wash text-tick",
+  reviewed: "bg-tick text-white",
+  failed: "bg-stamp-wash text-stamp",
 };
 
 export function StatusBadge({
@@ -183,32 +208,54 @@ export function StatusBadge({
   status: ExtractionStatus;
   reviewed?: boolean | undefined;
 }) {
-  const tone =
-    status === "failed"
-      ? "bg-destructive/20 text-[oklch(0.85_0.1_20)] ring-destructive/40"
-      : status === "completed"
-        ? "bg-[oklch(0.82_0.13_165/0.15)] text-mint ring-[oklch(0.82_0.13_165/0.35)]"
-        : "bg-gold/15 text-gold ring-gold/30";
+  const key = status === "completed" && reviewed ? "reviewed" : status;
+  const busy =
+    status === "queued" || status === "processing" || status === "pending";
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1",
-        tone,
+        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium whitespace-nowrap",
+        STATUS_TONE[key],
       )}
     >
       <span
+        aria-hidden
         className={cn(
           "h-1.5 w-1.5 rounded-full bg-current",
-          (status === "queued" ||
-            status === "processing" ||
-            status === "pending") &&
-            "animate-pulse",
+          busy && "animate-pulse",
         )}
       />
-      {status === "completed" && reviewed ? "Reviewed" : STATUS_LABEL[status]}
+      {key === "reviewed" ? "Reviewed" : STATUS_LABEL[status]}
     </span>
   );
 }
+
+/** Confidence as a figure with a tone: green when sure, highlighter when it needs a look. */
+export function Confidence({
+  value,
+  threshold = 0.85,
+  className,
+}: {
+  value: number;
+  threshold?: number;
+  className?: string | undefined;
+}) {
+  const low = value < threshold;
+  return (
+    <span
+      title={`${Math.round(value * 100)}% confident`}
+      className={cn(
+        "tabular inline-flex h-5 items-center rounded-sm px-1.5 font-mono text-[11px] font-medium",
+        low ? "bg-highlight text-ink" : "bg-tick-wash text-tick",
+        className,
+      )}
+    >
+      {Math.round(value * 100)}%
+    </span>
+  );
+}
+
+// -- page furniture -------------------------------------------------------------------
 
 export function PageHeader({
   title,
@@ -220,13 +267,15 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="font-display text-3xl font-semibold md:text-4xl">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-rule pb-6">
+      <div className="min-w-0">
+        <h1 className="text-[28px] leading-tight font-semibold md:text-[32px]">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-2 max-w-2xl text-muted-foreground">{subtitle}</p>
+          <p className="mt-1.5 max-w-[68ch] text-[15px] text-pencil">
+            {subtitle}
+          </p>
         )}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -239,16 +288,79 @@ export function CodeBlock({
   className,
 }: {
   code: string;
-  className?: string;
+  className?: string | undefined;
 }) {
   return (
     <pre
       className={cn(
-        "overflow-x-auto rounded-2xl border border-white/10 bg-[oklch(0.14_0.04_285)] p-5 font-mono text-[13px] leading-relaxed text-[oklch(0.9_0.03_290)]",
+        "overflow-x-auto rounded-lg bg-night p-5 font-mono text-[12.5px] leading-[1.7] text-[#e9e1ec]",
         className,
       )}
     >
       <code>{code}</code>
     </pre>
   );
+}
+
+/** Small key-value line used on document and settings pages. */
+export function Meta({
+  label,
+  children,
+}: {
+  label: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-baseline justify-between gap-4 border-b border-rule py-2.5 text-sm last:border-0">
+      <span className="text-pencil">{label}</span>
+      <span className="min-w-0 truncate text-right">{children}</span>
+    </div>
+  );
+}
+
+// -- legacy names (removed once every page uses the components above) --------------
+
+/** @deprecated use Panel */
+export function GlassCard({
+  className,
+  children,
+}: {
+  className?: string | undefined;
+  children: ReactNode;
+  lift?: boolean;
+}) {
+  return <Panel className={className}>{children}</Panel>;
+}
+
+/** @deprecated use Button */
+export function GradientButton({
+  className,
+  ...p
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <Button {...p} className={className} />;
+}
+
+/** @deprecated use Button variant="secondary" */
+export function GhostButton({
+  className,
+  ...p
+}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return <Button variant="secondary" {...p} className={className} />;
+}
+
+/** @deprecated content no longer fades in on scroll */
+export function Reveal({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string | undefined;
+  delay?: number;
+}) {
+  return <div className={className}>{children}</div>;
+}
+
+/** @deprecated section labels were removed */
+export function Eyebrow(_: { children: ReactNode; className?: string }) {
+  return null;
 }

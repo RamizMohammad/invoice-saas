@@ -61,11 +61,11 @@ export const QUIPS: Record<Pose, string[]> = {
 };
 
 const CONFETTI_COLORS = [
-  "var(--gold)",
-  "var(--accent)",
-  "var(--mint)",
-  "var(--primary)",
-  "var(--honey)",
+  "var(--plum)",
+  "var(--highlight)",
+  "var(--tick)",
+  "var(--ink)",
+  "var(--plum-wash)",
 ];
 
 function Typed({ text }: { text: string }) {
@@ -107,7 +107,7 @@ export function SpeechBubble({
       key={text}
       role="status"
       className={cn(
-        "animate-bubble pointer-events-none absolute z-20 w-max max-w-[14rem] rounded-2xl bg-secondary px-4 py-2.5 text-sm font-semibold leading-snug text-secondary-foreground shadow-xl",
+        "animate-bubble pointer-events-none absolute z-20 w-max max-w-[15rem] rounded-lg border border-rule bg-sheet px-3.5 py-2 text-[13px] leading-snug font-medium text-ink shadow-sheet",
         side === "left" && "right-[78%] top-[6%] rounded-br-sm",
         side === "right" && "left-[78%] top-[6%] rounded-bl-sm",
         side === "top" && "inset-x-0 bottom-full mx-auto mb-2",
@@ -167,7 +167,7 @@ export function Bear({
   const [hop, setHop] = useState(0);
   const [quip, setQuip] = useState<string | null>(null);
   const [lineIndex, setLineIndex] = useState(0);
-  const [burst, setBurst] = useState(pose === "done" ? 1 : 0);
+  const [burst, setBurst] = useState(0);
   const [shifting, setShifting] = useState(false);
   const firstPose = useRef(true);
   useEffect(() => {
@@ -264,9 +264,10 @@ export function Bear({
       )}
     >
       {glow && (
+        // A soft floor shadow, so he sits on the page instead of floating over it.
         <span
           aria-hidden
-          className="absolute inset-[12%] rounded-full bg-primary/40 blur-3xl"
+          className="absolute inset-x-[14%] bottom-[1%] h-[5%] rounded-[50%] bg-ink/15 blur-md"
         />
       )}
       {line && bubble !== "none" && <SpeechBubble text={line} side={bubble} />}
@@ -275,7 +276,7 @@ export function Bear({
         type="button"
         onClick={poke}
         aria-label={`${p.alt}. Poke the bear`}
-        className="relative block w-full cursor-pointer rounded-3xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="relative block w-full cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum"
       >
         <div
           key={hop}
@@ -307,7 +308,7 @@ export function Bear({
                   loading="eager"
                   draggable={false}
                   className={cn(
-                    "absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_30px_40px_oklch(0.1_0.06_285/0.55)] transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(.4,0,.2,1)]",
+                    "absolute inset-0 h-full w-full object-contain object-bottom drop-shadow-[0_14px_18px_rgb(34_23_42/0.16)] transition-[opacity,transform,filter] duration-700 ease-[cubic-bezier(.4,0,.2,1)]",
                     k === pose
                       ? "scale-100 opacity-100 blur-0"
                       : "pointer-events-none scale-[.97] opacity-0 blur-[3px]",
@@ -324,7 +325,7 @@ export function Bear({
               loading={priority ? "eager" : "lazy"}
               draggable={false}
               className={cn(
-                "relative w-full drop-shadow-[0_30px_40px_oklch(0.1_0.06_285/0.55)] transition-[filter] duration-700",
+                "relative w-full drop-shadow-[0_14px_18px_rgb(34_23_42/0.16)] transition-[filter] duration-700",
                 sleepy && "saturate-[.7] brightness-[.85]",
               )}
             />
@@ -420,9 +421,9 @@ function FlyingPapers() {
             } as CSSProperties
           }
         >
-          <span className="absolute left-1.5 right-1.5 top-2 h-0.5 rounded bg-primary/30" />
-          <span className="absolute left-1.5 right-3 top-3.5 h-0.5 rounded bg-primary/20" />
-          <span className="absolute left-1.5 right-2 top-5 h-0.5 rounded bg-primary/20" />
+          <span className="absolute left-1.5 right-1.5 top-2 h-0.5 rounded bg-plum/40" />
+          <span className="absolute left-1.5 right-3 top-3.5 h-0.5 rounded bg-plum/25" />
+          <span className="absolute left-1.5 right-2 top-5 h-0.5 rounded bg-plum/25" />
         </span>
       ))}
     </div>
@@ -433,7 +434,7 @@ function Snooze() {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute right-[18%] top-[8%] z-10 font-display font-bold text-accent"
+      className="pointer-events-none absolute right-[18%] top-[8%] z-10 font-display font-bold text-plum"
     >
       {["z", "Z", "Z"].map((z, i) => (
         <span
