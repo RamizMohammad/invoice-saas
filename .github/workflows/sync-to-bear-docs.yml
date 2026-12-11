@@ -13,17 +13,19 @@ concurrency:
   group: sync-bear-docs
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   sync:
     name: Mirror beardocs-fe to Bear-Docs/main
 
-    # Only run in the intended source repository.
     if: github.repository == 'RamizMohammad/invoice-saas'
 
     runs-on: ubuntu-latest
 
     steps:
-      # 1. Checkout source branch with complete Git history.
+      # 1. Checkout source branch with complete history.
       - name: Checkout source repository
         uses: actions/checkout@v4
         with:
@@ -31,25 +33,31 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # 2. Configure SSH host verification.
+      # 2. Configure Bear-Docs Git identity.
+      - name: Configure Git identity
+        run: |
+          git config --global user.name "Bear-Docs"
+          git config --global user.email "beardocs6@gmail.com"
+
+      # 3. Configure SSH host verification.
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
           ssh-keyscan github.com >> ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      # 3. Load dedicated SSH deploy key.
+      # 4. Load dedicated SSH deploy key.
       - name: Load deploy key
         uses: webfactory/ssh-agent@v0.9.0
         with:
           ssh-private-key: ${{ secrets.BEAR_DOCS_DEPLOY_KEY }}
 
-      # 4. Verify SSH authentication.
+      # 5. Verify SSH authentication.
       - name: Verify target access
         run: |
           ssh -T git@github.com || true
 
-      # 5. Force-sync source branch to target main.
+      # 6. Force-sync source branch to target main.
       - name: Sync to Bear-Docs main
         run: |
           git remote add target git@github.com:Bear-Docs/invoice-saas.git
@@ -57,7 +65,7 @@ jobs:
           git push --force target \
             refs/heads/beardocs-fe:refs/heads/main
 
-      # 6. Display successful synchronization details.
+      # 7. Display synchronization details.
       - name: Sync summary
         run: |
           echo "======================================"
@@ -68,6 +76,9 @@ jobs:
           echo ""
           echo "Target: Bear-Docs/invoice-saas"
           echo "Branch: main"
+          echo ""
+          echo "Git identity: Bear-Docs"
+          echo "Git email: beardocs6@gmail.com"
           echo ""
           echo "Commit: $(git rev-parse HEAD)"
           echo "======================================"
