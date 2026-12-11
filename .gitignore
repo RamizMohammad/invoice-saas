@@ -1,0 +1,8 @@
+﻿node_modules/
+.output/
+.wrangler/
+.vercel/
+dist/
+.env
+.env.local
+package-lock.json
