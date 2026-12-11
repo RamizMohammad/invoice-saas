@@ -1,6 +1,7 @@
-﻿node_modules/
+node_modules/
 .output/
 .wrangler/
+.tanstack/
 .vercel/
 dist/
 .env

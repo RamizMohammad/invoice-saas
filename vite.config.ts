@@ -9,6 +9,15 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// VITE_API_URL is baked into the browser bundle at build time. On Vercel, fail the build
+// when it is missing instead of shipping a panel that calls http://localhost:8001.
+if (process.env["VERCEL"] && !process.env["VITE_API_URL"]) {
+  throw new Error(
+    "VITE_API_URL is not set. Add it in Vercel > Settings > Environment Variables " +
+      "(the backend's public HTTPS URL, e.g. https://api.beardocs.in) and redeploy.",
+  );
+}
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
