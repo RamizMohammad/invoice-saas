@@ -1,0 +1,21 @@
+{
+  "name": "bear-docs-lightocr",
+  "version": "0.5.9",
+  "private": true,
+  "description": "light-ocr HTTP sidecar for Bear Docs (server vendored from arcships/light-ocr packages/light-ocr-server)",
+  "license": "Apache-2.0",
+  "type": "commonjs",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@arcships/light-ocr": "0.5.9",
+    "express": "5.2.1",
+    "multer": "2.2.0"
+  }
+}

@@ -1,0 +1,63 @@
+# Every setting comes from .env (copy .env.example). Nothing is set here.
+
+# Shared by the backend services (app, extraction)
+x-backend: &backend
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: bear-docs-backend:local
+  env_file: .env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # Main API on port 8001. Runs migrations first, then starts the server.
+  app:
+    <<: *backend
+    command: >-
+      sh -c "python -m src.app.core.ensure_databases
+      && alembic -n extraction upgrade head
+      && alembic -n accounts upgrade head
+      && exec uvicorn src.app.main:app --host 0.0.0.0 --port 8001 --proxy-headers --no-server-header"
+    ports: ["8001:8001"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
+    networks: [internal, proxy_network]   # proxy_network: nginx reaches the API here
+    depends_on:
+      extraction: { condition: service_healthy }
+    restart: unless-stopped
+
+  # Document extraction service (internal only, port 8002)
+  extraction:
+    <<: *backend
+    command: uvicorn src.extraction.main:app --host 0.0.0.0 --port 8002 --no-server-header
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=4)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+    networks: [internal]
+    depends_on:
+      - lightocr
+    restart: unless-stopped
+
+  # OCR engine (internal only, port 3000)
+  lightocr:
+    build: ./services/lightocr
+    env_file: .env
+    networks: [internal]
+    logging: *logging
+    restart: unless-stopped
+
+networks:
+  # Private network for the services to talk to each other (app -> extraction -> lightocr)
+  internal:
+  # Shared with nginx. Created outside this file: docker network create proxy_network
+  proxy_network:
+    external: true

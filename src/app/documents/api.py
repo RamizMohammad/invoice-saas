@@ -1,0 +1,89 @@
+"""
+Application entry point.
+
+`create_app()` builds the FastAPI app; tests call it with their own Settings
+and Resources. Module-level `app` is what uvicorn serves.
+"""
+
+from __future__ import annotations
+
+# Configure central logging first, before any other import logs anything.
+from src.common.logs import setup_logging
+
+setup_logging()
+
+import logging  # noqa: E402
+from collections.abc import AsyncIterator  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+
+from fastapi import Depends, FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
+
+from src.app.core.connections import Resources  # noqa: E402
+from src.app.documents.routes import health_router, require_api_key, router  # noqa: E402
+from src.common.config import Settings, get_settings  # noqa: E402
+from src.common.context import RequestContextMiddleware  # noqa: E402
+from src.common.errors import register_exception_handlers  # noqa: E402
+
+API_DESCRIPTION = """
+Extract structured data from invoices.
+
+1. `POST /v1/extractions` with the file and `doc_type`. The response (202) carries the extraction `id`.
+2. Poll `GET /v1/extractions/{id}` until `status` is `completed` or `failed`.
+
+Every field comes with a `confidence` between 0 and 1 and its `source`
+(model, qr, checksum, derived, user). Send `X-API-Key` when the service has a key set.
+
+**Errors** use one shape: `{"error": {"code", "message", "request_id"}}`.
+"""
+
+logger = logging.getLogger(__name__)
+
+
+def create_app(settings: Settings | None = None, resources: Resources | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    resources = resources or Resources.from_settings(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        logger.info("Starting %s %s | env=%s", settings.app.name, settings.app.version, settings.app.environment.value)
+        await resources.open()
+        app.state.resources = resources
+        try:
+            yield
+        finally:
+            logger.info("Shutting down")
+            await resources.close()
+
+    app = FastAPI(
+        title=settings.app.name,
+        version=settings.app.version,
+        description=API_DESCRIPTION,
+        lifespan=lifespan,
+        docs_url="/docs",
+        redoc_url=None,
+    )
+    # Also set here so routes work when a test client skips the lifespan.
+    app.state.resources = resources
+
+    # Middleware runs outermost-last-added: request context wraps everything,
+    # so CORS rejections and error responses still carry a request id.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.app.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.add_middleware(RequestContextMiddleware)
+
+    register_exception_handlers(app)
+
+    app.include_router(health_router, tags=["Health"])
+    app.include_router(router, prefix="/v1", tags=["Extractions"], dependencies=[Depends(require_api_key)])
+
+    return app
+
+
+app = create_app()
