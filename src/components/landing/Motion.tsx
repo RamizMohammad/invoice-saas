@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -56,5 +56,53 @@ export function Reveal({
     >
       {children}
     </Tag>
+  );
+}
+
+/** True once the element has scrolled into view (and stays true). */
+export function useInView<T extends Element>(threshold = 0.25) {
+  const ref = useRef<T>(null);
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e?.isIntersecting) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { threshold },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return [ref, inView] as const;
+}
+
+/** Counts a figure up from zero the first time it comes into view. */
+export function CountUp({ value, ms = 1100 }: { value: number; ms?: number }) {
+  const [ref, inView] = useInView<HTMLSpanElement>(0.6);
+  const [n, setN] = useState(value);
+  useEffect(() => {
+    if (!inView) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let raf = 0;
+    const t0 = performance.now();
+    const tick = (t: number) => {
+      const k = Math.min(1, (t - t0) / ms);
+      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    setN(0);
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [inView, value, ms]);
+  return (
+    <span ref={ref}>
+      <span aria-hidden>{n.toLocaleString("en-IN")}</span>
+      <span className="sr-only">{value.toLocaleString("en-IN")}</span>
+    </span>
   );
 }

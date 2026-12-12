@@ -8,7 +8,12 @@ import {
 } from "@/components/ui/accordion";
 import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
-import { FlowBackground, Reveal } from "@/components/landing/Motion";
+import {
+  CountUp,
+  FlowBackground,
+  Reveal,
+  useInView,
+} from "@/components/landing/Motion";
 import { ReadingInvoice } from "@/components/landing/ReadingInvoice";
 import { isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -82,7 +87,7 @@ function Nav() {
             <a
               key={href}
               href={href}
-              className="transition-colors hover:text-ink"
+              className="link-draw pb-0.5 hover:text-ink"
             >
               {label}
             </a>
@@ -267,6 +272,7 @@ const PANEL_POINTS = [
 ] as const;
 
 function Panel() {
+  const [shotRef, shotIn] = useInView<HTMLDivElement>(0.15);
   return (
     <section
       className={cn(
@@ -290,7 +296,13 @@ function Panel() {
           aria-hidden
           className="pointer-events-none absolute -inset-x-10 -bottom-10 top-20 -z-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(110_35_80/0.10),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_40%,rgb(212_138_181/0.12),transparent)]"
         />
-        <div className="overflow-hidden rounded-xl border border-rule-strong bg-sheet shadow-lift">
+        <div
+          ref={shotRef}
+          className={cn(
+            "tilt-in overflow-hidden rounded-xl border border-rule-strong bg-sheet shadow-lift",
+            shotIn && "is-in",
+          )}
+        >
           <div className="flex items-center gap-2 border-b border-rule bg-ledger/70 px-4 py-2.5">
             <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
             <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
@@ -317,9 +329,18 @@ function Panel() {
             className="hidden w-full dark:block"
           />
         </div>
-        <figcaption className="mt-10 grid gap-8 md:grid-cols-3">
-          {PANEL_POINTS.map(([t, b]) => (
-            <div key={t} className="border-t-2 border-plum pt-4">
+        <figcaption
+          className={cn(
+            "stagger mt-10 grid gap-8 md:grid-cols-3",
+            shotIn && "is-in",
+          )}
+        >
+          {PANEL_POINTS.map(([t, b], i) => (
+            <div
+              key={t}
+              className="border-t-2 border-plum pt-4"
+              style={{ ["--i" as string]: i * 2 + 8 }}
+            >
               <p className="text-[15px] font-semibold">{t}</p>
               <p className="mt-1.5 text-[14px] leading-relaxed text-pencil">
                 {b}
@@ -367,6 +388,25 @@ function HowItWorks() {
   const { ref, active, setActive, playing, setPaused } = useStepClip(
     STEPS.length,
   );
+  // The bear walks to the new stop in his current pose, then changes on arrival.
+  const [pose, setPose] = useState<(typeof STEP_POSE)[number]>("upload");
+  const [walk, setWalk] = useState<{ n: number; dir: number }>({
+    n: 0,
+    dir: 1,
+  });
+  const prev = useRef(active);
+  useEffect(() => {
+    if (prev.current === active) return;
+    const dir = active > prev.current ? 1 : -1;
+    const dist = Math.abs(active - prev.current);
+    prev.current = active;
+    setWalk((w) => ({ n: w.n + 1, dir }));
+    const t = window.setTimeout(
+      () => setPose(STEP_POSE[active] ?? "upload"),
+      Math.min(1300, 420 + dist * 280),
+    );
+    return () => window.clearTimeout(t);
+  }, [active]);
   return (
     <section
       id="how-it-works"
@@ -384,14 +424,41 @@ function HowItWorks() {
         {/* the bear walks along the table to whichever stop is playing */}
         <div
           aria-hidden
-          className="absolute bottom-full left-0 hidden w-1/4 -translate-y-[-14%] transition-transform duration-700 ease-[cubic-bezier(.65,0,.25,1)] lg:block"
-          style={{ transform: `translateX(${active * 100}%)` }}
+          className="absolute bottom-full left-0 z-10 hidden w-1/4 translate-y-[14%] transition-transform duration-[1100ms] ease-[cubic-bezier(.55,0,.25,1)] lg:block"
+          style={{ transform: `translate(${active * 100}%, 14%)` }}
         >
-          <Bear
-            pose={STEP_POSE[active] ?? "upload"}
-            glow={false}
-            className="mx-auto w-36 xl:w-40"
-          />
+          <div
+            key={walk.n}
+            className={walk.n ? "animate-walk" : undefined}
+            style={{ ["--lean" as string]: `${walk.dir * 5}deg` }}
+          >
+            <Bear pose={pose} glow={false} className="mx-auto w-36 xl:w-40" />
+          </div>
+        </div>
+        {/* one invoice travels the whole row, so the four stops read as one flow */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden h-[3px] lg:block"
+        >
+          <span
+            key={`${active}-${playing}`}
+            className={cn(
+              "absolute inset-y-0 left-0 rounded-r-full bg-plum-fill",
+              playing && "animate-track",
+            )}
+            style={{
+              ["--from" as string]: `${active * 25}%`,
+              ["--to" as string]: `${(active + 1) * 25}%`,
+              width: `${(active + 1) * 25}%`,
+              animationDuration: `${STEP_MS}ms`,
+            }}
+          >
+            <span className="theme-paper absolute -top-[9px] -right-[9px] grid h-[21px] w-4 rotate-[-6deg] content-start gap-[2px] rounded-[2px] border border-rule-strong bg-sheet px-[3px] pt-[4px] shadow-[0_4px_10px_-4px_rgb(26_18_32/45%)]">
+              <span className="h-[2px] w-full rounded-full bg-ink/40" />
+              <span className="h-[2px] w-2/3 rounded-full bg-highlight" />
+              <span className="h-[2px] w-full rounded-full bg-ink/20" />
+            </span>
+          </span>
         </div>
         <ol className="relative grid gap-px overflow-hidden rounded-xl border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((s, i) => {
@@ -413,7 +480,7 @@ function HowItWorks() {
                 {/* progress rule: fills while this stop plays */}
                 <span
                   aria-hidden
-                  className="absolute inset-x-0 top-0 h-[3px] bg-rule"
+                  className="absolute inset-x-0 top-0 h-[3px] bg-rule lg:[&>*]:invisible"
                 >
                   <span
                     key={on ? `${active}-${playing}` : "off"}
@@ -680,9 +747,13 @@ function Checks() {
           <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
             What it reads
           </h3>
-          <dl>
-            {READS.map(([t, d]) => (
-              <div key={t} className="border-b border-rule py-4">
+          <dl className="stagger">
+            {READS.map(([t, d], i) => (
+              <div
+                key={t}
+                className="border-b border-rule py-4"
+                style={{ ["--i" as string]: i }}
+              >
                 <dt className="text-[15px] font-medium">{t}</dt>
                 <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">
                   {d}
@@ -695,45 +766,48 @@ function Checks() {
           <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
             What it checks
           </h3>
-          {CHECKS.map((g) => (
-            <div
-              key={g.group}
-              className="grid gap-x-8 border-b border-rule py-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
-            >
-              <p className="pt-px text-[13px] font-medium text-pencil">
-                {g.group}
-              </p>
-              <ul className="space-y-3">
-                {g.rows.map(([t, d]) => (
-                  <li
-                    key={t}
-                    className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
-                  >
-                    <span className="flex items-start gap-2 text-[15px] font-medium">
-                      <svg
-                        viewBox="0 0 16 16"
-                        className="mt-1 h-3.5 w-3.5 shrink-0 text-tick"
-                        aria-hidden
-                      >
-                        <path
-                          d="M3 8.5l3.2 3L13 4.5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      {t}
-                    </span>
-                    <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">
-                      {d}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className="stagger">
+            {CHECKS.map((g, i) => (
+              <div
+                key={g.group}
+                className="grid gap-x-8 border-b border-rule py-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
+                style={{ ["--i" as string]: i * 2 + 1 }}
+              >
+                <p className="pt-px text-[13px] font-medium text-pencil">
+                  {g.group}
+                </p>
+                <ul className="space-y-3">
+                  {g.rows.map(([t, d]) => (
+                    <li
+                      key={t}
+                      className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
+                    >
+                      <span className="flex items-start gap-2 text-[15px] font-medium">
+                        <svg
+                          viewBox="0 0 16 16"
+                          className="mt-1 h-3.5 w-3.5 shrink-0 text-tick"
+                          aria-hidden
+                        >
+                          <path
+                            d="M3 8.5l3.2 3L13 4.5"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                        {t}
+                      </span>
+                      <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">
+                        {d}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
           <p className="mt-4 text-[13.5px] text-pencil">
             Rounding is allowed for: ₹1 or 1% on a line, 2% (and at least ₹5) on
             the invoice.
@@ -804,6 +878,7 @@ const RESPONSE = `{
 
 function Api() {
   const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
+  const [codeRef, typed] = useInView<HTMLDivElement>(0.3);
   return (
     <section
       id="api"
@@ -843,7 +918,13 @@ function Api() {
           </ul>
         </div>
 
-        <div className="overflow-hidden rounded-lg bg-night text-[#e9e1ec] shadow-lift">
+        <div
+          ref={codeRef}
+          className={cn(
+            "overflow-hidden rounded-lg bg-night text-[#e9e1ec] shadow-lift",
+            typed && "is-in",
+          )}
+        >
           <div className="flex items-center justify-between border-b border-white/10 px-2">
             <div className="flex" role="tablist" aria-label="Language">
               {(Object.keys(SNIPPETS) as (keyof typeof SNIPPETS)[]).map((k) => (
@@ -869,14 +950,31 @@ function Api() {
             </span>
           </div>
           <pre className="overflow-x-auto p-6 font-mono text-[12.5px] leading-[1.75]">
-            <code>{SNIPPETS[tab]}</code>
+            <code key={tab} className={cn(typed && "is-in")}>
+              {SNIPPETS[tab].split("\n").map((line, i) => (
+                <span
+                  key={i}
+                  className="type-line"
+                  style={{ ["--i" as string]: i }}
+                >
+                  {line || " "}
+                </span>
+              ))}
+            </code>
           </pre>
-          <div className="border-t border-white/10 px-6 pt-4 text-[12.5px] text-white/55">
-            Response
+          <div
+            className="after-type"
+            style={{
+              ["--after" as string]: `${SNIPPETS[tab].split("\n").length * 260 + 700}ms`,
+            }}
+          >
+            <div className="border-t border-white/10 px-6 pt-4 text-[12.5px] text-white/55">
+              Response
+            </div>
+            <pre className="overflow-x-auto px-6 pt-2 pb-6 font-mono text-[12.5px] leading-[1.75]">
+              <code>{RESPONSE}</code>
+            </pre>
           </div>
-          <pre className="overflow-x-auto px-6 pt-2 pb-6 font-mono text-[12.5px] leading-[1.75]">
-            <code>{RESPONSE}</code>
-          </pre>
         </div>
       </div>
     </section>
@@ -941,7 +1039,7 @@ function Plans() {
               )}
             </div>
             <p className="tabular mt-6 text-[52px] leading-none font-semibold tracking-[-0.04em]">
-              {p.docs}
+              <CountUp value={Number(p.docs.replace(/,/g, ""))} />
             </p>
             <p className="mt-2 text-[14px] text-pencil">invoices a month</p>
             <p className="mt-6 text-[15px]">{p.who}</p>
@@ -1033,6 +1131,7 @@ function Questions() {
 // -- closing ----------------------------------------------------------------------------------------------------------
 
 function Closing() {
+  const [bearRef, bearIn] = useInView<HTMLDivElement>(0.5);
   return (
     <section className="theme-night ruled [--rule-tint:rgb(255_255_255/4%)]">
       <div
@@ -1066,7 +1165,9 @@ function Closing() {
             </Link>
           </div>
         </div>
-        <Bear pose="done" glow={false} className="mx-auto -mb-1 w-48 md:w-60" />
+        <div ref={bearRef} className="mx-auto -mb-1 w-48 md:w-60">
+          <Bear pose="done" glow={false} celebrate={bearIn ? 1 : 0} />
+        </div>
       </div>
     </section>
   );
