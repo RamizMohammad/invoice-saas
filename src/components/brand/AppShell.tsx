@@ -9,13 +9,15 @@ import {
   KeyRound,
   LogOut,
   Menu,
+  Search,
   Upload,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Bear, useIdle } from "@/components/bear/Bear";
-import { Logo } from "@/components/brand/ui";
+import { CommandPalette, isMac } from "@/components/brand/CommandPalette";
+import { Logo, ThemeSwitch, ThemeToggle } from "@/components/brand/ui";
 import {
   api,
   errorMessage,
@@ -171,6 +173,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const [ready, setReady] = useState(false);
   const [open, setOpen] = useState(false);
+  const [palette, setPalette] = useState(false);
+  const [mac, setMac] = useState(false);
+  useEffect(() => setMac(isMac()), []);
   const idle = useIdle(45_000);
 
   useEffect(() => {
@@ -211,7 +216,20 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Link to="/dashboard" className="flex h-16 items-center px-6">
         <Logo />
       </Link>
-      <nav className="flex flex-col gap-0.5 px-3 pt-2" aria-label="Main">
+      <div className="px-3 pb-3">
+        <button
+          type="button"
+          onClick={() => setPalette(true)}
+          className="flex h-9 w-full items-center gap-2.5 rounded-md border border-rule bg-ledger/60 px-3 text-[13px] text-pencil transition-colors hover:border-rule-strong hover:text-ink"
+        >
+          <Search className="h-3.5 w-3.5" />
+          Search or jump to
+          <kbd className="ml-auto rounded border border-rule px-1.5 font-mono text-[10.5px]">
+            {mac ? "⌘K" : "Ctrl K"}
+          </kbd>
+        </button>
+      </div>
+      <nav className="flex flex-col gap-0.5 px-3" aria-label="Main">
         {NAV.map(({ to, label, icon: Icon }, i) => {
           const active = pathname === to || pathname.startsWith(`${to}/`);
           return (
@@ -244,6 +262,10 @@ export function AppShell({ children }: { children: ReactNode }) {
           !/^\/documents\/./.test(pathname) && <SidebarBear idle={idle} />}
         <div className="border-t border-rule pb-4 pt-5">
           <UsageMeter />
+          <div className="mx-3 mt-4 flex items-center justify-between">
+            <span className="text-[12px] text-pencil">Theme</span>
+            <ThemeSwitch />
+          </div>
           {data && (
             <div className="mx-3 mt-5 flex items-center gap-3 border-t border-rule pt-4">
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum-wash text-[11px] font-semibold text-plum-deep ring-1 ring-plum/40">
@@ -282,19 +304,22 @@ export function AppShell({ children }: { children: ReactNode }) {
         <Link to="/dashboard">
           <Logo />
         </Link>
-        <button
-          onClick={() => setOpen(true)}
-          aria-label="Open menu"
-          className="grid h-9 w-9 place-items-center rounded-md text-ink hover:bg-ledger"
-        >
-          <Menu className="h-5 w-5" strokeWidth={1.75} />
-        </button>
+        <div className="flex items-center gap-1">
+          <ThemeToggle />
+          <button
+            onClick={() => setOpen(true)}
+            aria-label="Open menu"
+            className="grid h-9 w-9 place-items-center rounded-md text-ink hover:bg-ledger"
+          >
+            <Menu className="h-5 w-5" strokeWidth={1.75} />
+          </button>
+        </div>
       </header>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button
             aria-label="Close menu"
-            className="absolute inset-0 bg-ink/40"
+            className="absolute inset-0 bg-night/50"
             onClick={() => setOpen(false)}
           />
           <aside className="theme-night absolute inset-y-0 left-0 w-72 border-r border-rule shadow-lift">
@@ -309,6 +334,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           </aside>
         </div>
       )}
+
+      <CommandPalette open={palette} onOpenChange={setPalette} />
 
       <main className="px-5 py-8 md:px-10 lg:ml-60 lg:py-10 xl:px-14">
         {ready ? children : null}

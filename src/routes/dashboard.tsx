@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpenText, KeyRound, Upload } from "lucide-react";
 import { Bear } from "@/components/bear/Bear";
 import { AppShell, useSession, useUsage } from "@/components/brand/AppShell";
+import { ActivityChart } from "@/components/brand/ActivityChart";
 import { InvoiceTable } from "@/components/brand/InvoiceTable";
 import { buttonClass } from "@/components/brand/ui";
 import { api } from "@/lib/api";
@@ -61,6 +62,11 @@ function Figure({
 function Dashboard() {
   const { me } = useSession();
   const usage = useUsage();
+  const activity = useQuery({
+    queryKey: ["extractions", "activity"],
+    queryFn: () => api.extractions.list({ limit: 100 }),
+    staleTime: 60_000,
+  });
   const recent = useQuery({
     queryKey: ["extractions", "recent"],
     queryFn: () => api.extractions.list({ limit: 10 }),
@@ -178,6 +184,12 @@ function Dashboard() {
         </section>
 
         <aside className="space-y-8">
+          {activity.data && (
+            <ActivityChart
+              items={activity.data.items}
+              capped={activity.data.next_cursor !== null}
+            />
+          )}
           <section>
             <h2 className="text-[15px] font-semibold">Waiting on you</h2>
             {attention.length === 0 ? (

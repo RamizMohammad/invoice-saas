@@ -2,6 +2,8 @@ import { forwardRef, type ReactNode } from "react";
 import type { ExtractionStatus } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { REVIEW_THRESHOLD } from "@/lib/fields";
+import { useTheme } from "@/lib/theme";
+import { Monitor, Moon, Sun } from "lucide-react";
 
 // -- buttons --------------------------------------------------------------------
 //
@@ -212,7 +214,7 @@ const STATUS_TONE: Record<ExtractionStatus | "reviewed", string> = {
   queued: "bg-ink/[0.06] text-pencil",
   processing: "bg-plum-wash text-plum-deep",
   completed: "bg-tick-wash text-tick",
-  reviewed: "bg-tick text-[#0b1f16]",
+  reviewed: "bg-tick text-sheet",
   failed: "bg-stamp-wash text-stamp",
 };
 
@@ -365,6 +367,69 @@ export function NotAllowed({
           change your role.
         </p>
       </div>
+    </div>
+  );
+}
+
+// -- theme ---------------------------------------------------------------------------
+
+/** One button that flips between light and dark. */
+export function ThemeToggle({ className }: { className?: string | undefined }) {
+  const { dark, choose } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={() => choose(dark ? "light" : "dark")}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
+      className={cn(
+        "grid h-9 w-9 place-items-center rounded-md text-pencil transition-colors hover:bg-ink/[0.06] hover:text-ink",
+        className,
+      )}
+    >
+      {dark ? (
+        <Sun className="h-4 w-4" strokeWidth={1.75} />
+      ) : (
+        <Moon className="h-4 w-4" strokeWidth={1.75} />
+      )}
+    </button>
+  );
+}
+
+/** Light, dark, or follow the system: the full choice, for settings-like places. */
+export function ThemeSwitch({ className }: { className?: string | undefined }) {
+  const { pref, choose } = useTheme();
+  const opts = [
+    ["light", Sun, "Light"],
+    ["dark", Moon, "Dark"],
+    ["system", Monitor, "Match system"],
+  ] as const;
+  return (
+    <div
+      role="radiogroup"
+      aria-label="Theme"
+      className={cn(
+        "inline-flex rounded-md border border-rule p-0.5",
+        className,
+      )}
+    >
+      {opts.map(([k, Icon, label]) => (
+        <button
+          key={k}
+          type="button"
+          role="radio"
+          aria-checked={pref === k}
+          aria-label={label}
+          title={label}
+          onClick={() => choose(k)}
+          className={cn(
+            "grid h-7 w-8 place-items-center rounded-[4px] text-pencil transition-colors hover:text-ink",
+            pref === k && "bg-ink/[0.09] text-ink",
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+        </button>
+      ))}
     </div>
   );
 }

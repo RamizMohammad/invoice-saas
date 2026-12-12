@@ -7,7 +7,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Bear } from "@/components/bear/Bear";
-import { buttonClass, Logo } from "@/components/brand/ui";
+import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
 import { ReadingInvoice } from "@/components/landing/ReadingInvoice";
 import { isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -88,6 +88,7 @@ function Nav() {
           ))}
         </div>
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           {loggedIn ? (
             <Link to="/dashboard" className={buttonClass("primary", "sm")}>
               Open your panel
@@ -119,12 +120,12 @@ function Hero() {
   return (
     <section
       className={cn(
-        "grid items-center gap-x-12 gap-y-16 pt-14 pb-24 md:pt-20 lg:grid-cols-[minmax(0,4.6fr)_minmax(0,7.4fr)] lg:pb-32",
+        "grid items-center overflow-x-clip gap-x-12 gap-y-16 pt-14 pb-24 md:pt-20 lg:grid-cols-[minmax(0,4.6fr)_minmax(0,7.4fr)] lg:pb-32",
         GUTTER,
       )}
     >
       <div className="max-w-[36rem]">
-        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.035em] sm:text-[60px] xl:text-[68px] 2xl:text-[80px]">
+        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.022em] sm:text-[60px] xl:text-[68px] 2xl:text-[80px]">
           Invoices in.
           <br />
           Clean data out.
@@ -208,7 +209,7 @@ function SectionHead({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
       <div className="max-w-[40rem]">
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] md:text-[46px]">
+        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
           {title}
         </h2>
         {lead && (
@@ -246,6 +247,89 @@ const STEPS = [
     art: <ExportArt />,
   },
 ];
+
+// -- the panel --------------------------------------------------------------------------------------------------------
+
+const PANEL_POINTS = [
+  [
+    "Only the doubtful values are lit",
+    "Anything read below 80% confidence is highlighted, with the reason from the checks beside it.",
+  ],
+  [
+    "Fix it where it sits",
+    "Click a value, type, move on. The original stays on record, and exports use your correction.",
+  ],
+  [
+    "Out to Excel, CSV or JSON",
+    "One click per invoice, or let your software fetch the same data over the API.",
+  ],
+] as const;
+
+function Panel() {
+  return (
+    <section
+      className={cn(
+        "overflow-x-clip border-t border-rule py-24 md:py-32",
+        GUTTER,
+      )}
+    >
+      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-end">
+        <h2 className="max-w-[16ch] text-[34px] leading-[1.05] font-semibold md:text-[48px]">
+          Your team checks the few values that need it.
+        </h2>
+        <p className="max-w-[54ch] text-[17px] leading-relaxed text-pencil">
+          Every invoice opens as a ledger of what was read, with a confidence on
+          each value and the result of every check. Most invoices need nothing.
+          The rest take seconds.
+        </p>
+      </div>
+
+      <figure className="relative mt-14">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -inset-x-10 -bottom-10 top-20 -z-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(110_35_80/0.10),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_40%,rgb(212_138_181/0.12),transparent)]"
+        />
+        <div className="overflow-hidden rounded-xl border border-rule-strong bg-sheet shadow-lift">
+          <div className="flex items-center gap-2 border-b border-rule bg-ledger/70 px-4 py-2.5">
+            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
+            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
+            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
+            <span className="mx-auto rounded-md border border-rule bg-sheet px-3 py-0.5 font-mono text-[11.5px] text-pencil">
+              Bear Docs / Documents / SE/25-26/1743
+            </span>
+          </div>
+          <img
+            src="/product/review-light.webp"
+            alt="An invoice in the Bear Docs panel: the supplier, buyer, date and total at the top, values to check highlighted in yellow, and two flagged checks with their reasons."
+            width={2160}
+            height={1290}
+            loading="lazy"
+            className="block w-full dark:hidden"
+          />
+          <img
+            src="/product/review-dark.webp"
+            alt=""
+            aria-hidden
+            width={2160}
+            height={1290}
+            loading="lazy"
+            className="hidden w-full dark:block"
+          />
+        </div>
+        <figcaption className="mt-10 grid gap-8 md:grid-cols-3">
+          {PANEL_POINTS.map(([t, b]) => (
+            <div key={t} className="border-t-2 border-plum pt-4">
+              <p className="text-[15px] font-semibold">{t}</p>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-pencil">
+                {b}
+              </p>
+            </div>
+          ))}
+        </figcaption>
+      </figure>
+    </section>
+  );
+}
 
 function HowItWorks() {
   return (
@@ -324,7 +408,7 @@ function StackArt() {
       <MiniSheet className="absolute top-0 left-5 rotate-[7deg]" />
       <MiniSheet className="absolute top-1 left-3 rotate-[-4deg]" />
       <MiniSheet className="absolute top-2 left-1">
-        <Bar w="70%" className="bg-ink/40" />
+        <Bar w="70%" className="bg-night/50" />
         <Bar w="45%" />
         <Bar w="85%" />
         <Bar w="60%" />
@@ -634,7 +718,7 @@ function Api() {
     >
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="max-w-[34rem]">
-          <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] md:text-[46px]">
+          <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
             Two calls to integrate
           </h2>
           <p className="mt-4 text-[17px] leading-relaxed text-pencil">
@@ -829,7 +913,7 @@ function Questions() {
       )}
     >
       <div>
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.03em] md:text-[46px]">
+        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
           Questions
         </h2>
         <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-pencil">
@@ -865,7 +949,7 @@ function Closing() {
         )}
       >
         <div className="pb-20 md:pb-24">
-          <h2 className="max-w-[18ch] text-[38px] leading-[1.05] font-semibold tracking-[-0.03em] md:text-[56px]">
+          <h2 className="max-w-[18ch] text-[38px] leading-[1.05] font-semibold tracking-[-0.02em] md:text-[56px]">
             Hand over this month's pile.
           </h2>
           <p className="mt-5 max-w-[48ch] text-[17px] leading-relaxed text-ink/70">
@@ -929,6 +1013,7 @@ function Landing() {
         <Hero />
         <WorksWith />
         <HowItWorks />
+        <Panel />
         <Checks />
         <Api />
         <Plans />

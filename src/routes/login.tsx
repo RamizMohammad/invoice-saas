@@ -4,7 +4,13 @@ import { useState } from "react";
 import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Bear } from "@/components/bear/Bear";
-import { Button, Field, inputClass, Logo } from "@/components/brand/ui";
+import {
+  Button,
+  Field,
+  inputClass,
+  Logo,
+  ThemeToggle,
+} from "@/components/brand/ui";
 import { api, errorMessage } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -147,7 +153,7 @@ function Login() {
       </aside>
 
       <main className="flex flex-col px-6 py-8 sm:px-10">
-        <div className="flex items-center justify-between lg:justify-end">
+        <div className="flex items-center justify-between gap-3 lg:justify-end">
           <Link to="/" className="lg:hidden">
             <Logo />
           </Link>
@@ -161,6 +167,7 @@ function Login() {
               {signup ? "Log in" : "Create an account"}
             </button>
           </p>
+          <ThemeToggle className="max-lg:hidden" />
         </div>
 
         <div className="flex flex-1 items-center justify-center py-12">

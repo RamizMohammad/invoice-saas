@@ -72,10 +72,24 @@ export function ReadingInvoice({ className }: { className?: string }) {
 
   return (
     <figure
-      className={cn("relative", className)}
+      className={cn("relative isolate", className)}
       aria-label="A GST invoice being read and checked"
     >
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_11.5rem]">
+      {/* desk lamp: a soft pool of light the sheet sits in */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -inset-x-16 -inset-y-20 -z-10 bg-[radial-gradient(closest-side,rgb(243_213_78/0.16),transparent)] dark:bg-[radial-gradient(closest-side,rgb(212_138_181/0.14),transparent)] lg:right-24"
+      />
+      <div className="relative grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_11.5rem]">
+        {/* the rest of the pile, under this month's invoice */}
+        <div
+          aria-hidden
+          className="theme-paper absolute inset-y-3 left-3 right-1 rotate-[2.2deg] rounded-[3px] border border-rule bg-sheet shadow-sheet lg:right-[calc(11.5rem+1.5rem-0.25rem)]"
+        />
+        <div
+          aria-hidden
+          className="theme-paper absolute inset-y-1 -left-2 right-4 -rotate-[1.6deg] rounded-[3px] border border-rule bg-[color-mix(in_oklab,var(--sheet),var(--ledger)_35%)] shadow-sheet lg:right-[calc(11.5rem+1.5rem+0.75rem)]"
+        />
         {/* the sheet */}
         <div className="theme-paper sheet relative rounded-[3px] px-5 pt-6 pb-7 text-[12px] leading-[1.55] text-ink sm:px-9 sm:pt-9 sm:text-[12.5px]">
           <div className="flex items-start justify-between gap-6 border-b border-ink pb-4">

@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { Toaster } from "@/components/ui/sonner";
+import { THEME_SCRIPT, useTheme } from "@/lib/theme";
 import { Bear } from "@/components/bear/Bear";
 import { Button, buttonClass, Logo } from "@/components/brand/ui";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -94,16 +95,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         {
           name: "description",
           content:
-            "Turn invoices, bank statements and payment advice into clean, checked data. A web panel for your team, a REST API for your systems.",
+            "Turn GST invoices into clean, checked data. A web panel for your team, a REST API for your systems.",
         },
         { property: "og:title", content: "Bear Docs" },
         {
           property: "og:description",
           content:
-            "Invoices in, clean data out. GST invoices, bank statements and payment advice, read and checked.",
+            "Invoices in, clean data out. GST invoices and e-invoices, read and checked.",
         },
         { property: "og:type", content: "website" },
-        { name: "theme-color", content: "#110c15" },
+        { name: "theme-color", content: "#efece6" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
       links: [
@@ -119,7 +120,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         },
         {
           rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap",
+          href: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap",
         },
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
       ],
@@ -133,8 +134,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
@@ -145,6 +147,11 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+function ThemedToaster() {
+  const { dark } = useTheme();
+  return <Toaster theme={dark ? "dark" : "light"} position="bottom-right" />;
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
@@ -152,7 +159,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <Toaster theme="dark" position="bottom-right" />
+      <ThemedToaster />
     </QueryClientProvider>
   );
 }
