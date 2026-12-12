@@ -6,6 +6,7 @@ import {
   api,
   errorMessage,
   getTokens,
+  isLimitReached,
   setTokens,
   uploadAndWait,
   type Extraction,
@@ -194,5 +195,59 @@ describe("api client", () => {
     expect(needsReview(extraction("completed", 0.5))).toBe(true);
     expect(needsReview(extraction("completed", 0.95))).toBe(false);
     expect(needsReview(extraction("processing"))).toBe(false);
+  });
+});
+
+describe("api client against the accounts spec", () => {
+  it("reads FastAPI's validation shape", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json(422, {
+        detail: [
+          {
+            loc: ["body", "email"],
+            msg: "not a valid email",
+            type: "value_error",
+          },
+        ],
+      }),
+    );
+    const err = await api.auth.login("x", "y").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(errorMessage(err)).toBe("email: not a valid email");
+  });
+
+  it("marks a bare 402 as the usage limit", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("", { status: 402 }),
+    );
+    setTokens(tokens(1));
+    const err = await api.extractions
+      .upload(new File(["x"], "a.pdf"))
+      .catch((e: unknown) => e);
+    expect(isLimitReached(err)).toBe(true);
+    expect((err as ApiError).code).toBe("usage_limit_reached");
+  });
+
+  it("refreshes an access token that is about to expire before sending", async () => {
+    setTokens({ ...tokens(1), expires_at: Date.now() + 5_000 });
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json(200, tokens(2)))
+      .mockResolvedValueOnce(json(200, { items: [] }));
+    await api.members.list();
+    expect(String(fetch.mock.calls[0]?.[0])).toContain("/api/auth/refresh");
+    const headers = fetch.mock.calls[1]?.[1]?.headers as Record<string, string>;
+    expect(headers["Authorization"]).toBe("Bearer access-2");
+    expect(getTokens()?.expires_at).toBeGreaterThan(Date.now() + 800_000);
+  });
+
+  it("accepts doc types as a list or a map", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      json(200, { invoice: { label: "Invoice", fields: ["gstin"] } }),
+    );
+    setTokens(tokens(1));
+    const { items } = await api.docTypes();
+    expect(items[0]?.name).toBe("invoice");
+    expect(items[0]?.fields).toEqual(["gstin"]);
   });
 });

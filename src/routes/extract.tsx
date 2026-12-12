@@ -15,6 +15,7 @@ import { AppShell, USAGE_KEY } from "@/components/brand/AppShell";
 import { Button, buttonClass, PageHeader } from "@/components/brand/ui";
 import {
   errorMessage,
+  isLimitReached,
   uploadAndWait,
   type Extraction,
   type ExtractionStatus,
@@ -41,6 +42,8 @@ type Job = {
   state: "waiting" | ExtractionStatus | "error";
   extraction?: Extraction | undefined;
   error?: string | undefined;
+  /** Refused with 402: the plan's monthly document limit is used up. */
+  limited?: boolean | undefined;
 };
 
 const STATE_LABEL: Record<Job["state"], string> = {
@@ -92,9 +95,27 @@ function Extract() {
         .then((extraction) => {
           update(job.key, { state: extraction.status, extraction });
         })
-        .catch((e) =>
-          update(job.key, { state: "error", error: errorMessage(e) }),
-        )
+        .catch((e) => {
+          const limited = isLimitReached(e);
+          update(job.key, { state: "error", error: errorMessage(e), limited });
+          if (limited) {
+            // Every other upload would be refused too; stop them here.
+            const held = new Set(queue.current.map((q) => q.key));
+            queue.current = [];
+            setJobs((js) =>
+              js.map((j) =>
+                held.has(j.key)
+                  ? {
+                      ...j,
+                      state: "error",
+                      error: "Not uploaded, the monthly limit is reached",
+                      limited: true,
+                    }
+                  : j,
+              ),
+            );
+          }
+        })
         .finally(() => {
           running.current -= 1;
           queryClient.invalidateQueries({ queryKey: USAGE_KEY });
@@ -122,6 +143,7 @@ function Extract() {
       ...job,
       state: "waiting" as const,
       error: undefined,
+      limited: undefined,
       extraction: undefined,
     };
     update(job.key, again);
@@ -333,7 +355,15 @@ function Extract() {
                           Check values <ArrowRight />
                         </Link>
                       )}
-                      {bad && (
+                      {bad && j.limited && (
+                        <Link
+                          to="/billing"
+                          className={buttonClass("secondary", "sm")}
+                        >
+                          Upgrade plan <ArrowRight />
+                        </Link>
+                      )}
+                      {bad && !j.limited && (
                         <Button
                           variant="secondary"
                           size="sm"

@@ -64,12 +64,41 @@ async function toApiError(res: Response): Promise<ApiError> {
       err.details,
       err.request_id,
     );
+  // FastAPI's own shape: {"detail": "..."} or {"detail": [{loc, msg, type}]} (422).
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  if (typeof detail === "string")
+    return new ApiError(res.status, codeFor(res.status), detail);
+  if (Array.isArray(detail))
+    return new ApiError(
+      res.status,
+      "validation_error",
+      "Some of the values are not valid.",
+      detail,
+    );
+  if (res.status === 402)
+    return new ApiError(402, "usage_limit_reached", LIMIT_MESSAGE);
   return new ApiError(
     res.status,
-    "http_error",
+    codeFor(res.status),
     res.statusText || `Request failed (${res.status})`,
   );
 }
+
+const LIMIT_MESSAGE =
+  "This month's invoice allowance is used up. Upgrade the plan on the Billing page to keep uploading.";
+
+function codeFor(status: number): string {
+  if (status === 402) return "usage_limit_reached";
+  if (status === 401) return "unauthorized";
+  if (status === 403) return "forbidden";
+  if (status === 404) return "not_found";
+  if (status === 422) return "validation_error";
+  return "http_error";
+}
+
+/** True when an upload was refused because the plan's monthly document limit is used up. */
+export const isLimitReached = (e: unknown) =>
+  e instanceof ApiError && e.status === 402;
 
 /** A readable message for a toast. */
 export function errorMessage(e: unknown): string {
@@ -100,7 +129,10 @@ export type Tokens = {
   access_token: string;
   refresh_token: string;
   token_type: string;
+  /** Seconds the access token lasts (900: 15 minutes). */
   expires_in: number;
+  /** Epoch ms when the access token expires; set on the client when tokens are saved. */
+  expires_at?: number;
 };
 
 const TOKENS_KEY = "beardocs.tokens";
@@ -118,8 +150,14 @@ export function getTokens(): Tokens | null {
 export function setTokens(tokens: Tokens | null): void {
   if (typeof window === "undefined") return;
   try {
-    if (tokens) window.localStorage.setItem(TOKENS_KEY, JSON.stringify(tokens));
-    else window.localStorage.removeItem(TOKENS_KEY);
+    if (tokens) {
+      const stamped: Tokens = {
+        ...tokens,
+        expires_at:
+          tokens.expires_at ?? Date.now() + (tokens.expires_in || 900) * 1000,
+      };
+      window.localStorage.setItem(TOKENS_KEY, JSON.stringify(stamped));
+    } else window.localStorage.removeItem(TOKENS_KEY);
   } catch {
     // storage blocked (private mode); the session then lasts for this page only
   }
@@ -191,7 +229,15 @@ export function setUnauthorizedHandler(fn: (() => void) | null) {
   onUnauthorized = fn;
 }
 
+/** Refresh this long before the access token runs out, so requests don't 401 first. */
+const REFRESH_MARGIN_MS = 60_000;
+
 async function raw(path: string, opts: RequestOptions = {}): Promise<Response> {
+  if (opts.auth !== false) {
+    const t = getTokens();
+    if (t?.expires_at && t.expires_at - Date.now() < REFRESH_MARGIN_MS)
+      await refreshTokens().catch(() => false);
+  }
   let res = await send(path, opts);
   if (res.status === 401 && opts.auth !== false && getTokens()) {
     if (await refreshTokens()) res = await send(path, opts);
@@ -346,6 +392,32 @@ export type RazorpayPayment = {
   razorpay_signature: string;
 };
 
+/** GET /api/doc-types is typed as a free-form object; read the shapes it may take. */
+function normalizeDocTypes(body: unknown): { items: DocTypeInfo[] } {
+  const fill = (t: Partial<DocTypeInfo>, name?: string): DocTypeInfo => ({
+    name: t.name ?? name ?? "",
+    label: t.label ?? t.name ?? name ?? "",
+    description: t.description ?? "",
+    mime_types: t.mime_types ?? [],
+    fields: t.fields ?? [],
+    line_items_key: t.line_items_key ?? "line_items",
+    line_item_fields: t.line_item_fields ?? [],
+  });
+  if (Array.isArray(body))
+    return { items: body.map((t) => fill(t as Partial<DocTypeInfo>)) };
+  const obj = (body ?? {}) as Record<string, unknown>;
+  for (const key of ["items", "doc_types", "data"])
+    if (Array.isArray(obj[key]))
+      return {
+        items: (obj[key] as Partial<DocTypeInfo>[]).map((t) => fill(t)),
+      };
+  return {
+    items: Object.entries(obj)
+      .filter(([, v]) => v && typeof v === "object")
+      .map(([name, v]) => fill(v as Partial<DocTypeInfo>, name)),
+  };
+}
+
 // -- endpoints ----------------------------------------------------------------
 
 export const api = {
@@ -408,7 +480,8 @@ export const api = {
       request<void>(`/api/api-keys/${id}`, { method: "DELETE" }),
   },
 
-  docTypes: () => request<{ items: DocTypeInfo[] }>("/api/doc-types"),
+  docTypes: async (): Promise<{ items: DocTypeInfo[] }> =>
+    normalizeDocTypes(await request<unknown>("/api/doc-types")),
 
   usage: () => request<Usage>("/api/usage"),
 
