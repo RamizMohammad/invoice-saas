@@ -82,7 +82,7 @@ export function Bear({
   const p = POSES[pose];
   const [leaving, setLeaving] = useState<Pose | null>(null);
   const shown = useRef(pose);
-  const [hop, setHop] = useState(0);
+  const hopRef = useRef<HTMLDivElement>(null);
   const [burst, setBurst] = useState(0);
 
   // Crossfade: keep the outgoing pose on top while it fades away.
@@ -96,7 +96,24 @@ export function Bear({
   useEffect(() => {
     if (celebrate > 0) {
       setBurst((b) => b + 1);
-      setHop((h) => h + 1);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        hopRef.current?.animate?.(
+          [
+            { transform: "translateY(0) scale(1)" },
+            { transform: "translateY(0) scale(1.06, 0.92)", offset: 0.2 },
+            {
+              transform: "translateY(-28px) rotate(-4deg) scale(0.97, 1.04)",
+              offset: 0.5,
+            },
+            {
+              transform: "translateY(0) rotate(3deg) scale(1.04, 0.96)",
+              offset: 0.75,
+            },
+            { transform: "translateY(0) scale(1)" },
+          ],
+          { duration: 700, easing: "cubic-bezier(0.3, 0.7, 0.3, 1)" },
+        );
+      }
     }
   }, [celebrate]);
 
@@ -124,43 +141,37 @@ export function Bear({
       {glow && (
         <span className="absolute inset-x-[14%] bottom-[1%] h-[5%] rounded-[50%] bg-ink/15 blur-md" />
       )}
-      <div
-        key={hop}
-        className={cn(
-          hop ? "animate-hop" : catching ? "animate-lean" : "animate-breathe",
-        )}
-        onAnimationEnd={(e) => {
-          if (e.animationName === "hop") setHop(0);
-        }}
-      >
-        <div
-          key={pose}
-          className={cn("relative", leaving && "animate-pose-in")}
-        >
-          {img(pose)}
-          {pose === "scan" && (
-            <span
-              className="bear-beam absolute left-[95%] top-[22%] h-[9%] w-[70%]"
-              style={{
-                background:
-                  "linear-gradient(90deg, oklch(0.85 0.15 300 / 85%), oklch(0.85 0.15 300 / 0%))",
-                clipPath: "polygon(0 42%, 100% 0, 100% 100%, 0 58%)",
-                filter: "blur(1px)",
-              }}
-            />
-          )}
-          {pose === "review" && (
-            <span className="bear-gleam absolute left-[53%] top-[28%] h-[17%] w-[19%] overflow-hidden rounded-full" />
+      <div ref={hopRef} className="origin-bottom">
+        <div className={catching ? "animate-lean" : "animate-breathe"}>
+          <div
+            key={pose}
+            className={cn("relative", leaving && "animate-pose-in")}
+          >
+            {img(pose)}
+            {pose === "scan" && (
+              <span
+                className="bear-beam absolute left-[95%] top-[22%] h-[9%] w-[70%]"
+                style={{
+                  background:
+                    "linear-gradient(90deg, oklch(0.85 0.15 300 / 85%), oklch(0.85 0.15 300 / 0%))",
+                  clipPath: "polygon(0 42%, 100% 0, 100% 100%, 0 58%)",
+                  filter: "blur(1px)",
+                }}
+              />
+            )}
+            {pose === "review" && (
+              <span className="bear-gleam absolute left-[53%] top-[28%] h-[17%] w-[19%] overflow-hidden rounded-full" />
+            )}
+          </div>
+          {leaving && (
+            <div
+              className="animate-pose-out absolute inset-x-0 bottom-0"
+              onAnimationEnd={() => setLeaving(null)}
+            >
+              {img(leaving)}
+            </div>
           )}
         </div>
-        {leaving && (
-          <div
-            className="animate-pose-out absolute inset-x-0 bottom-0"
-            onAnimationEnd={() => setLeaving(null)}
-          >
-            {img(leaving)}
-          </div>
-        )}
       </div>
 
       {burst > 0 && <Confetti key={burst} />}
