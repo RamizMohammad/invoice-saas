@@ -119,45 +119,46 @@ function Hero() {
   const loggedIn = useLoggedIn();
   return (
     <section
-      className={cn(
-        "grid items-center overflow-x-clip gap-x-12 gap-y-16 pt-14 pb-24 md:pt-20 lg:grid-cols-[minmax(0,4.6fr)_minmax(0,7.4fr)] lg:pb-32",
-        GUTTER,
-      )}
+      className={cn("overflow-x-clip pt-12 pb-24 md:pt-20 lg:pb-32", GUTTER)}
     >
-      <div className="max-w-[36rem]">
-        <h1 className="text-[44px] leading-[1.02] font-semibold tracking-[-0.022em] sm:text-[60px] xl:text-[68px] 2xl:text-[80px]">
-          Invoices in.
-          <br />
-          Clean data out.
-        </h1>
-        <p className="mt-7 max-w-[46ch] text-[18px] leading-relaxed text-pencil">
-          Bear Docs reads GST invoices and e-invoices, runs the checks an
-          accountant would, and gives you JSON, CSV or Excel. Your team works in
-          the web panel; your software uses the API.
-        </p>
-        <div className="mt-9 flex flex-wrap gap-3">
-          {loggedIn ? (
-            <Link to="/extract" className={buttonClass("primary", "lg")}>
-              Upload a document
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              search={{ mode: "signup" }}
-              className={buttonClass("primary", "lg")}
-            >
-              Start free
-            </Link>
-          )}
-          <a href="#api" className={buttonClass("secondary", "lg")}>
-            See the API
-          </a>
+      <h1 className="animate-rise text-[52px] leading-[0.94] font-semibold tracking-[-0.03em] sm:text-[88px] lg:text-[112px] xl:text-[136px]">
+        Invoices in.
+        <br />
+        Clean data out.
+      </h1>
+      <div className="mt-10 grid gap-x-16 gap-y-8 md:mt-14 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+        <div className="max-w-[38rem]">
+          <p className="text-[18px] leading-relaxed text-pencil md:text-[19px]">
+            Bear Docs reads GST invoices and e-invoices, runs the checks an
+            accountant would, and hands you JSON, CSV or Excel. Your team works
+            in the web panel; your software uses the API.
+          </p>
         </div>
-        <p className="mt-5 text-[14px] text-pencil">
-          50 invoices a month free. No card needed.
-        </p>
+        <div className="lg:text-right">
+          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+            {loggedIn ? (
+              <Link to="/extract" className={buttonClass("primary", "lg")}>
+                Upload a document
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                search={{ mode: "signup" }}
+                className={buttonClass("primary", "lg")}
+              >
+                Start free
+              </Link>
+            )}
+            <a href="#api" className={buttonClass("secondary", "lg")}>
+              See the API
+            </a>
+          </div>
+          <p className="mt-4 text-[14px] text-pencil">
+            50 invoices a month free. No card needed.
+          </p>
+        </div>
       </div>
-      <ReadingInvoice className="lg:pl-4" />
+      <ReadingInvoice className="mt-16 md:mt-24" />
     </section>
   );
 }
@@ -209,7 +210,7 @@ function SectionHead({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
       <div className="max-w-[40rem]">
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+        <h2 className="text-[36px] leading-[1.02] font-semibold tracking-[-0.025em] md:text-[52px] xl:text-[60px]">
           {title}
         </h2>
         {lead && (
@@ -229,22 +230,22 @@ const STEPS = [
   {
     title: "Upload",
     body: "PDFs, phone photos and scans, up to 30 MB and 100 pages each. An invoice you've sent before returns its first result, free.",
-    art: <StackArt />,
+    detail: ["PDF, JPG, PNG", "Up to 30 MB", "100 pages"],
   },
   {
     title: "Read",
     body: "light-ocr reads every page on our servers. Only text goes on to the language model, and blurry scans get a second, stronger read.",
-    art: <ReadArt />,
+    detail: ["light-ocr on our servers", "Second read for blurry scans"],
   },
   {
     title: "Check",
     body: "Eleven cross-checks, from GSTIN check characters to whether the total adds up. A value that fails one is flagged, with the reason.",
-    art: <CheckArt />,
+    detail: ["11 checks", "Every flag gives its reason"],
   },
   {
     title: "Export",
     body: "Fix anything highlighted, then download JSON, CSV or Excel, or fetch the result over the API. Every correction is kept.",
-    art: <ExportArt />,
+    detail: ["JSON", "CSV", "Excel", "REST API"],
   },
 ];
 
@@ -274,7 +275,7 @@ function Panel() {
       )}
     >
       <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-end">
-        <h2 className="max-w-[16ch] text-[34px] leading-[1.05] font-semibold md:text-[48px]">
+        <h2 className="max-w-[16ch] text-[36px] leading-[1.02] font-semibold tracking-[-0.025em] md:text-[52px] xl:text-[60px]">
           Your team checks the few values that need it.
         </h2>
         <p className="max-w-[54ch] text-[17px] leading-relaxed text-pencil">
@@ -335,162 +336,52 @@ function HowItWorks() {
   return (
     <section
       id="how-it-works"
-      className={cn("scroll-mt-16 py-24 md:py-32", GUTTER)}
-    >
-      <SectionHead
-        title="One invoice, four stops"
-        lead="You only look at the values that need you; the rest is read and checked for you."
-      />
-      <div className="relative mt-14 md:mt-36">
-        {/* the bear sits on the edge of the table, with the pile he's about to read */}
-        <Bear
-          pose="upload"
-
-          glow={false}
-          className="absolute right-8 bottom-full hidden w-32 translate-y-[18%] md:block lg:right-14 lg:w-36"
-        />
-        <ol className="relative grid gap-px overflow-hidden rounded-lg border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="flex flex-col bg-sheet p-6 md:p-7">
-              <div className="grid h-36 place-items-center rounded-md bg-ledger">
-                {s.art}
-              </div>
-              <p className="tabular mt-6 font-mono text-[13px] text-pencil">
-                {i + 1} of 4
-              </p>
-              <h3 className="mt-1 text-[21px] font-semibold tracking-tight">
-                {s.title}
-              </h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-pencil">
-                {s.body}
-              </p>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-/* Small drawings of the same invoice at each stop. */
-
-function MiniSheet({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div
       className={cn(
-        "relative h-24 w-[4.5rem] rounded-[2px] border border-rule-strong bg-sheet p-2 shadow-[0_6px_14px_-8px_rgb(34_23_42/35%)]",
-        className,
+        "grid scroll-mt-16 gap-x-16 gap-y-12 py-24 md:py-32 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
+        GUTTER,
       )}
     >
-      {children}
-    </div>
-  );
-}
-
-function Bar({ w, className }: { w: string; className?: string }) {
-  return (
-    <span
-      className={cn("mb-1.5 block h-1 rounded-full bg-ink/15", className)}
-      style={{ width: w }}
-    />
-  );
-}
-
-function StackArt() {
-  return (
-    <div className="relative h-24 w-24">
-      <MiniSheet className="absolute top-0 left-5 rotate-[7deg]" />
-      <MiniSheet className="absolute top-1 left-3 rotate-[-4deg]" />
-      <MiniSheet className="absolute top-2 left-1">
-        <Bar w="70%" className="bg-night/50" />
-        <Bar w="45%" />
-        <Bar w="85%" />
-        <Bar w="60%" />
-      </MiniSheet>
-    </div>
-  );
-}
-
-function ReadArt() {
-  return (
-    <MiniSheet>
-      {["70%", "45%", "85%", "60%", "75%"].map((w, i) => (
-        <span
-          key={i}
-          className="mb-1 block rounded-[1px] border border-plum/60 p-[1px]"
-          style={{ width: w }}
-        >
-          <span className="block h-1 rounded-full bg-ink/25" />
-        </span>
-      ))}
-    </MiniSheet>
-  );
-}
-
-function CheckArt() {
-  return (
-    <MiniSheet>
-      {["70%", "45%", "85%", "60%"].map((w, i) => (
-        <div key={i} className="mb-1 flex items-center gap-1">
-          <span
-            className={cn(
-              "block h-1.5 rounded-[1px]",
-              i === 2 ? "bg-highlight" : "bg-ink/15",
-            )}
-            style={{ width: w }}
-          />
-          {i !== 2 && (
-            <svg viewBox="0 0 8 8" className="h-2 w-2 text-tick" aria-hidden>
-              <path
-                d="M1 4.3l2 1.8L7 1.8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-            </svg>
-          )}
-        </div>
-      ))}
-      <span className="absolute right-1.5 bottom-1.5 rotate-[-10deg] rounded-[2px] border border-tick px-0.5 text-[6px] font-bold text-tick">
-        OK
-      </span>
-    </MiniSheet>
-  );
-}
-
-function ExportArt() {
-  return (
-    <div className="w-28 overflow-hidden rounded-[2px] border border-rule-strong bg-sheet shadow-[0_6px_14px_-8px_rgb(34_23_42/35%)]">
-      {Array.from({ length: 5 }, (_, r) => (
-        <div
-          key={r}
-          className={cn(
-            "grid grid-cols-[1fr_1.4fr_1fr] border-b border-rule last:border-0",
-            r === 0 && "bg-ink/[0.06]",
-          )}
-        >
-          {[0, 1, 2].map((c) => (
+      <div className="lg:sticky lg:top-28 lg:self-start">
+        <SectionHead
+          title="One invoice, four stops"
+          lead="You only look at the values that need you. Everything else is read and checked before you open it."
+        />
+      </div>
+      <ol className="border-t border-ink">
+        {STEPS.map((s, i) => (
+          <li
+            key={s.title}
+            className="group grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-6 border-b border-rule py-8 transition-colors duration-200 hover:border-ink/40 md:grid-cols-[5.5rem_minmax(0,1fr)] md:py-10"
+          >
             <span
-              key={c}
-              className="h-3.5 border-r border-rule px-1 py-1 last:border-0"
+              aria-hidden
+              className="font-display text-[44px] leading-none font-medium tracking-[-0.04em] text-rule-strong transition-colors duration-300 group-hover:text-plum md:text-[64px]"
             >
-              <span
-                className={cn(
-                  "block h-1 rounded-full",
-                  r === 3 && c === 2 ? "bg-highlight" : "bg-ink/15",
-                )}
-              />
+              {i + 1}
             </span>
-          ))}
-        </div>
-      ))}
-    </div>
+            <div>
+              <h3 className="text-[24px] leading-tight font-semibold tracking-[-0.015em] md:text-[28px]">
+                <span className="sr-only">Step {i + 1}: </span>
+                {s.title}
+              </h3>
+              <p className="mt-3 max-w-[54ch] text-[16px] leading-relaxed text-pencil">
+                {s.body}
+              </p>
+              <ul className="mt-5 flex flex-wrap gap-2">
+                {s.detail.map((d) => (
+                  <li
+                    key={d}
+                    className="rounded-md border border-rule-strong px-2 py-1 font-mono text-[12px] text-ink/80"
+                  >
+                    {d}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
@@ -576,7 +467,10 @@ function Checks() {
   return (
     <section
       id="checks"
-      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
+      className={cn(
+        "scroll-mt-16 border-y border-rule bg-sheet py-24 md:py-32",
+        GUTTER,
+      )}
     >
       <SectionHead
         title="Eleven checks on every invoice"
@@ -718,7 +612,7 @@ function Api() {
     >
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="max-w-[34rem]">
-          <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+          <h2 className="text-[36px] leading-[1.02] font-semibold tracking-[-0.025em] md:text-[52px] xl:text-[60px]">
             Two calls to integrate
           </h2>
           <p className="mt-4 text-[17px] leading-relaxed text-pencil">
@@ -847,7 +741,7 @@ function Plans() {
                 </span>
               )}
             </div>
-            <p className="tabular mt-6 text-[52px] leading-none font-semibold tracking-[-0.04em]">
+            <p className="tabular mt-8 font-display text-[64px] leading-none font-semibold tracking-[-0.045em] md:text-[72px]">
               {p.docs}
             </p>
             <p className="mt-2 text-[14px] text-pencil">invoices a month</p>
@@ -913,17 +807,12 @@ function Questions() {
       )}
     >
       <div>
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+        <h2 className="text-[36px] leading-[1.02] font-semibold tracking-[-0.025em] md:text-[52px] xl:text-[60px]">
           Questions
         </h2>
         <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-pencil">
           The short answers to what accountants ask us most before they sign up.
         </p>
-        <Bear
-          pose="read"
-
-          className="mt-12 hidden w-40 lg:block"
-        />
       </div>
       <Accordion type="single" collapsible className="border-t border-rule">
         {FAQ.map((f) => (
@@ -949,7 +838,7 @@ function Closing() {
         )}
       >
         <div className="pb-20 md:pb-24">
-          <h2 className="max-w-[18ch] text-[38px] leading-[1.05] font-semibold tracking-[-0.02em] md:text-[56px]">
+          <h2 className="max-w-[14ch] text-[44px] leading-[0.98] font-semibold tracking-[-0.03em] md:text-[72px] xl:text-[88px]">
             Hand over this month's pile.
           </h2>
           <p className="mt-5 max-w-[48ch] text-[17px] leading-relaxed text-ink/70">
