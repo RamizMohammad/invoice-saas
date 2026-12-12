@@ -231,7 +231,9 @@ function Developers() {
               onClick={() => setLang(l)}
               className={cn(
                 "rounded-[4px] px-3 py-1.5 font-medium transition-colors",
-                lang === l ? "bg-ink text-white" : "text-pencil hover:text-ink",
+                lang === l
+                  ? "bg-ink text-ledger"
+                  : "text-pencil hover:text-ink",
               )}
             >
               {l === "curl" ? "curl" : l === "python" ? "Python" : "Node"}

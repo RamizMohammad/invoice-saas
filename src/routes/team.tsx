@@ -144,7 +144,7 @@ function Team() {
                       className={cn(
                         "grid h-9 w-9 shrink-0 place-items-center rounded-full text-[11px] font-semibold",
                         m.role === "owner"
-                          ? "bg-plum text-white"
+                          ? "bg-plum-fill text-white"
                           : "bg-plum-wash text-plum-deep",
                       )}
                     >

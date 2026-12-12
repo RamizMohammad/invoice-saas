@@ -103,7 +103,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
             "Invoices in, clean data out. GST invoices, bank statements and payment advice, read and checked.",
         },
         { property: "og:type", content: "website" },
-        { name: "theme-color", content: "#efece6" },
+        { name: "theme-color", content: "#110c15" },
         { name: "twitter:card", content: "summary_large_image" },
       ],
       links: [
@@ -152,7 +152,7 @@ function RootComponent() {
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
       <Outlet />
-      <Toaster theme="light" position="bottom-right" />
+      <Toaster theme="dark" position="bottom-right" />
     </QueryClientProvider>
   );
 }

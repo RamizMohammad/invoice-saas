@@ -77,7 +77,7 @@ export function ReadingInvoice({ className }: { className?: string }) {
     >
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_11.5rem]">
         {/* the sheet */}
-        <div className="sheet relative rounded-[3px] px-5 pt-6 pb-7 text-[12px] leading-[1.55] text-ink sm:px-9 sm:pt-9 sm:text-[12.5px]">
+        <div className="theme-paper sheet relative rounded-[3px] px-5 pt-6 pb-7 text-[12px] leading-[1.55] text-ink sm:px-9 sm:pt-9 sm:text-[12.5px]">
           <div className="flex items-start justify-between gap-6 border-b border-ink pb-4">
             <div>
               <p className="text-[17px] font-semibold tracking-tight">

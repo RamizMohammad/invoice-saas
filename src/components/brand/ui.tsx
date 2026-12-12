@@ -13,13 +13,13 @@ type Size = "sm" | "md" | "lg";
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    "bg-plum text-white shadow-control hover:bg-plum-deep hover:shadow-[0_6px_16px_-6px_rgb(79_23_57/55%)] active:bg-plum-deep active:shadow-control",
+    "bg-plum-fill text-white shadow-control hover:bg-plum-fill-hover hover:shadow-[0_8px_22px_-8px_rgb(212_138_181/45%)] active:bg-plum-fill active:shadow-control",
   secondary:
-    "border border-rule-strong bg-sheet text-ink shadow-[0_1px_0_rgb(34_23_42/5%)] hover:border-ink/40 hover:shadow-[0_4px_12px_-6px_rgb(34_23_42/25%)]",
+    "border border-rule-strong bg-sheet text-ink shadow-control hover:border-ink/35 hover:bg-ledger",
   quiet: "text-ink hover:bg-ink/[0.05]",
   danger:
     "border border-stamp/30 bg-sheet text-stamp hover:border-stamp/60 hover:bg-stamp-wash",
-  inverse: "bg-sheet text-plum-deep hover:bg-plum-wash",
+  inverse: "bg-ink text-ledger hover:bg-ink/90",
 };
 
 const SIZE: Record<Size, string> = {
@@ -212,7 +212,7 @@ const STATUS_TONE: Record<ExtractionStatus | "reviewed", string> = {
   queued: "bg-ink/[0.06] text-pencil",
   processing: "bg-plum-wash text-plum-deep",
   completed: "bg-tick-wash text-tick",
-  reviewed: "bg-tick text-white",
+  reviewed: "bg-tick text-[#0b1f16]",
   failed: "bg-stamp-wash text-stamp",
 };
 
@@ -261,7 +261,7 @@ export function Confidence({
       title={`${Math.round(value * 100)}% confident`}
       className={cn(
         "tabular inline-flex h-5 items-center rounded-sm px-1.5 font-mono text-[11px] font-medium",
-        low ? "bg-highlight text-ink" : "bg-tick-wash text-tick",
+        low ? "bg-highlight text-[#1a1220]" : "bg-tick-wash text-tick",
         className,
       )}
     >

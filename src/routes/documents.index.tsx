@@ -116,7 +116,7 @@ function Documents() {
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-medium transition-colors",
                 filter === f.key
-                  ? "bg-ink text-white"
+                  ? "bg-ink text-ledger"
                   : "text-pencil hover:text-ink",
               )}
             >

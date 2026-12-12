@@ -9,7 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-plum text-white shadow-control hover:bg-plum-deep",
+        default:
+          "bg-plum-fill text-white shadow-control hover:bg-plum-fill-hover",
         destructive: "bg-stamp text-white shadow-control hover:bg-stamp/90",
         outline:
           "border border-rule-strong bg-sheet text-ink hover:border-ink/40",

@@ -75,12 +75,15 @@ function Login() {
 
   return (
     <div className="grid min-h-screen bg-ledger lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="ruled relative hidden flex-col justify-between overflow-hidden border-r border-rule bg-plum-wash px-12 py-10 [--rule-tint:rgb(110_35_80/7%)] lg:flex xl:px-16">
+      <aside className="ruled relative hidden flex-col justify-between overflow-hidden border-r border-rule bg-sheet px-12 py-10 [--rule-tint:rgb(255_255_255/3.5%)] lg:flex xl:px-16">
         <Link to="/" className="w-fit">
           <Logo />
         </Link>
 
-        <div className="relative mx-auto w-full max-w-sm py-12" aria-hidden>
+        <div
+          className="theme-paper relative mx-auto w-full max-w-sm bg-transparent py-12"
+          aria-hidden
+        >
           <div className="absolute inset-x-6 bottom-10 top-20 rotate-[-4deg] rounded-[3px] border border-rule bg-sheet shadow-sheet" />
           <div className="absolute inset-x-3 bottom-6 top-16 rotate-[2.5deg] rounded-[3px] border border-rule bg-sheet shadow-sheet" />
           <div className="relative mx-auto mt-16 rounded-[3px] border border-rule bg-sheet px-7 pb-8 pt-6 shadow-lift">

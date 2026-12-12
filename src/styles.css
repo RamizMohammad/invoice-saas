@@ -64,6 +64,8 @@
   --color-rule-strong: var(--rule-strong);
   --color-pencil: var(--pencil);
   --color-night: var(--night);
+  --color-plum-fill: var(--plum-fill);
+  --color-plum-fill-hover: var(--plum-fill-hover);
   --color-night-2: var(--night-2);
   --color-night-rule: var(--night-rule);
   --color-night-text: var(--night-text);
@@ -72,28 +74,31 @@
   --font-display: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --shadow-sheet: 0 1px 0 rgb(34 23 42 / 4%), 0 1px 2px rgb(34 23 42 / 6%), 0 18px 40px -24px rgb(34 23 42 / 28%);
-  --shadow-lift: 0 1px 2px rgb(34 23 42 / 8%), 0 28px 60px -30px rgb(34 23 42 / 40%);
-  --shadow-control: 0 1px 0 rgb(34 23 42 / 6%), inset 0 1px 0 rgb(255 255 255 / 12%);
+  --shadow-sheet: inset 0 1px 0 rgb(255 255 255 / 3.5%), 0 1px 2px rgb(0 0 0 / 30%), 0 18px 40px -24px rgb(0 0 0 / 70%);
+  --shadow-lift: inset 0 1px 0 rgb(255 255 255 / 4%), 0 2px 4px rgb(0 0 0 / 35%), 0 32px 70px -30px rgb(0 0 0 / 80%);
+  --shadow-control: 0 1px 0 rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 10%);
 }
 
 :root {
-  --ledger: #efece6;
-  --sheet: #fbfaf7;
-  --ink: #1a1220;
-  --plum: #6e2350;
-  --plum-deep: #4f1739;
-  --plum-wash: #f4e9ef;
-  --tick: #1e6a50;
-  --tick-wash: #e3f1ea;
+  /* Dark desk: the default. Paper only where a document is shown (.theme-paper). */
+  --ledger: #110c15;
+  --sheet: #19121e;
+  --ink: #eee6f0;
+  --plum: #d48ab5;
+  --plum-fill: #8e2f66;
+  --plum-fill-hover: #a33a77;
+  --plum-deep: #f5d6e8;
+  --plum-wash: #2b1a2b;
+  --tick: #6fd0a3;
+  --tick-wash: #12261d;
   --highlight: #f3d54e;
-  --highlight-wash: #fbf1bf;
-  --stamp: #b42318;
-  --stamp-wash: #fbe9e7;
-  --rule: #e0dbd2;
-  --rule-strong: #c6bfb4;
-  --pencil: #554d5c;
-  --night: #1b1320;
+  --highlight-wash: #2c2614;
+  --stamp: #ff8a7a;
+  --stamp-wash: #2e1514;
+  --rule: #2b2131;
+  --rule-strong: #43364b;
+  --pencil: #a59bab;
+  --night: #0a070c;
   --night-2: #261b2d;
   --night-rule: #3a2d42;
   --night-text: #e9e1ec;
@@ -105,11 +110,11 @@
   --card-foreground: var(--ink);
   --popover: var(--sheet);
   --popover-foreground: var(--ink);
-  --primary: var(--plum);
+  --primary: var(--plum-fill);
   --primary-foreground: #ffffff;
-  --secondary: #e6e2da;
+  --secondary: #241a2a;
   --secondary-foreground: var(--ink);
-  --muted: #e6e2da;
+  --muted: #241a2a;
   --muted-foreground: var(--pencil);
   --accent: var(--plum-wash);
   --accent-foreground: var(--plum-deep);
@@ -122,7 +127,7 @@
 
 @layer base {
   * { border-color: var(--color-border); }
-  html { background-color: var(--ledger); color-scheme: light; }
+  html { background-color: var(--ledger); color-scheme: dark; }
   body {
     min-height: 100vh;
     background: var(--ledger);
@@ -132,7 +137,7 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
-  ::selection { background: var(--highlight); color: var(--ink); }
+  ::selection { background: var(--highlight); color: #1a1220; }
   h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.022em; text-wrap: balance; }
   p { text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--plum); outline-offset: 2px; }
@@ -153,18 +158,35 @@
  * tokens so components inside keep their classes and simply read light-on-dark.
  */
 .theme-night {
-  --ink: #f1eaf3;
-  --pencil: #a99fb0;
-  --rule: #33273b;
-  --rule-strong: #4a3c53;
-  --ledger: #2a1f31;
-  --sheet: #231a2a;
-  --plum: #c77aa6;
-  --plum-deep: #f6dcea;
-  --plum-wash: #3b2541;
+  --ledger: #1d1523;
+  --sheet: #150f19;
+  --rule: #261d2c;
   background-color: var(--night);
   color: var(--ink);
-  color-scheme: dark;
+}
+
+/*
+ * Paper: a real document (the hero invoice, the sign-in sample) stays a lit sheet
+ * on the dark desk. Re-points the tokens back to the light ledger palette.
+ */
+.theme-paper {
+  --ledger: #ebe6dc;
+  --sheet: #f4f0e8;
+  --ink: #1a1220;
+  --plum: #6e2350;
+  --plum-deep: #4f1739;
+  --plum-wash: #f0e2ea;
+  --tick: #1e6a50;
+  --tick-wash: #dcebe2;
+  --highlight-wash: #f6e9a8;
+  --stamp: #b42318;
+  --rule: #dcd5c9;
+  --rule-strong: #c4bcaf;
+  --pencil: #5a5260;
+  --shadow-sheet: 0 1px 2px rgb(0 0 0 / 30%), 0 30px 60px -28px rgb(0 0 0 / 85%);
+  --shadow-lift: 0 1px 2px rgb(0 0 0 / 30%), 0 36px 80px -30px rgb(0 0 0 / 90%);
+  color: var(--ink);
+  color-scheme: light;
 }
 
 /* Highlighter stroke behind text, drawn left to right when .is-on is added. */
