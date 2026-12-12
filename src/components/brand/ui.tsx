@@ -13,13 +13,13 @@ type Size = "sm" | "md" | "lg";
 
 const VARIANT: Record<Variant, string> = {
   primary:
-    "bg-plum text-white shadow-control hover:bg-plum-deep active:bg-plum-deep",
+    "bg-plum text-white shadow-control hover:bg-plum-deep hover:shadow-[0_6px_16px_-6px_rgb(79_23_57/55%)] active:bg-plum-deep active:shadow-control",
   secondary:
-    "border border-rule-strong bg-sheet text-ink shadow-[0_1px_0_rgb(34_23_42/5%)] hover:border-ink/40 hover:bg-white",
+    "border border-rule-strong bg-sheet text-ink shadow-[0_1px_0_rgb(34_23_42/5%)] hover:border-ink/40 hover:shadow-[0_4px_12px_-6px_rgb(34_23_42/25%)]",
   quiet: "text-ink hover:bg-ink/[0.05]",
   danger:
     "border border-stamp/30 bg-sheet text-stamp hover:border-stamp/60 hover:bg-stamp-wash",
-  inverse: "bg-white text-plum-deep hover:bg-plum-wash",
+  inverse: "bg-sheet text-plum-deep hover:bg-plum-wash",
 };
 
 const SIZE: Record<Size, string> = {
@@ -35,7 +35,7 @@ export function buttonClass(
   className?: string,
 ) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-colors duration-150 select-none",
+    "inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 select-none active:translate-y-px",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum",
     "disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
     VARIANT[variant],
@@ -155,23 +155,23 @@ export function LogoMark({ className }: { className?: string }) {
         width="20"
         height="18"
         rx="2"
-        fill="#fff"
-        stroke="var(--ink)"
+        fill="#fbfaf7"
+        stroke="#1a1220"
         strokeWidth="1.5"
       />
       <path
         d="M10 21.5h12M10 25.5h8"
-        stroke="var(--plum)"
+        stroke="#6e2350"
         strokeWidth="1.6"
         strokeLinecap="round"
       />
-      <circle cx="9" cy="6.5" r="3.4" fill="var(--plum)" />
-      <circle cx="23" cy="6.5" r="3.4" fill="var(--plum)" />
-      <ellipse cx="16" cy="10.5" rx="8.6" ry="7" fill="var(--plum)" />
+      <circle cx="9" cy="6.5" r="3.4" fill="#6e2350" />
+      <circle cx="23" cy="6.5" r="3.4" fill="#6e2350" />
+      <ellipse cx="16" cy="10.5" rx="8.6" ry="7" fill="#6e2350" />
       <ellipse cx="16" cy="13" rx="3.6" ry="2.6" fill="#efe3d3" />
-      <ellipse cx="16" cy="11.9" rx="1.4" ry="1" fill="var(--ink)" />
-      <circle cx="12.6" cy="9.2" r="1" fill="var(--ink)" />
-      <circle cx="19.4" cy="9.2" r="1" fill="var(--ink)" />
+      <ellipse cx="16" cy="11.9" rx="1.4" ry="1" fill="#1a1220" />
+      <circle cx="12.6" cy="9.2" r="1" fill="#1a1220" />
+      <circle cx="19.4" cy="9.2" r="1" fill="#1a1220" />
     </svg>
   );
 }

@@ -150,7 +150,7 @@ function Documents() {
           <div className="flex flex-col items-center px-6 py-16 text-center">
             <Bear
               pose={all.length ? "review" : "upload"}
-              bubble="none"
+
               glow={false}
               className="w-28"
             />

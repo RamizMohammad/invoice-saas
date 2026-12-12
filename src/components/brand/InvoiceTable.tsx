@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ChevronRight } from "lucide-react";
 import type { Extraction } from "@/lib/api";
 import { StatusBadge } from "@/components/brand/ui";
 import {
@@ -58,11 +59,11 @@ export function InvoiceTable({
               key={e.id}
               className="relative transition-colors hover:bg-ledger/70"
             >
-              <td className="max-w-0 px-6 py-3">
+              <td className="max-w-0 px-6 py-3 shadow-[inset_0_0_0_transparent] transition-shadow group-hover:shadow-[inset_3px_0_0_var(--plum)]">
                 <Link
                   to="/documents/$id"
                   params={{ id: e.id }}
-                  className="block truncate font-medium text-ink after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-plum"
+                  className="block truncate font-medium text-ink transition-colors group-hover:text-plum-deep after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-plum"
                 >
                   {number ?? e.file.filename}
                 </Link>
@@ -91,7 +92,10 @@ export function InvoiceTable({
                 )}
               </td>
               <td className="hidden whitespace-nowrap px-6 py-3 text-right text-[13px] text-pencil lg:table-cell">
-                {relativeTime(e.created_at)}
+                <span className="inline-flex items-center gap-1.5">
+                  {relativeTime(e.created_at)}
+                  <ChevronRight className="-mr-1 h-3.5 w-3.5 -translate-x-1 text-plum opacity-0 transition-[opacity,transform] group-hover:translate-x-0 group-hover:opacity-100" />
+                </span>
               </td>
             </tr>
           );

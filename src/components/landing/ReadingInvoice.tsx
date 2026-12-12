@@ -52,7 +52,23 @@ export function ReadingInvoice({ className }: { className?: string }) {
   const { read, replay } = useReading();
   const on = (id: string) => CHECKS.findIndex((c) => c.id === id) < read;
   const stamped = read > CHECKS.length;
-  const mark = (id: string) => cn("marker -mx-0.5 px-0.5", on(id) && "is-on");
+  // Hovering a margin note points at the value it checked, and the other way round.
+  const [focus, setFocus] = useState<string | null>(null);
+  const dim = (id: string) => focus !== null && focus !== id && "opacity-35";
+  const point = (id: string) =>
+    focus === id &&
+    "outline-2 outline-offset-2 outline-plum rounded-[2px] outline";
+  const hover = (id: string) => ({
+    onMouseEnter: () => on(id) && setFocus(id),
+    onMouseLeave: () => setFocus(null),
+  });
+  const mark = (id: string) =>
+    cn(
+      "marker -mx-0.5 px-0.5 transition-[opacity,outline-color] duration-200",
+      on(id) && "is-on",
+      dim(id),
+      point(id),
+    );
 
   return (
     <figure
@@ -65,7 +81,7 @@ export function ReadingInvoice({ className }: { className?: string }) {
           <div className="flex items-start justify-between gap-6 border-b border-ink pb-4">
             <div>
               <p className="text-[17px] font-semibold tracking-tight">
-                <span className={mark("supplier")}>
+                <span className={mark("supplier")} {...hover("supplier")}>
                   Chennai Poly Pack Pvt Ltd
                 </span>
               </p>
@@ -73,7 +89,10 @@ export function ReadingInvoice({ className }: { className?: string }) {
                 Plot 14, SIDCO Industrial Estate, Ambattur, Chennai 600098
               </p>
               <p className="tabular mt-1 font-mono text-[12px]">
-                GSTIN <span className={mark("gstin")}>33AAPFU0939F1Z2</span>
+                GSTIN{" "}
+                <span className={mark("gstin")} {...hover("gstin")}>
+                  33AAPFU0939F1Z2
+                </span>
               </p>
             </div>
             <div className="flex items-start gap-4 text-right">
@@ -103,12 +122,17 @@ export function ReadingInvoice({ className }: { className?: string }) {
             <div className="text-right">
               <p className="text-pencil">Invoice</p>
               <p className="tabular font-mono text-[12px]">
-                <span className={cn(mark("number"), "whitespace-nowrap")}>
+                <span
+                  className={cn(mark("number"), "whitespace-nowrap")}
+                  {...hover("number")}
+                >
                   SE/25-26/1741
                 </span>
               </p>
               <p className="tabular font-mono text-[12px]">
-                <span className={mark("number")}>05-11-2026</span>
+                <span className={mark("number")} {...hover("number")}>
+                  05-11-2026
+                </span>
               </p>
               <p className="mt-1 hidden text-pencil sm:block">
                 Place of supply: Karnataka (29)
@@ -127,9 +151,12 @@ export function ReadingInvoice({ className }: { className?: string }) {
             </thead>
             <tbody
               className={cn(
-                "font-mono text-[12px] transition-colors duration-500",
+                "font-mono text-[12px] transition-[background-color,opacity] duration-300",
                 on("items") && "bg-highlight-wash",
+                dim("items"),
+                focus === "items" && "outline-2 outline-plum outline",
               )}
+              {...hover("items")}
             >
               <tr className="border-b border-rule">
                 <td className="py-2 font-sans text-[12.5px]">
@@ -157,13 +184,17 @@ export function ReadingInvoice({ className }: { className?: string }) {
               <div className="flex justify-between">
                 <dt className="font-sans text-pencil">IGST 18%</dt>
                 <dd>
-                  <span className={mark("tax")}>1,800.00</span>
+                  <span className={mark("tax")} {...hover("tax")}>
+                    1,800.00
+                  </span>
                 </dd>
               </div>
               <div className="flex justify-between border-t border-ink pt-1.5 text-[14px] font-medium">
                 <dt className="font-sans">Total</dt>
                 <dd>
-                  <span className={mark("total")}>₹11,800.00</span>
+                  <span className={mark("total")} {...hover("total")}>
+                    ₹11,800.00
+                  </span>
                 </dd>
               </div>
             </dl>
@@ -202,9 +233,16 @@ export function ReadingInvoice({ className }: { className?: string }) {
           {CHECKS.map((c, i) => (
             <li
               key={c.id}
+              tabIndex={i < read ? 0 : -1}
+              onMouseEnter={() => i < read && setFocus(c.id)}
+              onMouseLeave={() => setFocus(null)}
+              onFocus={() => i < read && setFocus(c.id)}
+              onBlur={() => setFocus(null)}
               className={cn(
-                "flex items-start gap-2 text-[13px] leading-snug transition-opacity duration-300",
+                "-mx-2 flex cursor-default items-start gap-2 rounded-md px-2 py-1 text-[13px] leading-snug transition-[opacity,background-color] duration-300 focus-visible:outline-2 focus-visible:outline-plum",
                 i < read ? "opacity-100" : "opacity-0",
+                focus === c.id && "bg-sheet shadow-sheet",
+                focus !== null && focus !== c.id && i < read && "opacity-50",
               )}
             >
               <Tick
@@ -228,7 +266,7 @@ export function ReadingInvoice({ className }: { className?: string }) {
       {/* the bear checks the sheet from its lower-left corner */}
       <Bear
         pose="review"
-        bubble="none"
+
         priority
         className="absolute -bottom-16 -left-8 hidden w-36 sm:block xl:-left-10 xl:w-40"
       />

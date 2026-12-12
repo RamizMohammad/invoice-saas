@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   BookOpenText,
   FileStack,
@@ -104,6 +104,66 @@ function UsageMeter() {
   );
 }
 
+/**
+ * The sidebar bear mirrors the account's queue: scanning while invoices are being
+ * read, a thumbs-up for a few seconds when the queue empties, dozing when idle.
+ * Shares the dashboard's "recent" query, so it costs no extra requests there.
+ */
+function SidebarBear({ idle }: { idle: boolean }) {
+  const recent = useQuery({
+    queryKey: ["extractions", "recent"],
+    queryFn: () => api.extractions.list({ limit: 10 }),
+    refetchInterval: (q) =>
+      q.state.data?.items.some((e) =>
+        ["queued", "processing", "pending"].includes(e.status),
+      )
+        ? 2500
+        : false,
+  });
+  const working =
+    recent.data?.items.filter((e) =>
+      ["queued", "processing", "pending"].includes(e.status),
+    ).length ?? 0;
+  const [justDone, setJustDone] = useState(false);
+  const was = useRef(working);
+  useEffect(() => {
+    if (was.current > 0 && working === 0) {
+      setJustDone(true);
+      const id = window.setTimeout(() => setJustDone(false), 6000);
+      was.current = working;
+      return () => window.clearTimeout(id);
+    }
+    was.current = working;
+    return undefined;
+  }, [working]);
+
+  const pose = working ? "scan" : justDone ? "done" : "read";
+  const caption = working
+    ? `Reading ${working} invoice${working === 1 ? "" : "s"}`
+    : justDone
+      ? "Queue cleared"
+      : idle
+        ? "Waiting for the next invoice"
+        : "Nothing in the queue";
+
+  return (
+    <div className="px-3 pb-1">
+      <div className="relative mx-auto -mb-1 w-24">
+        <Bear pose={pose} sleepy={idle && !working} glow={false} />
+      </div>
+      <p
+        className="relative mt-1 flex items-center justify-center gap-1.5 text-center text-[12px] text-pencil"
+        aria-live="polite"
+      >
+        {working > 0 && (
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-plum" />
+        )}
+        {caption}
+      </p>
+    </div>
+  );
+}
+
 /** Signed-in frame: sidebar, session (GET /api/me) and the sidebar bear. Redirects to /login without a session. */
 export function AppShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -181,16 +241,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mt-auto">
         {/* Pages with a bear of their own (upload, an invoice) don't get a second one here. */}
         {!pathname.startsWith("/extract") &&
-          !/^\/documents\/./.test(pathname) && (
-            <div className="relative mx-auto -mb-3 w-24" aria-hidden>
-              <Bear pose="read" sleepy={idle} bubble="none" glow={false} />
-            </div>
-          )}
+          !/^\/documents\/./.test(pathname) && <SidebarBear idle={idle} />}
         <div className="border-t border-rule pb-4 pt-5">
           <UsageMeter />
           {data && (
             <div className="mx-3 mt-5 flex items-center gap-3 border-t border-rule pt-4">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum text-[11px] font-semibold text-white">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum-wash text-[11px] font-semibold text-plum-deep ring-1 ring-plum/40">
                 {initials}
               </span>
               <div className="min-w-0 flex-1 leading-tight">
@@ -218,11 +274,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-ledger">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-rule bg-sheet lg:block">
+      <aside className="theme-night fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-rule lg:block">
         {sidebar}
       </aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule bg-sheet px-4 lg:hidden">
+      <header className="theme-night sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule px-4 lg:hidden">
         <Link to="/dashboard">
           <Logo />
         </Link>
@@ -241,7 +297,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             className="absolute inset-0 bg-ink/40"
             onClick={() => setOpen(false)}
           />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-rule bg-sheet shadow-lift">
+          <aside className="theme-night absolute inset-y-0 left-0 w-72 border-r border-rule shadow-lift">
             <button
               onClick={() => setOpen(false)}
               aria-label="Close menu"

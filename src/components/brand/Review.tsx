@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   errorMessage,
@@ -55,25 +55,33 @@ export function EditableValue({
   };
 
   return (
-    <input
-      value={draft}
-      readOnly={readOnly || busy}
-      aria-label={label}
-      placeholder="Not found"
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") {
-          setDraft(saved);
-        }
-      }}
-      className={cn(
-        "w-full rounded-[4px] bg-transparent px-2 py-1 font-mono text-[13px] text-ink outline-none transition-colors placeholder:font-sans placeholder:text-pencil/60 placeholder:italic hover:bg-ink/[0.035] focus:bg-sheet focus:ring-2 focus:ring-plum/30",
-        busy && "opacity-60",
-        className,
+    <span className="relative block">
+      <input
+        value={draft}
+        readOnly={readOnly || busy}
+        aria-label={label}
+        placeholder="Not found"
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape") {
+            setDraft(saved);
+          }
+        }}
+        className={cn(
+          "peer w-full rounded-[4px] bg-transparent py-1 pl-2 pr-7 font-mono text-[13px] text-ink outline-none transition-[background-color,box-shadow] placeholder:font-sans placeholder:text-pencil/60 placeholder:italic group-hover:bg-sheet group-hover:ring-1 group-hover:ring-rule-strong focus:bg-sheet focus:ring-2 focus:ring-plum/40",
+          busy && "opacity-60",
+          className,
+        )}
+      />
+      {!readOnly && (
+        <Pencil
+          aria-hidden
+          className="pointer-events-none absolute right-2 top-1/2 h-3 w-3 -translate-y-1/2 text-pencil opacity-0 transition-opacity group-hover:opacity-100 peer-focus:opacity-0"
+        />
       )}
-    />
+    </span>
   );
 }
 
@@ -135,7 +143,7 @@ export function FieldsEditor({
                 <div
                   key={path}
                   className={cn(
-                    "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto]",
+                    "group grid grid-cols-[minmax(0,1fr)_auto] items-center transition-colors hover:bg-ledger/50 gap-x-3 gap-y-0.5 px-5 py-2 sm:grid-cols-[11rem_minmax(0,1fr)_auto]",
                     low && "bg-highlight-wash/60",
                   )}
                 >
@@ -145,7 +153,7 @@ export function FieldsEditor({
                   >
                     {label}
                   </dt>
-                  <dd className="-mx-2 min-w-0">
+                  <dd className="relative -mx-2 min-w-0">
                     <EditableValue
                       value={f?.value ?? null}
                       label={

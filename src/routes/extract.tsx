@@ -249,7 +249,7 @@ function Extract() {
             >
               <Bear
                 pose={pose}
-                bubble="none"
+
                 catching={dragging}
                 celebrate={party}
                 glow={false}

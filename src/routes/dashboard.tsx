@@ -159,7 +159,7 @@ function Dashboard() {
             </div>
           ) : items.length === 0 ? (
             <div className="flex flex-col items-center px-6 py-14 text-center">
-              <Bear pose="upload" bubble="none" glow={false} className="w-28" />
+              <Bear pose="upload" glow={false} className="w-28" />
               <p className="mt-5 font-medium">No invoices yet</p>
               <p className="mt-1 max-w-xs text-sm text-pencil">
                 Upload a PDF or a photo of an invoice and the values show up
@@ -184,7 +184,7 @@ function Dashboard() {
               <div className="mt-3 flex items-center gap-4 rounded-[10px] border border-dashed border-rule-strong px-5 py-4">
                 <Bear
                   pose="done"
-                  bubble="none"
+
                   glow={false}
                   className="w-14 shrink-0"
                 />
@@ -201,7 +201,7 @@ function Dashboard() {
                       <Link
                         to="/documents/$id"
                         params={{ id: e.id }}
-                        className="block rounded-[10px] border border-rule bg-sheet px-4 py-3 transition-colors hover:border-rule-strong"
+                        className="block rounded-[10px] border border-rule bg-sheet px-4 py-3 transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-rule-strong hover:shadow-sheet"
                       >
                         <div className="flex items-baseline justify-between gap-3">
                           <span className="truncate text-[14px] font-medium">

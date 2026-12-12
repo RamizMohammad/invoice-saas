@@ -114,7 +114,7 @@ function Login() {
           <div className="absolute -right-12 top-0 w-36">
             <Bear
               pose={signup ? "upload" : "read"}
-              bubble="none"
+
               glow={false}
             />
           </div>

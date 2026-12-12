@@ -261,7 +261,7 @@ function HowItWorks() {
         {/* the bear sits on the edge of the table, with the pile he's about to read */}
         <Bear
           pose="upload"
-          bubble="none"
+
           glow={false}
           className="absolute right-8 bottom-full hidden w-32 translate-y-[18%] md:block lg:right-14 lg:w-36"
         />
@@ -837,7 +837,7 @@ function Questions() {
         </p>
         <Bear
           pose="read"
-          bubble="none"
+
           className="mt-12 hidden w-40 lg:block"
         />
       </div>
@@ -857,7 +857,7 @@ function Questions() {
 
 function Closing() {
   return (
-    <section className="ruled border-t border-rule bg-plum-wash [--rule-tint:rgb(110_35_80/7%)]">
+    <section className="theme-night ruled [--rule-tint:rgb(255_255_255/4%)]">
       <div
         className={cn(
           "grid items-end gap-10 pt-20 md:grid-cols-[minmax(0,1fr)_auto] md:pt-24",
@@ -876,7 +876,11 @@ function Closing() {
             <Link
               to="/login"
               search={{ mode: "signup" }}
-              className={buttonClass("primary", "lg")}
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-highlight text-[#1a1220] hover:bg-[#f7df6e] hover:shadow-[0_8px_24px_-8px_rgb(243_213_78/45%)]",
+              )}
             >
               Create your account
             </Link>
@@ -885,11 +889,7 @@ function Closing() {
             </Link>
           </div>
         </div>
-        <Bear
-          pose="done"
-          bubble="none"
-          className="mx-auto -mb-1 w-48 md:w-60"
-        />
+        <Bear pose="done" glow={false} className="mx-auto -mb-1 w-48 md:w-60" />
       </div>
     </section>
   );
@@ -899,7 +899,7 @@ function Footer() {
   return (
     <footer
       className={cn(
-        "flex flex-wrap border-t border-rule items-center justify-between gap-x-10 gap-y-6 py-10 text-[14px] text-pencil",
+        "theme-night flex flex-wrap border-t border-rule items-center justify-between gap-x-10 gap-y-6 py-10 text-[14px] text-pencil",
         GUTTER,
       )}
     >

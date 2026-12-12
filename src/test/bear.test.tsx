@@ -1,43 +1,34 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 
-import { Bear, QUIPS } from "@/components/bear/Bear";
+import { Bear } from "@/components/bear/Bear";
 
 describe("Bear", () => {
-  it("shows its line and a quip when poked", () => {
-    render(<Bear pose="read" say="Hello there" />);
-    expect(screen.getByRole("status")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /poke the bear/i }));
-    const text = screen.getByRole("status").textContent ?? "";
-    // the bubble types the quip out; the first character is already there
-    expect(QUIPS.read.some((q) => q.startsWith(text.slice(0, 1)))).toBe(true);
+  it("is decoration only: no button to poke, hidden from screen readers", () => {
+    const { container } = render(<Bear pose="read" />);
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("cycles through several lines", () => {
-    vi.useFakeTimers();
-    const { container } = render(<Bear pose="scan" say={["one", "two"]} />);
-    const bubble = () => container.querySelector('[role="status"]');
-    expect(bubble()).toBeInTheDocument();
-    act(() => {
-      vi.advanceTimersByTime(4300);
-    });
-    expect(bubble()).toBeInTheDocument();
-    vi.useRealTimers();
+  it("crossfades to a new pose instead of swapping the picture", () => {
+    const { container, rerender } = render(<Bear pose="read" />);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+    rerender(<Bear pose="scan" />);
+    expect(container.querySelectorAll("img")).toHaveLength(2);
+    expect(container.querySelector(".animate-pose-out")).toBeInTheDocument();
   });
 
   it("snoozes when sleepy and catches papers while a file is dragged", () => {
-    const { container, rerender } = render(
-      <Bear pose="upload" sleepy bubble="none" />,
-    );
+    const { container, rerender } = render(<Bear pose="upload" sleepy />);
     expect(container.querySelectorAll(".bear-z")).toHaveLength(3);
-    rerender(<Bear pose="upload" catching bubble="none" />);
+    rerender(<Bear pose="upload" catching />);
     expect(container.querySelectorAll(".bear-paper")).toHaveLength(3);
   });
 
   it("throws confetti only when something finishes", () => {
-    const { container, rerender } = render(<Bear pose="done" bubble="none" />);
+    const { container, rerender } = render(<Bear pose="done" />);
     expect(container.querySelectorAll(".bear-confetti")).toHaveLength(0);
-    rerender(<Bear pose="done" bubble="none" celebrate={1} />);
+    rerender(<Bear pose="done" celebrate={1} />);
     expect(container.querySelectorAll(".bear-confetti").length).toBeGreaterThan(
       10,
     );

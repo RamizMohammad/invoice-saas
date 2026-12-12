@@ -122,7 +122,7 @@ function DocumentPage() {
   if (!e)
     return (
       <div className="flex flex-col items-center py-24 text-center">
-        <Bear pose="review" bubble="none" glow={false} className="w-32" />
+        <Bear pose="review" glow={false} className="w-32" />
         <h1 className="mt-6 text-xl font-semibold">This document isn't here</h1>
         <p className="mt-1.5 max-w-sm text-sm text-pencil">
           {q.error
@@ -403,7 +403,7 @@ function DocumentPage() {
             <div className="flex items-start gap-3">
               <Bear
                 pose={verdict.pose}
-                bubble="none"
+
                 glow={false}
                 className="-mb-2 -ml-1 w-16 shrink-0"
               />

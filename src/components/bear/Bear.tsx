@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { cn } from "@/lib/utils";
 import read from "@/assets/bear/read.webp";
 import scan from "@/assets/bear/scan.webp";
@@ -32,31 +38,6 @@ const POSES: Record<Pose, { src: string; w: number; h: number; alt: string }> =
     },
   };
 
-/** What the bear says when he's poked, by pose. */
-export const QUIPS: Record<Pose, string[]> = {
-  read: [
-    "Reading it line by line.",
-    "Every value gets a confidence score.",
-    "The GSTIN check character adds up.",
-  ],
-  scan: [
-    "Reading every page.",
-    "Tables take a moment longer.",
-    "Almost through.",
-  ],
-  review: [
-    "Taking a closer look at that total.",
-    "Low confidence means a person should check.",
-    "Lines, tax and total should agree.",
-  ],
-  upload: [
-    "Ready for the next file.",
-    "PDFs and photos both work.",
-    "Up to 30 MB a file.",
-  ],
-  done: ["All checks passed.", "Ready to export.", "Done. Nothing to fix."],
-};
-
 const CONFETTI_COLORS = [
   "var(--plum)",
   "var(--highlight)",
@@ -65,175 +46,101 @@ const CONFETTI_COLORS = [
   "var(--plum-wash)",
 ];
 
-function Typed({ text }: { text: string }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    setN(0);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setN(text.length);
-      return;
-    }
-    const id = window.setInterval(
-      () =>
-        setN((v) => {
-          if (v >= text.length) window.clearInterval(id);
-          return Math.min(text.length, v + 1);
-        }),
-      28,
-    );
-    return () => window.clearInterval(id);
-  }, [text]);
-  return (
-    <span className={n < text.length ? "caret" : undefined}>
-      {text.slice(0, n)}
-    </span>
-  );
-}
-
-export function SpeechBubble({
-  text,
-  side = "left",
-  className,
-}: {
-  text: string;
-  side?: "left" | "right" | "top";
-  className?: string;
-}) {
-  return (
-    <div
-      key={text}
-      role="status"
-      className={cn(
-        "animate-bubble pointer-events-none absolute z-20 w-max max-w-[15rem] rounded-lg border border-rule bg-sheet px-3.5 py-2 text-[13px] leading-snug font-medium text-ink shadow-sheet",
-        side === "left" && "right-[78%] top-[6%] rounded-br-sm",
-        side === "right" && "left-[78%] top-[6%] rounded-bl-sm",
-        side === "top" && "inset-x-0 bottom-full mx-auto mb-2",
-        className,
-      )}
-    >
-      <Typed text={text} />
-    </div>
-  );
-}
-
 /**
- * The Bear Docs mascot.
+ * The Bear Docs mascot. He is not a toy: he only changes when something real
+ * happens in the product.
  *
- * Each pose has its own moment: the scanner throws a sweeping beam, the
- * magnifier gleams, the paper stack catches flying pages while `catching`,
- * `sleepy` brings out the Z's, and bumping `celebrate` throws confetti once.
- * Poking him makes him hop. Motion respects prefers-reduced-motion.
+ * - A new `pose` crossfades from the old one on a shared baseline, so it reads
+ *   as the same bear moving, not a picture being swapped.
+ * - `catching` (a file is dragged over) makes him lean in and catch pages.
+ * - `sleepy` (the person has been idle) dims him and brings out the Z's.
+ * - Bumping `celebrate` (a batch finished) gives one small hop and confetti.
+ * - The scanner beam and magnifier gleam run only in those poses.
+ *
+ * Decorative: hidden from screen readers, the page says what happened in words.
+ * Motion respects prefers-reduced-motion.
  */
 export function Bear({
   pose = "read",
-  say,
-  bubble = "left",
   className,
   catching = false,
   sleepy = false,
   celebrate = 0,
   glow = true,
-  quips = true,
   priority = false,
 }: {
   pose?: Pose;
-  /** A line, or lines cycled every few seconds. */
-  say?: string | string[];
-  bubble?: "left" | "right" | "top" | "none";
-  className?: string;
+  className?: string | undefined;
   catching?: boolean;
   sleepy?: boolean;
-  /** Bump to fire the confetti again. */
+  /** Bump to celebrate once (a hop and confetti). */
   celebrate?: number;
+  /** A soft floor shadow under his feet. */
   glow?: boolean;
-  quips?: boolean;
   priority?: boolean;
 }) {
   const p = POSES[pose];
+  const [leaving, setLeaving] = useState<Pose | null>(null);
+  const shown = useRef(pose);
   const [hop, setHop] = useState(0);
-  const [quip, setQuip] = useState<string | null>(null);
-  const [lineIndex, setLineIndex] = useState(0);
   const [burst, setBurst] = useState(0);
-  const lines = useMemo(
-    () => (say === undefined ? [] : Array.isArray(say) ? say : [say]),
-    [say],
-  );
 
-  useEffect(() => setLineIndex(0), [lines]);
+  // Crossfade: keep the outgoing pose on top while it fades away.
   useEffect(() => {
-    if (lines.length < 2) return;
-    const id = window.setInterval(
-      () => setLineIndex((i) => (i + 1) % lines.length),
-      4200,
-    );
-    return () => window.clearInterval(id);
-  }, [lines]);
+    if (shown.current === pose) return;
+    setLeaving(shown.current);
+    shown.current = pose;
+  }, [pose]);
 
-  // Confetti only when the page says something finished (celebrate goes up), never on load.
+  // Only when the page says something finished, never on load.
   useEffect(() => {
-    if (celebrate > 0) setBurst((b) => b + 1);
+    if (celebrate > 0) {
+      setBurst((b) => b + 1);
+      setHop((h) => h + 1);
+    }
   }, [celebrate]);
 
-  useEffect(() => {
-    if (!quip) return;
-    const id = window.setTimeout(() => setQuip(null), 3200);
-    return () => window.clearTimeout(id);
-  }, [quip]);
-
-  const poke = () => {
-    setHop((h) => h + 1);
-    if (quips) {
-      const options = QUIPS[pose].filter((q) => q !== quip);
-      setQuip(options[Math.floor(Math.random() * options.length)] ?? null);
-    }
-  };
-
-  const line =
-    quip ?? (sleepy ? "Zzz… drop a file to wake me." : lines[lineIndex]);
+  const img = (k: Pose, extra?: string) => (
+    <img
+      src={POSES[k].src}
+      alt=""
+      width={POSES[k].w}
+      height={POSES[k].h}
+      loading={priority ? "eager" : "lazy"}
+      draggable={false}
+      className={cn(
+        "w-full drop-shadow-[0_14px_18px_rgb(34_23_42/0.16)] transition-[filter] duration-700",
+        sleepy && "saturate-[.7] brightness-[.88]",
+        extra,
+      )}
+    />
+  );
 
   return (
-    <div className={cn("relative select-none", className)}>
+    <div
+      aria-hidden
+      className={cn("pointer-events-none relative select-none", className)}
+    >
       {glow && (
-        // A soft floor shadow, so he sits on the page instead of floating over it.
-        <span
-          aria-hidden
-          className="absolute inset-x-[14%] bottom-[1%] h-[5%] rounded-[50%] bg-ink/15 blur-md"
-        />
+        <span className="absolute inset-x-[14%] bottom-[1%] h-[5%] rounded-[50%] bg-ink/15 blur-md" />
       )}
-      {line && bubble !== "none" && <SpeechBubble text={line} side={bubble} />}
-
-      <button
-        type="button"
-        onClick={poke}
-        aria-label={`${p.alt}. Poke the bear`}
-        className="relative block w-full cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-plum"
+      <div
+        key={hop}
+        className={cn(
+          hop ? "animate-hop" : catching ? "animate-lean" : "animate-breathe",
+        )}
+        onAnimationEnd={(e) => {
+          if (e.animationName === "hop") setHop(0);
+        }}
       >
         <div
-          key={hop}
-          className={cn(
-            hop ? "animate-hop" : catching ? "animate-lean" : "animate-breathe",
-          )}
-          onAnimationEnd={(e) => {
-            if (e.animationName === "hop") setHop(0);
-          }}
+          key={pose}
+          className={cn("relative", leaving && "animate-pose-in")}
         >
-          <img
-            src={p.src}
-            alt=""
-            width={p.w}
-            height={p.h}
-            loading={priority ? "eager" : "lazy"}
-            draggable={false}
-            className={cn(
-              "relative w-full drop-shadow-[0_14px_18px_rgb(34_23_42/0.16)] transition-[filter] duration-700",
-              sleepy && "saturate-[.7] brightness-[.85]",
-            )}
-          />
-
+          {img(pose)}
           {pose === "scan" && (
             <span
-              aria-hidden
-              className="bear-beam pointer-events-none absolute left-[95%] top-[22%] h-[9%] w-[70%]"
+              className="bear-beam absolute left-[95%] top-[22%] h-[9%] w-[70%]"
               style={{
                 background:
                   "linear-gradient(90deg, oklch(0.85 0.15 300 / 85%), oklch(0.85 0.15 300 / 0%))",
@@ -243,15 +150,20 @@ export function Bear({
             />
           )}
           {pose === "review" && (
-            <span
-              aria-hidden
-              className="bear-gleam pointer-events-none absolute left-[53%] top-[28%] h-[17%] w-[19%] overflow-hidden rounded-full"
-            />
+            <span className="bear-gleam absolute left-[53%] top-[28%] h-[17%] w-[19%] overflow-hidden rounded-full" />
           )}
         </div>
-      </button>
+        {leaving && (
+          <div
+            className="animate-pose-out absolute inset-x-0 bottom-0"
+            onAnimationEnd={() => setLeaving(null)}
+          >
+            {img(leaving)}
+          </div>
+        )}
+      </div>
 
-      {pose === "done" && burst > 0 && <Confetti key={burst} />}
+      {burst > 0 && <Confetti key={burst} />}
       {catching && pose === "upload" && <FlyingPapers />}
       {sleepy && <Snooze />}
     </div>
