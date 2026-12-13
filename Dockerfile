@@ -37,6 +37,6 @@ RUN python -m compileall -q src migrations && mkdir -p /app/var && chown app /ap
 
 USER app
 
-EXPOSE 8001
+EXPOSE 8010
 # Run migrations first, then start the API. `exec` lets uvicorn receive stop signals.
 CMD ["sh", "-c", "python -m src.app.core.ensure_databases && alembic -n extraction upgrade head && alembic -n accounts upgrade head && exec uvicorn src.app.main:app --host 0.0.0.0 --port 8010 --proxy-headers --no-server-header"]

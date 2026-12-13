@@ -6,7 +6,7 @@ It runs as three containers, plus Postgres, Redis and PixelVault:
 
 ```
  web panel (Vercel) ─┐
- customer API keys ──┴─► app :8001 ──► extraction :8002 ──► lightocr :3000
+ customer API keys ──┴─► app :8010 ──► extraction :8011 ──► lightocr :3000
                           │  login, members, API keys,      engine choice:          OCR only
                           │  usage, Razorpay billing,       light-ocr + rules,
                           │  uploads/downloads (PixelVault), Gemini vision only
@@ -38,8 +38,8 @@ These are the documents API's routes. In the three-container layout it is not ex
 
 ```bash
 curl -H "X-API-Key: $API_KEY" -F file=@bill.pdf -F doc_type=invoice \
-     http://localhost:8001/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
-curl -H "X-API-Key: $API_KEY" http://localhost:8001/v1/extractions/doc_...     # poll until completed or failed
+     http://localhost:8010/v1/extractions      # 202 {"id": "doc_...", "status": "queued"}
+curl -H "X-API-Key: $API_KEY" http://localhost:8010/v1/extractions/doc_...     # poll until completed or failed
 ```
 
 - **One resource per document.** `status` is `pending`, `queued`, `processing`, `completed` or `failed`. `result` holds the latest successful extraction and `error` the reason for a failure. The model is `src/app/documents/results.py`.
@@ -166,12 +166,12 @@ Repositories return plain dicts, so services never see SQL. Ids are prefixed and
 ```bash
 cp .env.example .env
 docker compose up --build
-curl localhost:8001/health
+curl localhost:8010/health
 ```
 
 The stack has these services:
 
-- `app` serves the accounts app, the customer API and the documents API on :8001, and runs the job worker.
+- `app` serves the accounts app, the customer API and the documents API on :8010, and runs the job worker.
 - `extraction` picks the engine and extracts; reachable only by `app` on the compose network.
 - `lightocr` reads text off pages (`services/lightocr`); reachable only by `extraction`.
 - The `app` container creates the database in `DATABASE__URL` only if it doesn't exist, then applies both apps' migrations (extraction tables in `public`, accounts tables in the `accounts` schema) before starting.
@@ -194,8 +194,8 @@ pip install -r requirements-dev.txt
 cp .env.example .env            # STORAGE__BACKEND=local needs no PixelVault; point DATABASE__* at a Postgres
 createdb extraction && createdb accounts
 alembic -n extraction upgrade head && alembic -n accounts upgrade head
-uvicorn src.extraction.main:app --port 8002                     # with LIGHTOCR__URL and/or Gemini set
-ENGINE__URL=http://localhost:8002 uvicorn src.app.main:app --reload --port 8001
+uvicorn src.extraction.main:app --port 8011                     # with LIGHTOCR__URL and/or Gemini set
+ENGINE__URL=http://localhost:8011 uvicorn src.app.main:app --reload --port 8010
 ```
 
 ## light-ocr (services/lightocr)
@@ -220,7 +220,7 @@ Staging and production refuse to start with `pixelvault` and no encryption key.
 
 ## Web panel
 
-`frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the app container only (`VITE_API_URL`, default `http://localhost:8001`), and is deployed separately on Vercel (`frontend/vercel.json`, root directory `frontend`, `VITE_API_URL` set to the app's public HTTPS address). Add the Vercel domains to `ACCOUNTS_APP__CORS_ORIGINS`. `/billing` opens Razorpay Checkout. The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
+`frontend/` is the Bear Docs web panel (TanStack Start, React, Tailwind): landing page, signup and login, overview, uploads, document review and corrections, exports, a developer guide with copy-paste examples, API keys and team members. It talks to the app container only (`VITE_API_URL`, default `http://localhost:8010`), and is deployed separately on Vercel (`frontend/vercel.json`, root directory `frontend`, `VITE_API_URL` set to the app's public HTTPS address). Add the Vercel domains to `ACCOUNTS_APP__CORS_ORIGINS`. `/billing` opens Razorpay Checkout. The bear mascot and his moments live in `frontend/src/components/bear/`. See `frontend/README.md`.
 
 ## Memory
 
@@ -255,7 +255,7 @@ Integration tests run each app's migrations once into a template database, copy 
 Load test against a running stack:
 
 ```bash
-python scripts/loadtest.py --base-url http://localhost:8001 --docs 200 --concurrency 50
+python scripts/loadtest.py --base-url http://localhost:8010 --docs 200 --concurrency 50
 ```
 
 ## Layout

@@ -145,6 +145,10 @@ def _count_pages(data: bytes, content_type: str) -> int:
         return 1
     if content_type == XLSX:
         return _count_sheets(data)
+    if content_type.startswith("image/") and content_type != "image/tiff":
+        # Single-frame images: MuPDF can't open WebP, so check them with OpenCV,
+        # which is also what the extraction service decodes images with.
+        return _check_image(data)
     filetype_hint = "pdf" if content_type == "application/pdf" else content_type.split("/")[-1]
     try:
         with pymupdf.open(stream=data, filetype=filetype_hint) as document:
@@ -154,7 +158,19 @@ def _count_pages(data: bytes, content_type: str) -> int:
     except AppError:
         raise
     except Exception as exc:
+        logger.warning("Upload unreadable | type=%s | %s: %s", content_type, type(exc).__name__, exc)
         raise BadRequestError("The file is damaged or could not be read.") from exc
+
+
+def _check_image(data: bytes) -> int:
+    import cv2
+    import numpy as np
+
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        logger.warning("Upload unreadable | image could not be decoded")
+        raise BadRequestError("The file is damaged or could not be read.")
+    return 1
 
 
 def _count_sheets(data: bytes) -> int:

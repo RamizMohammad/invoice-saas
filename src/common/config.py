@@ -231,7 +231,7 @@ class EngineServiceSettings(BaseModel):
     Extraction container: `key` is the shared secret callers must send as X-Engine-Key.
     """
 
-    url: str | None = None  # e.g. http://extraction:8002
+    url: str | None = None  # e.g. http://extraction:8011
     key: SecretStr | None = None
     timeout_seconds: float = 600.0
     # Connection failures (the container restarting) are retried this many times, with backoff.
