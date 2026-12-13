@@ -15,7 +15,7 @@ Engine choice happens here: light-ocr + rules first, Gemini when they fail
 (src/extraction/extract.py). The app container (src/accounts) owns users,
 files and records, and calls this service from its job worker.
 
-    uvicorn src.extraction.main:app --port 8002
+    uvicorn src.extraction.main:app --port 8011
 """
 
 from __future__ import annotations

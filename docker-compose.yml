@@ -14,7 +14,7 @@ x-backend: &backend
     options: { max-size: "10m", max-file: "3" }
 
 services:
-  # Main API on port 8001. Runs migrations first, then starts the server.
+  # Main API on port 8010. Runs migrations first, then starts the server.
   app:
     <<: *backend
     command: >-
@@ -33,7 +33,7 @@ services:
       extraction: { condition: service_healthy }
     restart: unless-stopped
 
-  # Document extraction service (internal only, port 8002)
+  # Document extraction service (internal only, port 8011)
   extraction:
     <<: *backend
     command: uvicorn src.extraction.main:app --host 0.0.0.0 --port 8011 --no-server-header

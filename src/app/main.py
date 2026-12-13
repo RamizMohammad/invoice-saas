@@ -1,7 +1,7 @@
 """
 The app container: everything customer-facing, in one process.
 
-    uvicorn src.app.main:app --host 0.0.0.0 --port 8001
+    uvicorn src.app.main:app --host 0.0.0.0 --port 8010
 
     accounts app        public API: /api (the web panel on Vercel) and /v1 (API keys),
                         signup, members, keys, usage, payments
