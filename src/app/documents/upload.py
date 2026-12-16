@@ -31,13 +31,14 @@ import logging
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
+from urllib.parse import quote
 
 import filetype
 import pymupdf
 from fastapi import UploadFile
 
 from src.app.core.db import Document, DuplicateError, utcnow
-from src.app.core.storage import StorageBackend, object_key
+from src.app.core.storage import ObjectNotFoundError, StorageBackend, object_key
 from src.app.documents.status import DocumentStatus
 from src.app.documents.tables import DocumentRepository
 from src.common.config import RetentionSettings, UploadSettings
@@ -303,6 +304,14 @@ class DocumentService:
             raise NotFoundError("Extraction not found.")
         return record
 
+    async def original(self, document: Document) -> tuple[bytes, str, str]:
+        """The uploaded file as stored: (bytes, content type, filename)."""
+        try:
+            data = await self._storage.get(document["storage_key"])
+        except ObjectNotFoundError as exc:
+            raise NotFoundError("The uploaded file is no longer available.") from exc
+        return data, document["content_type"], document["filename"]
+
     async def list(
         self,
         *,
@@ -342,6 +351,16 @@ class DocumentService:
                 raise PayloadTooLargeError(f"File size exceeds the {self._upload.max_file_size_mb} MB limit.")
             chunks.append(chunk)
         return b"".join(chunks)
+
+
+def file_headers(filename: str) -> dict[str, str]:
+    """Headers for serving an uploaded file inline: never sniffed as another type."""
+    ascii_name = "".join(ch if ch.isascii() and ch not in '"\\' else "_" for ch in filename) or "document"
+    return {
+        "Content-Disposition": f"inline; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename)}",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "private, max-age=300",
+    }
 
 
 def _clean_filename(name: str | None) -> str:

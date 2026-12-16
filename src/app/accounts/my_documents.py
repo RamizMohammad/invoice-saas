@@ -117,6 +117,14 @@ class ExtractionAccessService:
         row = await self._require(caller, extraction_id)
         return _with_owner(await self._client.correct(extraction_id, body), row)
 
+    async def review(self, caller: Caller, extraction_id: str) -> dict[str, Any]:
+        row = await self._require(caller, extraction_id)
+        return _with_owner(await self._client.review(extraction_id), row)
+
+    async def file(self, caller: Caller, extraction_id: str):
+        await self._require(caller, extraction_id)
+        return await self._client.file(extraction_id)
+
     async def export(self, caller: Caller, extraction_id: str, export_format: str):
         await self._require(caller, extraction_id)
         return await self._client.export(extraction_id, export_format)

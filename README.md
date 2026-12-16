@@ -30,6 +30,8 @@ These are the documents API's routes. In the three-container layout it is not ex
 | `GET /v1/extractions` | newest first, `?doc_type=&status=&limit=&cursor=`, or `?ids=a,b,c` (up to 100) for a batch |
 | `GET /v1/extractions/{id}` | status, then the result |
 | `PATCH /v1/extractions/{id}/fields` | correct fields |
+| `POST /v1/extractions/{id}/review` | confirm the values as they are; marks it reviewed |
+| `GET /v1/extractions/{id}/file` | the uploaded file, served inline |
 | `GET /v1/extractions/{id}/export?format=json\|csv\|xlsx` | download the result |
 | `DELETE /v1/extractions/{id}` | delete the document, its file and its results |
 | `GET /v1/doc-types` | supported types, their formats and fields |
@@ -345,6 +347,8 @@ The customer side of the app container (accounts, members, keys, usage, billing 
 | POST | `/api/extractions` | signed in: upload a file (`file`, `doc_type`, optional `products`) |
 | GET | `/api/extractions`, `/api/extractions/{id}` | signed in: this account's extractions |
 | PATCH | `/api/extractions/{id}/fields` | signed in: correct fields |
+| POST | `/api/extractions/{id}/review` | signed in: confirm the values |
+| GET | `/api/extractions/{id}/file` | signed in: the uploaded file |
 | GET | `/api/extractions/{id}/export?format=` | signed in |
 | DELETE | `/api/extractions/{id}` | owner, admin |
 | GET | `/api/doc-types` | signed in |

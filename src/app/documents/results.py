@@ -131,6 +131,13 @@ class PublicWarning(BaseModel):
     message: str
 
 
+class PublicCheck(BaseModel):
+    code: str
+    passed: bool
+    message: str
+    fields: list[str] = Field(default_factory=list, description="The fields a failed check doubts")
+
+
 class PublicResult(BaseModel):
     extraction_id: str
     status: ExtractionStatus = Field(description="SUCCESS or PARTIAL_SUCCESS (warnings say what is missing)")
@@ -140,6 +147,11 @@ class PublicResult(BaseModel):
     reviewed: bool = Field(description="A person corrected or confirmed the fields")
     revision: int
     warnings: list[PublicWarning]
+    checks: list[PublicCheck] = Field(
+        default_factory=list, description="Every cross-check run on the values (totals, GSTINs, dates), passed or not"
+    )
+    read_seconds: float | None = Field(default=None, description="How long the extraction took")
+    edits: int = Field(default=0, description="How many corrections were saved")
     fields: dict[str, FieldValue]
     line_items: list[dict[str, FieldValue]]
 
@@ -169,6 +181,9 @@ class PublicExtraction(BaseModel):
                 reviewed=bool(record.get("corrections")) or document["status"] == DocumentStatus.REVIEWED,
                 revision=record.get("revision") or 0,
                 warnings=[PublicWarning(**w) for w in record.get("warnings") or []],
+                checks=_checks_of(record),
+                read_seconds=_seconds_between(record.get("started_at"), record.get("finished_at")),
+                edits=len(record.get("corrections") or []),
                 fields=record.get("fields") or {},
                 line_items=record.get("line_items") or [],
             )
@@ -188,6 +203,17 @@ class PublicExtraction(BaseModel):
             result=result,
             error=PublicError(code=error["code"], message=error["message"]) if error else None,
         )
+
+
+def _checks_of(record: dict[str, Any]) -> list[PublicCheck]:
+    master = record.get("master") or {}
+    return [PublicCheck(**check) for check in master.get("checks") or [] if isinstance(check, dict)]
+
+
+def _seconds_between(start: Any, end: Any) -> float | None:
+    if not isinstance(start, datetime) or not isinstance(end, datetime):
+        return None
+    return round((end - start).total_seconds(), 1)
 
 
 # ---- corrections ---------------------------------------------------------------
@@ -623,6 +649,16 @@ class ExtractionService:
             logger.info("Correction saved, document not moved to reviewed | document=%s", document_id)
         logger.info("Fields corrected | document=%s | changes=%d", document_id, len(changes))
         return updated
+
+    async def review(self, document: Document) -> None:
+        """A person checked the values and found them right: mark the document reviewed without changing them."""
+        RequestContext.set_function_type(f"{document['doc_type'].upper()}-REVIEW")
+        await self._require_latest(document)
+        if document["status"] == DocumentStatus.REVIEWED:
+            return
+        if await self._documents.transition(document["id"], DocumentStatus.REVIEWED) is None:
+            raise ConflictError("This document is being extracted again. Reload and try once it is done.")
+        logger.info("Document marked reviewed | document=%s", document["id"])
 
     async def export(self, document: Document, fmt: ExportFormat) -> tuple[bytes, str, str]:
         """Returns (content, media type, filename) for the latest extraction."""
