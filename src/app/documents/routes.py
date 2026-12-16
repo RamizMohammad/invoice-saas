@@ -6,6 +6,8 @@ Every route of the extraction API (FastAPI). Wired up in src/app/documents/api.p
     GET    /v1/extractions              recent extractions, newest first (?ids=a,b,c for a batch)
     GET    /v1/extractions/{id}         status; the result once completed
     PATCH  /v1/extractions/{id}/fields  correct fields (keeps the model's value and an audit trail)
+    POST   /v1/extractions/{id}/review  confirm the values as they are (marks it reviewed)
+    GET    /v1/extractions/{id}/file    the uploaded file, to show beside the values
     GET    /v1/extractions/{id}/export  ?format=json|csv|xlsx
     DELETE /v1/extractions/{id}         delete the document, its file and its results
     GET    /v1/doc-types                supported document types and their fields
@@ -40,7 +42,7 @@ from src.app.documents.results import (
     document_statuses,
 )
 from src.app.documents.status import DocumentStatus
-from src.app.documents.upload import DocumentService
+from src.app.documents.upload import DocumentService, file_headers
 from src.common.errors import BadRequestError, UnauthorizedError
 from src.common.health import HealthService, HealthStatus
 from src.extraction.doc_types import document_types, registered_doc_types
@@ -287,6 +289,20 @@ async def correct_fields(
 ) -> PublicExtraction:
     await extractions.correct(await documents.get(extraction_id), body)
     return await _resource(extractions, await documents.get(extraction_id))
+
+
+@router.post("/extractions/{extraction_id}/review", response_model=PublicExtraction, summary="Confirm the values")
+async def review_extraction(
+    extraction_id: str, documents: DocumentServiceDep, extractions: ExtractionServiceDep
+) -> PublicExtraction:
+    await extractions.review(await documents.get(extraction_id))
+    return await _resource(extractions, await documents.get(extraction_id))
+
+
+@router.get("/extractions/{extraction_id}/file", summary="The uploaded file", response_class=Response)
+async def extraction_file(extraction_id: str, documents: DocumentServiceDep) -> Response:
+    data, media_type, filename = await documents.original(await documents.get(extraction_id))
+    return Response(content=data, media_type=media_type, headers=file_headers(filename))
 
 
 @router.get(

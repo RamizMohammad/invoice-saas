@@ -86,6 +86,12 @@ class ExtractionClient:
     async def correct(self, extraction_id: str, body: dict[str, Any]) -> dict[str, Any]:
         return (await self._request("PATCH", f"/v1/extractions/{extraction_id}/fields", json=body)).json()
 
+    async def review(self, extraction_id: str) -> dict[str, Any]:
+        return (await self._request("POST", f"/v1/extractions/{extraction_id}/review")).json()
+
+    async def file(self, extraction_id: str) -> httpx2.Response:
+        return await self._request("GET", f"/v1/extractions/{extraction_id}/file")
+
     async def export(self, extraction_id: str, export_format: str) -> httpx2.Response:
         return await self._request("GET", f"/v1/extractions/{extraction_id}/export", params={"format": export_format})
 

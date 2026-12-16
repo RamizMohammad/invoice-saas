@@ -34,6 +34,8 @@ routes are served twice, with different callers:
     GET    /extractions              this account's extractions, newest first
     GET    /extractions/{id}         status; the result once completed
     PATCH  /extractions/{id}/fields  correct fields
+    POST   /extractions/{id}/review  confirm the values as they are
+    GET    /extractions/{id}/file    the uploaded file, shown beside the values
     GET    /extractions/{id}/export  ?format=json|csv|xlsx
     DELETE /extractions/{id}         owners, admins and API keys
     GET    /doc-types                the supported document types
@@ -309,6 +311,17 @@ def build_router(get_caller: Callable[..., Awaitable[Caller]]) -> APIRouter:
         body: Annotated[dict[str, Any], Body(description="Same body as the extraction service's PATCH .../fields")],
     ) -> dict[str, Any]:
         return await service.correct(caller, extraction_id, body)
+
+    @router.post("/extractions/{extraction_id}/review", summary="Confirm the values as they are")
+    async def review_extraction(extraction_id: str, caller: CallerDep, service: ExtractionAccessDep) -> dict[str, Any]:
+        return await service.review(caller, extraction_id)
+
+    @router.get("/extractions/{extraction_id}/file", summary="The uploaded file", response_class=Response)
+    async def extraction_file(extraction_id: str, caller: CallerDep, service: ExtractionAccessDep) -> Response:
+        upstream = await service.file(caller, extraction_id)
+        keep = ("content-disposition", "x-content-type-options", "cache-control")
+        headers = {name: upstream.headers[name] for name in keep if name in upstream.headers}
+        return Response(content=upstream.content, media_type=upstream.headers.get("content-type"), headers=headers)
 
     @router.get("/extractions/{extraction_id}/export", summary="Download the result", response_class=Response)
     async def export_extraction(
