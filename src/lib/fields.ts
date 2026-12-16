@@ -440,3 +440,52 @@ export function toCheckCount(e: Extraction): number {
       f.value !== null && f.value !== "" && f.confidence < REVIEW_THRESHOLD,
   ).length;
 }
+
+const numOf = (v: unknown): number | null => {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  if (typeof v === "string" && v.trim() !== "") {
+    const n = Number(v.replace(/[,\s₹]/g, ""));
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+};
+
+/**
+ * The GST on an invoice, worked out from its lines: each line's amount times its
+ * IGST rate, or CGST plus SGST. Null when no line has both an amount and a rate.
+ */
+export function gstOf(e: Extraction): number | null {
+  let tax = 0;
+  let seen = false;
+  for (const r of e.result?.line_items ?? []) {
+    const a = numOf(r["amount"]?.value);
+    const rate =
+      (numOf(r["igst_rate"]?.value) ?? 0) ||
+      (numOf(r["cgst_rate"]?.value) ?? 0) + (numOf(r["sgst_rate"]?.value) ?? 0);
+    if (a !== null && rate > 0) {
+      tax += (a * rate) / 100;
+      seen = true;
+    }
+  }
+  return seen ? Math.round(tax * 100) / 100 : null;
+}
+
+/** True when checks ran on this invoice and every one passed. */
+export function passedEveryCheck(e: Extraction): boolean {
+  const checks = e.result?.checks;
+  return !!checks && checks.length > 0 && checks.every((c) => c.passed);
+}
+
+/** The supplier's state, from the first two digits of its GSTIN. */
+export function supplierState(
+  fields: Record<string, FieldValue> | undefined,
+): string | null {
+  return gstinInfo(fields?.["supplier.gstin"]?.value)?.state ?? null;
+}
+
+/** "₹38.4 L", "₹1.2 Cr", "₹62,480": short Indian money for headline figures. */
+export function inrShort(n: number): string {
+  if (Math.abs(n) >= 1e7) return `₹${(n / 1e7).toFixed(2)} Cr`;
+  if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(1)} L`;
+  return `₹${Math.round(n).toLocaleString("en-IN")}`;
+}

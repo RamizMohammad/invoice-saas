@@ -105,8 +105,10 @@ function ApiKeys() {
 
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-8">
-          <section className="sheet rounded-[10px] p-6">
-            <h2 className="text-[15px] font-semibold">Create a key</h2>
+          <section className="sheet rounded-2xl p-6">
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+              Create a key
+            </h2>
             <form
               onSubmit={create}
               className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -131,7 +133,7 @@ function ApiKeys() {
             </form>
 
             {created && (
-              <div className="mt-6 animate-rise rounded-[10px] border border-highlight bg-highlight-wash/70 p-5">
+              <div className="mt-6 animate-rise rounded-2xl border border-highlight bg-highlight-wash/70 p-5">
                 <p className="flex items-center gap-2 text-[14px] font-semibold text-ink">
                   <ShieldAlert className="h-4 w-4 text-ink" /> Copy this key
                   now. It won't be shown again.
@@ -160,9 +162,9 @@ function ApiKeys() {
             )}
           </section>
 
-          <section className="sheet overflow-hidden rounded-[10px]">
+          <section className="sheet overflow-hidden rounded-2xl">
             <header className="border-b border-rule px-6 py-3.5">
-              <h2 className="text-[15px] font-semibold">
+              <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
                 Active keys{" "}
                 {keys.data && (
                   <span className="tabular font-normal text-pencil">

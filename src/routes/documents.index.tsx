@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useMemo, useState } from "react";
 import { Loader2, Search, Upload } from "lucide-react";
 import { Bear } from "@/components/bear/Bear";
@@ -11,7 +12,7 @@ import {
   inputClass,
   PageHeader,
 } from "@/components/brand/ui";
-import { api, type Extraction } from "@/lib/api";
+import { api, errorMessage, type Extraction } from "@/lib/api";
 import { headline, needsReview, supplierOf } from "@/lib/fields";
 import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/documents/")({
@@ -28,6 +29,7 @@ const FILTERS = [
   { key: "check", label: "To check" },
   { key: "working", label: "Reading" },
   { key: "failed", label: "Failed" },
+  { key: "reviewed", label: "Reviewed" },
 ] as const;
 type Filter = (typeof FILTERS)[number]["key"];
 
@@ -38,13 +40,50 @@ const matches = (e: Extraction, f: Filter) =>
       ? needsReview(e)
       : f === "failed"
         ? e.status === "failed"
-        : e.status === "queued" ||
-          e.status === "processing" ||
-          e.status === "pending";
+        : f === "reviewed"
+          ? !!e.result?.reviewed
+          : e.status === "queued" ||
+            e.status === "processing" ||
+            e.status === "pending";
 
 function Documents() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [marking, setMarking] = useState(false);
+  const queryClient = useQueryClient();
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const markReviewed = async () => {
+    setMarking(true);
+    const ids = [...selected];
+    const results = await Promise.allSettled(
+      ids.map((id) => api.extractions.review(id)),
+    );
+    const failedCount = results.filter((r) => r.status === "rejected").length;
+    setMarking(false);
+    setSelected(new Set());
+    await queryClient.invalidateQueries({ queryKey: ["extractions"] });
+    if (failedCount)
+      toast.error(
+        `${failedCount} of ${ids.length} couldn't be marked: ${errorMessage(
+          (
+            results.find(
+              (r) => r.status === "rejected",
+            ) as PromiseRejectedResult
+          ).reason,
+        )}`,
+      );
+    else
+      toast.success(
+        `Marked ${ids.length} invoice${ids.length === 1 ? "" : "s"} as reviewed`,
+      );
+  };
 
   const list = useInfiniteQuery({
     queryKey: ["extractions", "list"],
@@ -93,7 +132,13 @@ function Documents() {
     <>
       <PageHeader
         title="Documents"
-        subtitle="Every invoice uploaded here or sent through your API keys."
+        subtitle={
+          list.data
+            ? counts.check
+              ? `${all.length.toLocaleString("en-IN")}${list.hasNextPage ? "+" : ""} invoices. ${counts.check} need a look before you export.`
+              : `${all.length.toLocaleString("en-IN")}${list.hasNextPage ? "+" : ""} invoices, uploaded here or sent through your API keys.`
+            : "Every invoice uploaded here or sent through your API keys."
+        }
         actions={
           <Link to="/extract" className={buttonClass("primary")}>
             <Upload /> Upload invoices
@@ -103,7 +148,7 @@ function Documents() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div
-          className="inline-flex rounded-md border border-rule-strong bg-sheet p-0.5 text-[13px]"
+          className="flex flex-wrap gap-2 text-[14px]"
           role="tablist"
           aria-label="Filter"
         >
@@ -114,15 +159,17 @@ function Documents() {
               aria-selected={filter === f.key}
               onClick={() => setFilter(f.key)}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-[4px] px-3 py-1.5 font-medium transition-colors",
+                "inline-flex h-9 items-center gap-1.5 rounded-full px-4 font-semibold transition-colors",
                 filter === f.key
-                  ? "bg-ink text-ledger"
-                  : "text-pencil hover:text-ink",
+                  ? "bg-night text-white"
+                  : "border border-rule-strong text-pencil hover:border-ink/40 hover:text-ink",
               )}
             >
               {f.label}
-              {list.data && f.key !== "all" && (
-                <span className="tabular opacity-70">{counts[f.key]}</span>
+              {list.data && (
+                <span className="tabular font-medium opacity-70">
+                  {counts[f.key]}
+                </span>
               )}
             </button>
           ))}
@@ -139,7 +186,29 @@ function Documents() {
         </label>
       </div>
 
-      <div className="sheet overflow-hidden rounded-[10px]">
+      {selected.size > 0 && (
+        <div className="band mb-3 flex flex-wrap items-center gap-4 rounded-xl px-4 py-2.5 text-[14px]">
+          <b className="text-white">{selected.size} selected</b>
+          <button
+            type="button"
+            onClick={markReviewed}
+            disabled={marking}
+            className="inline-flex items-center gap-1.5 font-semibold text-highlight disabled:opacity-50"
+          >
+            {marking && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            Mark as reviewed
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelected(new Set())}
+            className="ml-auto text-[#a796ad] hover:text-white"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      <div className="sheet overflow-hidden rounded-2xl">
         {list.isLoading ? (
           <div className="space-y-3 p-6">
             {[0, 1, 2, 3, 4].map((i) => (
@@ -176,9 +245,33 @@ function Documents() {
             )}
           </div>
         ) : (
-          <InvoiceTable items={items} detail />
+          <InvoiceTable
+            items={items}
+            detail
+            selected={selected}
+            onToggle={toggle}
+          />
         )}
       </div>
+
+      {counts.check > 0 && filter !== "check" && (
+        <div className="sheet mt-4 flex flex-wrap items-center gap-5 rounded-2xl px-6 py-4">
+          <Bear pose="review" glow={false} className="w-20 shrink-0" />
+          <div className="min-w-[16rem] flex-1">
+            <p className="font-display text-[19px] font-bold tracking-[-0.02em]">
+              The bear sorted these for you.
+            </p>
+            <p className="mt-1 max-w-[62ch] text-[14.5px] text-pencil">
+              Invoices that passed every check are ready to export. The{" "}
+              {counts.check} with a yellow tag have a value the bear wasn't sure
+              about.
+            </p>
+          </div>
+          <Button onClick={() => setFilter("check")}>
+            Review the {counts.check}
+          </Button>
+        </div>
+      )}
 
       {list.hasNextPage && (
         <div className="mt-6 flex justify-center">

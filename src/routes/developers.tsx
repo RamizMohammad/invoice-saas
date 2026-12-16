@@ -185,7 +185,7 @@ function Developers() {
         }
       />
 
-      <dl className="sheet grid rounded-[10px] md:grid-cols-3 md:divide-x md:divide-rule max-md:divide-y max-md:divide-rule">
+      <dl className="sheet grid rounded-2xl md:grid-cols-3 md:divide-x md:divide-rule max-md:divide-y max-md:divide-rule">
         {[
           [
             "Base URL",
@@ -270,7 +270,7 @@ function Developers() {
             . A value that isn't on the invoice is <Mono>null</Mono>.
           </p>
           {invoice ? (
-            <div className="sheet mt-4 overflow-hidden rounded-[10px]">
+            <div className="sheet mt-4 overflow-hidden rounded-2xl">
               <div className="max-h-[26rem] overflow-y-auto">
                 <table className="w-full text-[13px]">
                   <thead className="sticky top-0 bg-sheet">
@@ -312,7 +312,7 @@ function Developers() {
               </div>
             </div>
           ) : (
-            <div className="mt-4 h-64 animate-pulse rounded-[10px] bg-sheet" />
+            <div className="mt-4 h-64 animate-pulse rounded-2xl bg-sheet" />
           )}
         </section>
 
@@ -369,7 +369,7 @@ function Developers() {
 
           <section>
             <h2 className="text-[17px] font-semibold">Errors you might see</h2>
-            <div className="sheet mt-4 overflow-hidden rounded-[10px]">
+            <div className="sheet mt-4 overflow-hidden rounded-2xl">
               <table className="w-full text-[13px]">
                 <tbody className="divide-y divide-rule">
                   {ERRORS.map(([status, code, meaning]) => (

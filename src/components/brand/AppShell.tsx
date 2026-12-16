@@ -26,6 +26,7 @@ import {
   setUnauthorizedHandler,
   type Me,
 } from "@/lib/api";
+import { needsReview } from "@/lib/fields";
 import { cn } from "@/lib/utils";
 
 const NAV = [
@@ -73,7 +74,7 @@ function UsageMeter() {
   return (
     <div className="px-3">
       <div className="flex items-baseline justify-between text-[13px]">
-        <span className="font-medium text-ink">
+        <span className="font-semibold text-white">
           {u.plan.charAt(0).toUpperCase() + u.plan.slice(1)} plan
         </span>
         <span className="tabular text-pencil">
@@ -92,7 +93,7 @@ function UsageMeter() {
       >
         <div
           className={cn(
-            "h-full rounded-full bg-plum transition-[width] duration-700",
+            "h-full rounded-full bg-[#D7A3C2] transition-[width] duration-700",
             pct > 90 && "bg-stamp",
           )}
           style={{ width: `${u.documents_limit ? pct : 100}%` }}
@@ -150,21 +151,35 @@ function SidebarBear({ idle }: { idle: boolean }) {
         : "Nothing in the queue";
 
   return (
-    <div className="px-3 pb-1">
-      <div className="relative mx-auto -mb-1 w-24">
+    <div className="flex items-end gap-2.5 px-3 pb-2">
+      <div className="w-16 shrink-0">
         <Bear pose={pose} sleepy={idle && !working} glow={false} />
       </div>
       <p
-        className="relative mt-1 flex items-center justify-center gap-1.5 text-center text-[12px] text-pencil"
+        className="mb-2 flex items-start gap-1.5 text-[13px] leading-snug text-pencil"
         aria-live="polite"
       >
         {working > 0 && (
-          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-plum" />
+          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-highlight" />
         )}
-        {caption}
+        <span>
+          {caption}
+          {working > 0 && ". You can keep working."}
+        </span>
       </p>
     </div>
   );
+}
+
+/** How many finished invoices still have a value the bear wasn't sure about (from the latest 100). */
+function useToCheck(enabled: boolean) {
+  const activity = useQuery({
+    queryKey: ["extractions", "activity"],
+    queryFn: () => api.extractions.list({ limit: 100 }),
+    staleTime: 60_000,
+    enabled,
+  });
+  return activity.data?.items.filter(needsReview).length ?? 0;
 }
 
 /** Signed-in frame: sidebar, session (GET /api/me) and the sidebar bear. Redirects to /login without a session. */
@@ -194,6 +209,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [pathname]);
 
   const me = useQuery({ queryKey: ME_KEY, queryFn: api.me, enabled: ready });
+  const toCheck = useToCheck(ready);
   useEffect(() => {
     if (me.error) toast.error(errorMessage(me.error));
   }, [me.error]);
@@ -214,17 +230,17 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const sidebar = (
     <div className="flex h-full flex-col">
-      <Link to="/dashboard" className="flex h-16 items-center px-6">
-        <Logo />
+      <Link to="/dashboard" className="flex h-[72px] items-center px-5">
+        <Logo tone="white" />
       </Link>
       <div className="px-3 pb-3">
         <button
           type="button"
           onClick={() => setPalette(true)}
-          className="flex h-9 w-full items-center gap-2.5 rounded-md border border-rule bg-ledger/60 px-3 text-[13px] text-pencil transition-colors hover:border-rule-strong hover:text-ink"
+          className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-rule px-3 text-[13.5px] text-pencil/80 transition-colors hover:border-rule-strong hover:text-white"
         >
           <Search className="h-3.5 w-3.5" />
-          Search or jump to
+          Find an invoice
           <kbd className="ml-auto rounded border border-rule px-1.5 font-mono text-[10.5px]">
             {mac ? "⌘K" : "Ctrl K"}
           </kbd>
@@ -239,45 +255,56 @@ export function AppShell({ children }: { children: ReactNode }) {
               to={to}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-[14px] text-pencil transition-colors hover:bg-ledger hover:text-ink",
+                "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[14.5px] text-pencil transition-colors hover:bg-ledger hover:text-white",
                 active &&
-                  "bg-plum-wash font-medium text-plum-deep hover:bg-plum-wash hover:text-plum-deep",
+                  "bg-ledger font-medium text-white shadow-[inset_3px_0_0_var(--highlight)] hover:text-white",
                 i === 3 && "mt-5",
               )}
             >
               <Icon
                 className={cn(
                   "h-4 w-4",
-                  active ? "text-plum" : "text-pencil/80",
+                  active ? "text-highlight" : "text-pencil/70",
                 )}
                 strokeWidth={1.75}
               />
               {label}
+              {to === "/documents" && toCheck > 0 && (
+                <span
+                  className="tabular ml-auto rounded-full bg-highlight px-2 text-[12px] font-bold text-[#1c1020]"
+                  title={`${toCheck} to check`}
+                >
+                  {toCheck}
+                </span>
+              )}
             </Link>
           );
         })}
       </nav>
       <div className="mt-auto">
         {/* Pages with a bear of their own (upload, an invoice) don't get a second one here. */}
-        {!pathname.startsWith("/extract") &&
-          !/^\/documents\/./.test(pathname) && <SidebarBear idle={idle} />}
-        <div className="border-t border-rule pb-4 pt-5">
-          <UsageMeter />
+        <SidebarBear idle={idle} />
+        <div className="pb-4 pt-2">
+          <div className="mx-3 rounded-xl border border-rule py-3.5">
+            <UsageMeter />
+          </div>
           <div className="mx-3 mt-4 flex items-center justify-between">
             <span className="text-[12px] text-pencil">Theme</span>
             <ThemeSwitch />
           </div>
           {data && (
             <div className="mx-3 mt-5 flex items-center gap-3 border-t border-rule pt-4">
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-plum-wash text-[11px] font-semibold text-plum-deep ring-1 ring-plum/40">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#D7A3C2] text-[11px] font-bold text-[#1c1020]">
                 {initials}
               </span>
               <div className="min-w-0 flex-1 leading-tight">
-                <p className="truncate text-[13px] font-medium text-ink">
+                <p className="truncate text-[13.5px] font-medium text-white">
                   {data.user.name}
                 </p>
                 <p className="truncate text-xs text-pencil">
-                  {data.account.name}
+                  {data.user.role.charAt(0).toUpperCase() +
+                    data.user.role.slice(1)}
+                  , {data.account.name}
                 </p>
               </div>
               <button
@@ -297,13 +324,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-ledger">
-      <aside className="theme-night fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-rule lg:block">
+      <aside className="theme-night fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto lg:block">
         {sidebar}
       </aside>
 
-      <header className="theme-night sticky top-0 z-30 flex h-14 items-center justify-between border-b border-rule px-4 lg:hidden">
+      <header className="theme-night sticky top-0 z-30 flex h-14 items-center justify-between px-4 lg:hidden">
         <Link to="/dashboard">
-          <Logo />
+          <Logo tone="white" />
         </Link>
         <div className="flex items-center gap-1">
           <ThemeToggle />

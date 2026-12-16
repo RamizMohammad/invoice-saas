@@ -27,7 +27,7 @@ export function ChecksPanel({
             {result.warnings.length} flagged
           </span>
         </h2>
-        <ul className="mt-2 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
+        <ul className="mt-2 divide-y divide-rule rounded-2xl border border-rule bg-sheet">
           {result.warnings.map((w) => (
             <li key={w.code + w.message} className="flex gap-3 px-4 py-3">
               <span
@@ -68,7 +68,7 @@ export function ChecksPanel({
           />
         ))}
       </div>
-      <ul className="mt-3 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
+      <ul className="mt-3 divide-y divide-rule rounded-2xl border border-rule bg-sheet">
         {groups.map((g) => {
           const bad = g.failed.length > 0;
           const total = g.passed + g.failed.length;

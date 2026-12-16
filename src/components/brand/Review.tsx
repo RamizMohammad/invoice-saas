@@ -210,7 +210,7 @@ export function FieldsEditor({
   const missing = filter === "all" ? shown.filter((p) => !has(p)) : [];
   if (!shown.length)
     return (
-      <p className="rounded-[10px] border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
+      <p className="rounded-2xl border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
         Every value read above {pct(threshold)} confidence and passed its
         checks. Nothing to check.
       </p>
@@ -287,7 +287,7 @@ export function FieldsEditor({
   return (
     <div className="space-y-6">
       {groupFields(read).map(([group, ps]) => (
-        <section key={group} className="sheet overflow-hidden rounded-[10px]">
+        <section key={group} className="sheet overflow-hidden rounded-2xl">
           <h3 className="flex items-baseline justify-between border-b border-rule bg-ledger/60 px-5 py-2.5 text-[13px] font-semibold text-ink">
             {group}
             <span className="tabular text-[11.5px] font-normal text-pencil">
@@ -300,7 +300,7 @@ export function FieldsEditor({
         </section>
       ))}
       {missing.length > 0 && (
-        <details className="group/missing sheet overflow-hidden rounded-[10px]">
+        <details className="group/missing sheet overflow-hidden rounded-2xl">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3 text-[13px] text-pencil hover:text-ink [&::-webkit-details-marker]:hidden">
             <ChevronRight className="h-3.5 w-3.5 transition-transform group-open/missing:rotate-90" />
             <span className="font-medium text-ink">Not on this invoice</span>
@@ -397,11 +397,11 @@ export function LineItemsTable({
         </Button>
       </div>
       {data.line_items.length === 0 ? (
-        <p className="rounded-[10px] border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
+        <p className="rounded-2xl border border-dashed border-rule-strong px-5 py-6 text-sm text-pencil">
           No line items were read. Add rows by hand if the invoice has them.
         </p>
       ) : (
-        <div className="sheet relative overflow-x-auto rounded-[10px]">
+        <div className="sheet relative overflow-x-auto rounded-2xl">
           <table className="w-full min-w-max text-sm">
             <thead>
               <tr className="border-b border-rule bg-ledger/60 text-left">

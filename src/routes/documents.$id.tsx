@@ -172,7 +172,7 @@ function DocumentPage() {
       <div className="space-y-4">
         <div className="h-4 w-24 animate-pulse rounded bg-rule" />
         <div className="h-9 w-72 animate-pulse rounded bg-rule" />
-        <div className="h-28 animate-pulse rounded-[10px] bg-sheet" />
+        <div className="h-28 animate-pulse rounded-2xl bg-sheet" />
       </div>
     );
   if (!e)
@@ -382,7 +382,7 @@ function DocumentPage() {
       </div>
 
       {result && (
-        <dl className="sheet mt-6 grid grid-cols-2 divide-rule rounded-[10px] md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(-n+2)]:border-b max-md:[&>*]:border-rule max-md:[&>*:nth-child(odd)]:border-r">
+        <dl className="sheet mt-6 grid grid-cols-2 divide-rule rounded-2xl md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(-n+2)]:border-b max-md:[&>*]:border-rule max-md:[&>*:nth-child(odd)]:border-r">
           {[
             [
               "Supplier",
@@ -477,7 +477,7 @@ function DocumentPage() {
             <ChecksPanel result={result} onShowField={showField} />
           )}
           {working && (
-            <div className="sheet flex items-center gap-4 rounded-[10px] px-6 py-5">
+            <div className="sheet flex items-center gap-4 rounded-2xl px-6 py-5">
               <Loader2 className="h-5 w-5 animate-spin text-plum" />
               <p className="text-[14px]">
                 Reading the invoice. Values appear here as soon as they're in.
@@ -485,7 +485,7 @@ function DocumentPage() {
             </div>
           )}
           {e.status === "failed" && (
-            <div className="flex items-start gap-4 rounded-[10px] border border-stamp/30 bg-stamp-wash px-6 py-5">
+            <div className="flex items-start gap-4 rounded-2xl border border-stamp/30 bg-stamp-wash px-6 py-5">
               <TriangleAlert className="mt-0.5 h-5 w-5 shrink-0 text-stamp" />
               <div>
                 <p className="font-medium text-ink">
@@ -504,7 +504,9 @@ function DocumentPage() {
             <section>
               <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 className="text-[15px] font-semibold">Values</h2>
+                  <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+                    Values
+                  </h2>
                   <p className="mt-0.5 text-[13px] text-pencil">
                     Click any value to correct it. Changes save when you leave
                     the field.
@@ -629,43 +631,47 @@ function Verdict({
   onFirst: (() => void) | null;
 }) {
   return (
-    <div className="sheet rounded-[10px] px-5 pb-5 pt-4">
-      <div className="flex items-start gap-3">
-        <Bear
-          pose={verdict.pose}
-          glow={false}
-          className="-mb-2 -ml-1 w-16 shrink-0"
-        />
-        <div className="min-w-0 pt-2">
-          <p className="text-[14px] font-semibold">{verdict.title}</p>
-          <p className="mt-1 text-[13px] leading-snug text-pencil">
-            {verdict.body}
-          </p>
-          {(onFirst || canApprove) && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {onFirst && (
-                <Button variant="secondary" size="sm" onClick={onFirst}>
-                  Go to the first one
-                </Button>
-              )}
-              {canApprove && (
-                <Button
-                  variant={onFirst ? "quiet" : "secondary"}
-                  size="sm"
-                  onClick={onApprove}
-                  disabled={approving}
-                >
-                  {approving ? (
-                    <Loader2 className="animate-spin" />
-                  ) : (
-                    <BadgeCheck />
-                  )}
-                  Mark as reviewed
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+    <div className="band flex items-start gap-4 px-5 pb-5 pt-4">
+      <Bear
+        pose={verdict.pose}
+        glow={false}
+        className="-mb-3 -ml-1 w-20 shrink-0"
+      />
+      <div className="min-w-0 pt-2">
+        <p className="font-display text-[17px] font-bold tracking-[-0.015em] text-white">
+          {verdict.title}
+        </p>
+        <p className="mt-1 text-[13.5px] leading-snug text-[#cdbfd1]">
+          {verdict.body}
+        </p>
+        {(onFirst || canApprove) && (
+          <div className="mt-3.5 flex flex-wrap gap-2">
+            {onFirst && (
+              <button
+                type="button"
+                onClick={onFirst}
+                className="inline-flex h-8 items-center rounded-full bg-highlight px-3.5 text-[13px] font-semibold text-[#1c1020] transition-transform hover:-translate-y-px"
+              >
+                Go to the first one
+              </button>
+            )}
+            {canApprove && (
+              <button
+                type="button"
+                onClick={onApprove}
+                disabled={approving}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[#4a3552] px-3.5 text-[13px] font-semibold text-white transition-colors hover:border-[#d7a3c2] disabled:opacity-50"
+              >
+                {approving ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <BadgeCheck className="h-4 w-4" />
+                )}
+                Mark as reviewed
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -676,7 +682,7 @@ function FileMeta({ e }: { e: Extraction }) {
   return (
     <section>
       <h2 className="text-[13px] font-semibold">File</h2>
-      <div className="mt-2 rounded-[10px] border border-rule bg-sheet px-4 py-1">
+      <div className="mt-2 rounded-2xl border border-rule bg-sheet px-4 py-1">
         <Meta label="Name">{e.file.filename}</Meta>
         <Meta label="Pages">{e.file.page_count}</Meta>
         <Meta label="Size">{formatBytes(e.file.size_bytes)}</Meta>

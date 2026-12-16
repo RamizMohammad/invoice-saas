@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Bear } from "@/components/bear/Bear";
 import { AppShell, useSession } from "@/components/brand/AppShell";
 import {
   Button,
@@ -109,10 +110,20 @@ function Team() {
         }
       />
 
+      <div className="sheet mb-6 flex items-center gap-5 rounded-2xl px-6 py-4">
+        <Bear pose="read" glow={false} className="w-16 shrink-0" />
+        <p className="max-w-[70ch] text-[14.5px] text-pencil">
+          Everyone here sees every invoice in{" "}
+          {me?.account.name ?? "this account"}. Members can upload, fix values
+          and mark invoices reviewed. Only owners and admins can change the
+          plan, people or API keys.
+        </p>
+      </div>
+
       <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <section className="sheet self-start overflow-hidden rounded-[10px]">
+        <section className="sheet self-start overflow-hidden rounded-2xl">
           <header className="border-b border-rule px-6 py-3.5">
-            <h2 className="text-[15px] font-semibold">
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
               Members{" "}
               {members.data && (
                 <span className="tabular font-normal text-pencil">
@@ -246,8 +257,10 @@ function Team() {
         </section>
 
         {isAdmin ? (
-          <section className="sheet self-start rounded-[10px] p-6">
-            <h2 className="text-[15px] font-semibold">Add a teammate</h2>
+          <section className="sheet self-start rounded-2xl p-6">
+            <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+              Add a teammate
+            </h2>
             <p className="mt-1 text-[13px] text-pencil">
               You set their first password. Share it with them privately.
             </p>

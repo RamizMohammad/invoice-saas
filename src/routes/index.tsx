@@ -69,7 +69,7 @@ function Nav() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-50 border-b transition-colors duration-200",
+        "theme-night sticky top-0 z-50 border-b transition-colors duration-200",
         scrolled
           ? "border-rule bg-ledger/85 backdrop-blur-md"
           : "border-transparent bg-transparent",
@@ -80,7 +80,7 @@ function Nav() {
         aria-label="Main"
       >
         <Link to="/" aria-label="Bear Docs home">
-          <Logo />
+          <Logo tone="white" />
         </Link>
         <div className="hidden items-center gap-8 text-[14px] text-pencil md:flex">
           {NAV_LINKS.map(([label, href]) => (
@@ -131,31 +131,47 @@ function Hero() {
       )}
     >
       <div className="max-w-[36rem]">
-        <h1 className="animate-rise text-[44px] leading-[1.02] font-semibold tracking-[-0.022em] sm:text-[60px] xl:text-[68px] 2xl:text-[80px]">
-          Invoices in.
-          <br />
-          Clean data out.
+        <h1 className="animate-rise text-[48px] leading-[0.94] font-extrabold tracking-[-0.045em] text-white sm:text-[64px] xl:text-[80px] 2xl:text-[92px]">
+          Read the invoice. Prove every number.
         </h1>
         <p className="animate-rise mt-7 max-w-[46ch] text-[18px] leading-relaxed text-pencil [animation-delay:120ms]">
-          Bear Docs reads GST invoices and e-invoices, runs the checks an
-          accountant would, and gives you JSON, CSV or Excel. Your team works in
-          the web panel; your software uses the API.
+          Bear Docs reads GST invoices and e-invoices, then checks the totals,
+          tax and GSTINs against each other the way an accountant would. Your
+          team works in the web panel; your software uses the API.
         </p>
         <div className="animate-rise mt-9 flex flex-wrap gap-3 [animation-delay:240ms]">
           {loggedIn ? (
-            <Link to="/extract" className={buttonClass("primary", "lg")}>
+            <Link
+              to="/extract"
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
+              )}
+            >
               Upload a document
             </Link>
           ) : (
             <Link
               to="/login"
               search={{ mode: "signup" }}
-              className={buttonClass("primary", "lg")}
+              className={buttonClass(
+                "primary",
+                "lg",
+                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
+              )}
             >
-              Start free
+              Upload 50 invoices free
             </Link>
           )}
-          <a href="#api" className={buttonClass("secondary", "lg")}>
+          <a
+            href="#api"
+            className={buttonClass(
+              "quiet",
+              "lg",
+              "border border-[#4a3552] text-white hover:bg-white/5",
+            )}
+          >
             See the API
           </a>
         </div>
@@ -215,7 +231,7 @@ function SectionHead({
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6">
       <div className="max-w-[40rem]">
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+        <h2 className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] md:text-[52px]">
           {title}
         </h2>
         {lead && (
@@ -281,7 +297,7 @@ function Panel() {
       )}
     >
       <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-end">
-        <h2 className="max-w-[16ch] text-[34px] leading-[1.05] font-semibold md:text-[48px]">
+        <h2 className="max-w-[16ch] text-[34px] leading-[1.02] font-extrabold tracking-[-0.035em] md:text-[52px]">
           Your team checks the few values that need it.
         </h2>
         <p className="max-w-[54ch] text-[17px] leading-relaxed text-pencil">
@@ -886,7 +902,7 @@ function Api() {
     >
       <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div className="max-w-[34rem]">
-          <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+          <h2 className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] md:text-[52px]">
             Two calls to integrate
           </h2>
           <p className="mt-4 text-[17px] leading-relaxed text-pencil">
@@ -1104,7 +1120,7 @@ function Questions() {
       )}
     >
       <div>
-        <h2 className="text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] md:text-[46px]">
+        <h2 className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] md:text-[52px]">
           Questions
         </h2>
         <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-pencil">
@@ -1141,7 +1157,7 @@ function Closing() {
         )}
       >
         <div className="pb-20 md:pb-24">
-          <h2 className="max-w-[18ch] text-[38px] leading-[1.05] font-semibold tracking-[-0.02em] md:text-[56px]">
+          <h2 className="max-w-[18ch] text-[38px] leading-[1.0] font-extrabold tracking-[-0.04em] md:text-[60px]">
             Hand over this month's pile.
           </h2>
           <p className="mt-5 max-w-[48ch] text-[17px] leading-relaxed text-ink/70">
@@ -1204,8 +1220,10 @@ function Landing() {
     <div className="relative isolate min-h-screen">
       <FlowBackground />
       <Nav />
-      <main>
+      <div className="theme-night relative -mt-16 pt-16">
         <Hero />
+      </div>
+      <main>
         <Reveal>
           <WorksWith />
         </Reveal>

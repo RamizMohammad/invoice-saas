@@ -25,9 +25,9 @@ const VARIANT: Record<Variant, string> = {
 };
 
 const SIZE: Record<Size, string> = {
-  sm: "h-8 gap-1.5 px-3 text-[13px]",
-  md: "h-10 gap-2 px-4 text-sm",
-  lg: "h-12 gap-2 px-6 text-[15px]",
+  sm: "h-8 gap-1.5 px-3.5 text-[13px]",
+  md: "h-10 gap-2 px-[18px] text-[14.5px]",
+  lg: "h-12 gap-2 px-6 text-[15.5px]",
 };
 
 /** Class string for a button, for when the clickable thing is a Link or an <a>. */
@@ -37,7 +37,7 @@ export function buttonClass(
   className?: string,
 ) {
   return cn(
-    "inline-flex shrink-0 items-center justify-center rounded-md font-medium whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 select-none active:translate-y-px",
+    "inline-flex shrink-0 items-center justify-center rounded-full font-semibold whitespace-nowrap transition-[color,background-color,border-color,box-shadow,transform] duration-150 select-none active:translate-y-px",
     "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum",
     "disabled:pointer-events-none disabled:opacity-45 [&_svg]:size-4 [&_svg]:shrink-0",
     VARIANT[variant],
@@ -79,7 +79,7 @@ export function Panel({
   as?: "div" | "section" | "article";
 }) {
   return (
-    <Tag className={cn("sheet rounded-lg p-6", className)}>{children}</Tag>
+    <Tag className={cn("sheet rounded-2xl p-6", className)}>{children}</Tag>
   );
 }
 
@@ -98,10 +98,12 @@ export function Section({
   className?: string | undefined;
 }) {
   return (
-    <section className={cn("sheet overflow-hidden rounded-lg", className)}>
+    <section className={cn("sheet overflow-hidden rounded-2xl", className)}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-rule px-6 py-4">
         <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+          <h2 className="font-display text-[19px] font-bold tracking-[-0.02em]">
+            {title}
+          </h2>
           {description && (
             <p className="mt-0.5 text-sm text-pencil">{description}</p>
           )}
@@ -142,42 +144,67 @@ export function Field({
 
 // -- brand ------------------------------------------------------------------------
 
-/** The bear's head over a folded sheet, in his own plum. */
-export function LogoMark({ className }: { className?: string }) {
+/**
+ * The paw mark: four toes over a main pad that is a document with a folded corner
+ * and a tick. Plum on paper; the light plum on the dark chrome.
+ */
+export function LogoMark({
+  className,
+  tone = "plum",
+}: {
+  className?: string | undefined;
+  tone?: "plum" | "light";
+}) {
+  const fill = tone === "light" ? "#D7A3C2" : "#6E2350";
+  const fold = tone === "light" ? "#9C5A80" : "#4F1739";
+  const tick = tone === "light" ? "#1C1020" : "#FBFAF7";
   return (
-    <svg
-      viewBox="0 0 32 32"
-      className={cn("h-7 w-7", className)}
-      aria-hidden
-      fill="none"
-    >
-      <rect
-        x="6"
-        y="12"
-        width="20"
-        height="18"
-        rx="2"
-        fill="#fbfaf7"
-        stroke="#1a1220"
-        strokeWidth="1.5"
-      />
+    <svg viewBox="0 0 64 64" className={cn("h-7 w-7", className)} aria-hidden>
+      <g fill={fill}>
+        <ellipse
+          cx="11.6"
+          cy="27.5"
+          rx="5"
+          ry="6.3"
+          transform="rotate(-30 11.6 27.5)"
+        />
+        <ellipse
+          cx="24.2"
+          cy="15.4"
+          rx="5.4"
+          ry="6.9"
+          transform="rotate(-10 24.2 15.4)"
+        />
+        <ellipse
+          cx="39.8"
+          cy="15.4"
+          rx="5.4"
+          ry="6.9"
+          transform="rotate(10 39.8 15.4)"
+        />
+        <ellipse
+          cx="52.4"
+          cy="27.5"
+          rx="5"
+          ry="6.3"
+          transform="rotate(30 52.4 27.5)"
+        />
+        <path d="M24 28h12.5l9 9v13.5a5.5 5.5 0 0 1-5.5 5.5H24a5.5 5.5 0 0 1-5.5-5.5v-17A5.5 5.5 0 0 1 24 28z" />
+      </g>
+      <path d="M36.5 28v6a3 3 0 0 0 3 3h6z" fill={fold} />
       <path
-        d="M10 21.5h12M10 25.5h8"
-        stroke="#6e2350"
-        strokeWidth="1.6"
+        d="M25.2 43l4.6 4.6 9-9.4"
+        fill="none"
+        stroke={tick}
+        strokeWidth="3.8"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
-      <circle cx="9" cy="6.5" r="3.4" fill="#6e2350" />
-      <circle cx="23" cy="6.5" r="3.4" fill="#6e2350" />
-      <ellipse cx="16" cy="10.5" rx="8.6" ry="7" fill="#6e2350" />
-      <ellipse cx="16" cy="13" rx="3.6" ry="2.6" fill="#efe3d3" />
-      <ellipse cx="16" cy="11.9" rx="1.4" ry="1" fill="#1a1220" />
-      <circle cx="12.6" cy="9.2" r="1" fill="#1a1220" />
-      <circle cx="19.4" cy="9.2" r="1" fill="#1a1220" />
     </svg>
   );
 }
 
+/** The wordmark: lowercase "beardocs", with "docs" in plum. */
 export function Logo({
   className,
   tone = "ink",
@@ -185,16 +212,19 @@ export function Logo({
   className?: string | undefined;
   tone?: "ink" | "white";
 }) {
+  const light = tone === "white";
   return (
     <span
       className={cn(
-        "flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]",
-        tone === "white" ? "text-white" : "text-ink",
+        "flex items-center gap-2 font-display text-[20px] font-extrabold tracking-[-0.03em]",
+        light ? "text-white" : "text-ink",
         className,
       )}
     >
-      <LogoMark />
-      Bear Docs
+      <LogoMark tone={light ? "light" : "plum"} />
+      <span>
+        bear<span className={light ? "text-[#D7A3C2]" : "text-plum"}>docs</span>
+      </span>
     </span>
   );
 }
@@ -284,13 +314,13 @@ export function PageHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b border-rule pb-6">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
       <div className="min-w-0">
-        <h1 className="text-[28px] leading-tight font-semibold md:text-[32px]">
+        <h1 className="text-[32px] leading-none font-extrabold tracking-[-0.035em] md:text-[40px]">
           {title}
         </h1>
         {subtitle && (
-          <p className="mt-1.5 max-w-[68ch] text-[15px] text-pencil">
+          <p className="mt-2.5 max-w-[68ch] text-[15.5px] text-pencil">
             {subtitle}
           </p>
         )}
@@ -344,7 +374,7 @@ export function NotAllowed({
   account: string;
 }) {
   return (
-    <div className="sheet flex max-w-xl items-start gap-4 rounded-[10px] p-6">
+    <div className="sheet flex max-w-xl items-start gap-4 rounded-2xl p-6">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ledger text-pencil">
         <svg
           viewBox="0 0 24 24"

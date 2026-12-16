@@ -56,7 +56,7 @@ export function DocumentViewer({
     <section
       aria-label="Original invoice"
       className={cn(
-        "sheet flex min-h-0 flex-col overflow-hidden rounded-[10px]",
+        "sheet flex min-h-0 flex-col overflow-hidden rounded-2xl",
         className,
       )}
     >

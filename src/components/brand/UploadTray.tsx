@@ -31,7 +31,7 @@ export function UploadTray() {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-4 left-4 z-30 w-[19rem] overflow-hidden rounded-[10px] border border-rule-strong bg-sheet shadow-lift lg:left-64"
+      className="fixed bottom-4 left-4 z-30 w-[19rem] overflow-hidden rounded-2xl border border-rule-strong bg-sheet shadow-lift lg:left-64"
     >
       <div className="flex items-center gap-3 px-4 py-3">
         <span

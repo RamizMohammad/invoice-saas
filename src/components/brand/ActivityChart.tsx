@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import type { Extraction } from "@/lib/api";
+import { needsReview } from "@/lib/fields";
 import { cn } from "@/lib/utils";
 
 const DAYS = 14;
@@ -29,7 +30,7 @@ export function ActivityChart({
     const out = Array.from({ length: DAYS }, (_, i) => {
       const d = new Date(today);
       d.setDate(today.getDate() - (DAYS - 1 - i));
-      return { date: d, count: 0, failed: 0 };
+      return { date: d, count: 0, failed: 0, look: 0 };
     });
     const byKey = new Map(out.map((o) => [dayKey(o.date), o]));
     for (const e of items) {
@@ -37,6 +38,7 @@ export function ActivityChart({
       if (o) {
         o.count += 1;
         if (e.status === "failed") o.failed += 1;
+        if (e.status === "failed" || needsReview(e)) o.look += 1;
       }
     }
     return out;
@@ -49,10 +51,12 @@ export function ActivityChart({
   const shown = hover !== null ? days[hover] : null;
 
   return (
-    <figure className="sheet rounded-[10px] px-6 pb-4 pt-5">
+    <figure className="sheet rounded-2xl px-6 pb-4 pt-5">
       <figcaption className="flex items-baseline justify-between gap-4">
         <span>
-          <span className="block text-[15px] font-semibold">Last 14 days</span>
+          <span className="block font-display text-[19px] font-bold tracking-[-0.02em]">
+            Invoices read each day
+          </span>
           <span className="block text-[13px] text-pencil">
             {total.toLocaleString("en-IN")} invoice{total === 1 ? "" : "s"}{" "}
             added
@@ -67,7 +71,7 @@ export function ActivityChart({
             <>
               <span className="font-medium text-ink">{label(shown.date)}</span>{" "}
               {shown.count} invoice{shown.count === 1 ? "" : "s"}
-              {shown.failed ? `, ${shown.failed} failed` : ""}
+              {shown.look ? `, ${shown.look} needed a look` : ""}
             </>
           ) : (
             "Hover a day"
@@ -76,7 +80,7 @@ export function ActivityChart({
       </figcaption>
 
       <div
-        className="relative mt-5 h-28"
+        className="relative mt-5 h-40"
         aria-hidden
         onMouseLeave={() => setHover(null)}
       >
@@ -94,17 +98,26 @@ export function ActivityChart({
             >
               <div
                 className={cn(
-                  "w-full rounded-t-[4px] transition-[background-color,height] duration-300",
-                  d.count === 0
-                    ? "h-[2px] bg-rule-strong"
-                    : hover === i
-                      ? "bg-plum-fill"
-                      : "bg-plum/70",
+                  "flex w-full flex-col overflow-hidden rounded-t-[5px] transition-[opacity,height] duration-300",
+                  d.count === 0 && "h-[2px] bg-rule-strong",
+                  hover !== null && hover !== i && "opacity-60",
                 )}
                 style={
                   d.count ? { height: `${(d.count / max) * 100}%` } : undefined
                 }
-              />
+              >
+                {d.count > 0 && (
+                  <>
+                    <div className="w-full flex-1 bg-plum-fill" />
+                    {d.look > 0 && (
+                      <div
+                        className="w-full bg-highlight"
+                        style={{ height: `${(d.look / d.count) * 100}%` }}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
             </div>
           ))}
         </div>
@@ -116,6 +129,14 @@ export function ActivityChart({
         <span>{label(days[0]!.date)}</span>
         <span>Today</span>
       </div>
+      <div className="mt-3 flex gap-4 text-[12px] text-pencil" aria-hidden>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-plum-fill" /> Clear
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-sm bg-highlight" /> Needed a look
+        </span>
+      </div>
 
       <table className="sr-only">
         <caption>Invoices added per day, last 14 days</caption>
@@ -124,6 +145,7 @@ export function ActivityChart({
             <tr key={i}>
               <th scope="row">{label(d.date)}</th>
               <td>{d.count}</td>
+              <td>{d.look} needed a look</td>
             </tr>
           ))}
         </tbody>

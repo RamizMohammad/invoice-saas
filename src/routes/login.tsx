@@ -86,9 +86,9 @@ function Login() {
 
   return (
     <div className="grid min-h-screen bg-ledger lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="ruled relative hidden flex-col justify-between overflow-hidden border-r border-rule bg-sheet px-12 py-10 [--rule-tint:rgb(255_255_255/3.5%)] lg:flex xl:px-16">
+      <aside className="theme-night relative hidden flex-col justify-between overflow-hidden px-12 py-10 lg:flex xl:px-16">
         <Link to="/" className="w-fit">
-          <Logo />
+          <Logo tone="white" />
         </Link>
 
         <div
@@ -135,19 +135,17 @@ function Login() {
         </div>
 
         <div>
-          <h2 className="max-w-sm text-[28px] font-semibold leading-[1.15] tracking-[-0.015em] text-ink">
-            {signup
-              ? "Start with this month's pile."
-              : "Back to your invoices."}
+          <h2 className="max-w-sm text-[40px] font-extrabold leading-[0.98] tracking-[-0.04em] text-white xl:text-[48px]">
+            {signup ? "Start with this month's pile." : "Back to your pile."}
           </h2>
           <ul className="mt-5 space-y-2.5">
             {POINTS[mode].map((p) => (
               <li
                 key={p}
-                className="flex gap-2.5 text-[14px] leading-snug text-pencil"
+                className="flex gap-2.5 text-[15px] leading-snug text-[#cdbfd1]"
               >
                 <Check
-                  className="mt-0.5 h-4 w-4 shrink-0 text-tick"
+                  className="mt-0.5 h-4 w-4 shrink-0 text-highlight"
                   strokeWidth={2}
                 />
                 {p}
@@ -180,7 +178,7 @@ function Login() {
 
         <div className="flex flex-1 items-center justify-center py-12">
           <form onSubmit={submit} className="w-full max-w-[380px]">
-            <h1 className="text-[28px] font-semibold tracking-[-0.015em] text-ink">
+            <h1 className="text-[40px] font-extrabold leading-none tracking-[-0.035em] text-ink">
               {signup ? "Create your account" : "Log in"}
             </h1>
             <p className="mt-1.5 text-[14px] text-pencil">

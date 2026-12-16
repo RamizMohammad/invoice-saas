@@ -20,6 +20,7 @@ import {
   useSession,
   useUsage,
 } from "@/components/brand/AppShell";
+import { Bear } from "@/components/bear/Bear";
 import { Button, buttonClass, PageHeader } from "@/components/brand/ui";
 import {
   api,
@@ -175,25 +176,25 @@ function BillingPage() {
   return (
     <>
       <PageHeader
-        title="Billing"
+        title="Billing and usage"
         subtitle="Your plan sets how many invoices the account can process each month. Payments go through Razorpay."
       />
 
       {billing.isLoading && (
-        <div className="h-40 animate-pulse rounded-[10px] bg-sheet" />
+        <div className="h-40 animate-pulse rounded-2xl bg-sheet" />
       )}
       {billing.isError && (
-        <p className="rounded-[10px] border border-stamp/30 bg-stamp-wash px-6 py-5 text-sm text-stamp">
+        <p className="rounded-2xl border border-stamp/30 bg-stamp-wash px-6 py-5 text-sm text-stamp">
           {errorMessage(billing.error)}
         </p>
       )}
 
       {b && (
         <div className="space-y-10">
-          <section className="sheet grid rounded-[10px] md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:divide-x md:divide-rule">
+          <section className="sheet grid rounded-2xl md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] md:divide-x md:divide-rule">
             <div className="p-6">
               <p className="text-[13px] text-pencil">Current plan</p>
-              <p className="mt-1 text-[28px] font-semibold leading-tight tracking-[-0.015em]">
+              <p className="mt-1 font-display text-[30px] font-bold leading-tight tracking-[-0.02em]">
                 {title(b.plan)}
               </p>
               <p className="mt-1.5 text-[13px] text-pencil">
@@ -256,7 +257,7 @@ function BillingPage() {
                   ? `, ${new Date(u.period_start).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} to ${new Date(u.period_end).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}`
                   : ""}
               </p>
-              <p className="tabular mt-1 text-[28px] font-semibold leading-tight tracking-[-0.015em]">
+              <p className="tabular mt-1 font-display text-[30px] font-bold leading-tight tracking-[-0.02em]">
                 {u ? u.documents_used.toLocaleString("en-IN") : "–"}
                 {u?.documents_limit != null && (
                   <span className="text-[17px] font-normal text-pencil">
@@ -267,7 +268,7 @@ function BillingPage() {
               </p>
               {u && (
                 <>
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-rule">
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-rule">
                     <div
                       className={cn(
                         "h-full rounded-full bg-plum",
@@ -286,8 +287,28 @@ function BillingPage() {
             </div>
           </section>
 
+          {u && u.documents_used > 0 && (
+            <section className="band flex items-center gap-5 px-6 py-4">
+              <Bear pose="done" glow={false} className="-my-3 w-20 shrink-0" />
+              <div>
+                <p className="font-display text-[19px] font-bold tracking-[-0.02em] text-white">
+                  About {Math.max(1, Math.round((u.documents_used * 8) / 60))}{" "}
+                  hour
+                  {Math.round((u.documents_used * 8) / 60) > 1 ? "s" : ""} of
+                  typing saved this month
+                </p>
+                <p className="mt-1 text-[14px] text-[#cdbfd1]">
+                  {u.documents_used.toLocaleString("en-IN")} invoices read, at
+                  about 8 minutes each to type by hand.
+                </p>
+              </div>
+            </section>
+          )}
+
           <section>
-            <h2 className="text-[15px] font-semibold">Plans</h2>
+            <h2 className="font-display text-[22px] font-bold tracking-[-0.02em]">
+              Plans
+            </h2>
             {!b.enabled ? (
               <p className="mt-1 text-[13px] text-pencil">
                 Online payments aren't set up on this server yet. Write to us to
@@ -302,7 +323,7 @@ function BillingPage() {
                 </p>
               )
             )}
-            <div className="sheet mt-4 grid divide-y divide-rule overflow-hidden rounded-[10px] md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="sheet mt-4 grid divide-y divide-rule overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0">
               {b.plans.map((p) => {
                 const current = p.name === b.plan;
                 return (

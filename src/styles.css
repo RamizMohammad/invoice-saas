@@ -70,9 +70,11 @@
   --color-night-rule: var(--night-rule);
   --color-night-text: var(--night-text);
 
-  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans:
+    "Instrument Sans", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display:
-    "Bricolage Grotesque", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+    "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, system-ui,
+    sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
   --shadow-sheet: var(--sh-sheet);
@@ -82,7 +84,7 @@
 
 :root {
   /* Light: warm paper, the default. Dark mode is html.dark (see below). */
-  --ledger: #efece6;
+  --ledger: #efebe4;
   --sheet: #fbfaf7;
   --ink: #1a1220;
   --plum: #6e2350;
@@ -96,21 +98,19 @@
   --highlight-wash: #fbf1bf;
   --stamp: #b42318;
   --stamp-wash: #fbe9e7;
-  --rule: #e0dbd2;
-  --rule-strong: #c6bfb4;
-  --pencil: #554d5c;
+  --rule: #e0d9ce;
+  --rule-strong: #c9c1b6;
+  --pencil: #5a5160;
   --raised: #e6e2da;
-  --sh-sheet:
-    0 1px 0 rgb(34 23 42 / 4%), 0 1px 2px rgb(34 23 42 / 6%),
-    0 18px 40px -24px rgb(34 23 42 / 28%);
+  --sh-sheet: 0 1px 0 rgb(34 23 42 / 3%), 0 18px 40px -30px rgb(34 23 42 / 22%);
   --sh-lift:
     0 1px 2px rgb(34 23 42 / 8%), 0 28px 60px -30px rgb(34 23 42 / 40%);
   --sh-control:
     0 1px 0 rgb(34 23 42 / 6%), inset 0 1px 0 rgb(255 255 255 / 12%);
-  --night: #0a070c;
-  --night-2: #261b2d;
-  --night-rule: #3a2d42;
-  --night-text: #e9e1ec;
+  --night: #1c1020;
+  --night-2: #2a1830;
+  --night-rule: #3a2840;
+  --night-text: #f1e9f2;
 
   /* shadcn roles mapped onto the ledger palette */
   --background: var(--ledger);
@@ -175,7 +175,7 @@
   h2 {
     font-family: var(--font-display);
     font-optical-sizing: auto;
-    letter-spacing: -0.018em;
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
   h3 {
@@ -198,6 +198,13 @@
   background: var(--sheet);
   border: 1px solid var(--rule);
   box-shadow: var(--shadow-sheet);
+}
+
+/* The dark aubergine band used for "the bear has something for you" moments. */
+@utility band {
+  background: var(--night);
+  color: var(--night-text);
+  border-radius: 18px;
 }
 
 /*
@@ -234,9 +241,14 @@ html.dark,
   --sh-control: 0 1px 0 rgb(0 0 0 / 30%), inset 0 1px 0 rgb(255 255 255 / 10%);
 }
 .theme-night {
-  --ledger: #1d1523;
-  --sheet: #150f19;
-  --rule: #261d2c;
+  --ledger: #2a1830;
+  --sheet: #2a1830;
+  --rule: #3a2840;
+  --rule-strong: #4a3552;
+  --pencil: #cdbfd1;
+  --plum: #d7a3c2;
+  --plum-wash: #2a1830;
+  --plum-deep: #ffffff;
   background-color: var(--night);
   color: var(--ink);
   color-scheme: dark;
