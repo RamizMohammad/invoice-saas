@@ -871,3 +871,39 @@ html.dark .flow-grain {
     transition: none;
   }
 }
+
+/* Website hero: values on the sample invoice are swiped with the highlighter in turn,
+   and each matching result row lands as its value is marked. */
+@keyframes bd-swipe {
+  from {
+    background-size: 0% 78%;
+  }
+}
+@keyframes bd-land {
+  from {
+    opacity: 0.15;
+    transform: translateX(-6px);
+  }
+}
+.hl {
+  background-image: linear-gradient(
+    100deg,
+    rgb(243 213 78 / 0) 0,
+    rgb(243 213 78 / 92%) 4%,
+    rgb(243 213 78 / 85%) 96%,
+    rgb(243 213 78 / 0) 100%
+  );
+  background-repeat: no-repeat;
+  background-size: 100% 78%;
+  background-position: 0 60%;
+  animation: bd-swipe 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+.land {
+  animation: bd-land 0.4s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hl,
+  .land {
+    animation: none;
+  }
+}

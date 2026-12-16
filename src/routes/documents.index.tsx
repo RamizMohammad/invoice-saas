@@ -46,9 +46,31 @@ const matches = (e: Extraction, f: Filter) =>
             e.status === "processing" ||
             e.status === "pending";
 
+const WHEN = [
+  { key: "all", label: "Any date" },
+  { key: "7d", label: "Last 7 days" },
+  { key: "month", label: "This month" },
+  { key: "last", label: "Last month" },
+] as const;
+type When = (typeof WHEN)[number]["key"];
+
+/** Whether an invoice was added in the chosen period. */
+function inPeriod(iso: string, when: When): boolean {
+  if (when === "all") return true;
+  const d = new Date(iso);
+  const now = new Date();
+  if (when === "7d") return now.getTime() - d.getTime() <= 7 * 864e5;
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (when === "month") return d >= start;
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return d >= prev && d < start;
+}
+
 function Documents() {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const [when, setWhen] = useState<When>("all");
+  const [supplier, setSupplier] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [marking, setMarking] = useState(false);
   const queryClient = useQueryClient();
@@ -118,6 +140,9 @@ function Documents() {
     return all.filter(
       (e) =>
         matches(e, filter) &&
+        inPeriod(e.created_at, when) &&
+        (!supplier ||
+          (supplierOf(e.result?.fields) ?? "").toLowerCase() === supplier) &&
         (!q ||
           [
             e.file.filename,
@@ -126,7 +151,15 @@ function Documents() {
             e.id,
           ].some((s) => s.toLowerCase().includes(q))),
     );
-  }, [all, filter, query]);
+  }, [all, filter, query, when, supplier]);
+  const suppliers = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const e of all) {
+      const n = supplierOf(e.result?.fields);
+      if (n) m.set(n.toLowerCase(), n);
+    }
+    return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [all]);
 
   return (
     <>
@@ -174,16 +207,43 @@ function Documents() {
             </button>
           ))}
         </div>
-        <label className="relative ml-auto w-full sm:w-80">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-pencil" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Invoice number, supplier or file name"
-            aria-label="Search documents"
-            className={cn(inputClass, "pl-9")}
-          />
-        </label>
+        <div className="flex w-full flex-wrap gap-2.5">
+          <label className="relative min-w-[16rem] flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-pencil" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search invoice number, supplier or file name"
+              aria-label="Search documents"
+              className={cn(inputClass, "pl-9")}
+            />
+          </label>
+          <select
+            value={when}
+            onChange={(e) => setWhen(e.target.value as When)}
+            aria-label="Date added"
+            className={cn(inputClass, "w-auto pr-8")}
+          >
+            {WHEN.map((w) => (
+              <option key={w.key} value={w.key}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={supplier}
+            onChange={(e) => setSupplier(e.target.value)}
+            aria-label="Supplier"
+            className={cn(inputClass, "w-auto max-w-[14rem] pr-8")}
+          >
+            <option value="">All suppliers</option>
+            {suppliers.map(([k, n]) => (
+              <option key={k} value={k}>
+                {n}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {selected.size > 0 && (

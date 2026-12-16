@@ -222,15 +222,6 @@ function DocumentPage() {
   for (const c of checks)
     checkKinds.set(c.code, (checkKinds.get(c.code) ?? true) && c.passed);
   const checksFailed = [...checkKinds.values()].filter((ok) => !ok).length;
-  const allPaths = result
-    ? [...new Set([...(type?.fields ?? []), ...Object.keys(result.fields)])]
-    : [];
-  const readCount = result
-    ? allPaths.filter((p) => {
-        const v = result.fields[p]?.value;
-        return v !== null && v !== undefined && v !== "";
-      }).length
-    : 0;
   const firstToCheck = result
     ? (Object.entries(result.fields)
         .filter(
@@ -295,18 +286,26 @@ function DocumentPage() {
         <ArrowLeft className="h-3.5 w-3.5" /> Documents
       </Link>
 
-      <div className="mt-3 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 border-b border-rule pb-6">
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="break-all text-[28px] font-semibold leading-tight tracking-[-0.015em] md:text-[32px]">
+            <h1 className="break-all text-[34px] font-extrabold leading-none tracking-[-0.035em] md:text-[40px]">
               {headline(result?.fields) ?? e.file.filename}
             </h1>
             <StatusBadge status={e.status} reviewed={result?.reviewed} />
           </div>
-          <p className="mt-1.5 text-[13px] text-pencil">
-            {e.file.filename}, {e.file.page_count} page
-            {e.file.page_count === 1 ? "" : "s"},{" "}
-            {formatBytes(e.file.size_bytes)}. Added {formatDate(e.created_at)}.
+          <p className="mt-2 text-[15px] text-pencil">
+            {result && value("supplier.name") !== null
+              ? `${String(value("supplier.name"))}${
+                  value("buyer.name") !== null
+                    ? ` to ${String(value("buyer.name"))}`
+                    : ""
+                }${
+                  value("invoice.invoice_date") !== null
+                    ? `, ${pretty("invoice.invoice_date", value("invoice.invoice_date"))}`
+                    : ""
+                }`
+              : `${e.file.filename}, ${e.file.page_count} page${e.file.page_count === 1 ? "" : "s"}, ${formatBytes(e.file.size_bytes)}. Added ${formatDate(e.created_at)}.`}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -315,6 +314,28 @@ function DocumentPage() {
               <PanelLeftOpen /> Show invoice
             </Button>
           )}
+          <div
+            className="flex items-center gap-1"
+            role="group"
+            aria-label="Export"
+          >
+            {(["xlsx", "csv", "json"] as const).map((f) => (
+              <Button
+                key={f}
+                variant={f === "xlsx" ? "secondary" : "quiet"}
+                size={f === "xlsx" ? "md" : "sm"}
+                onClick={() => download(f)}
+                disabled={!result || !!exporting}
+              >
+                {exporting === f ? (
+                  <Loader2 className="animate-spin" />
+                ) : (
+                  f === "xlsx" && <Download />
+                )}
+                {f === "xlsx" ? "Export to Excel" : f.toUpperCase()}
+              </Button>
+            ))}
+          </div>
           {canApprove && (
             <Button size="md" onClick={approve} disabled={approving}>
               {approving ? (
@@ -325,28 +346,6 @@ function DocumentPage() {
               Mark as reviewed
             </Button>
           )}
-          <div
-            className="inline-flex overflow-hidden rounded-md border border-rule-strong bg-sheet shadow-control"
-            role="group"
-            aria-label="Export"
-          >
-            <span className="flex items-center gap-1.5 border-r border-rule px-3 text-[13px] text-pencil">
-              <Download className="h-3.5 w-3.5" /> Export
-            </span>
-            {(["xlsx", "csv", "json"] as const).map((f) => (
-              <button
-                key={f}
-                onClick={() => download(f)}
-                disabled={!result || !!exporting}
-                className="inline-flex h-9 items-center gap-1.5 border-r border-rule px-3 text-[13px] font-medium text-ink transition-colors last:border-0 hover:bg-ledger disabled:opacity-45"
-              >
-                {exporting === f && (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                )}
-                {f === "xlsx" ? "Excel" : f.toUpperCase()}
-              </button>
-            ))}
-          </div>
           {isAdmin && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
@@ -382,70 +381,47 @@ function DocumentPage() {
       </div>
 
       {result && (
-        <dl className="sheet mt-6 grid grid-cols-2 divide-rule rounded-2xl md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(-n+2)]:border-b max-md:[&>*]:border-rule max-md:[&>*:nth-child(odd)]:border-r">
-          {[
-            [
-              "Supplier",
-              value("supplier.name"),
-              partyLine(value("supplier.gstin") ?? value("gstin")),
-            ],
-            ["Buyer", value("buyer.name"), partyLine(value("buyer.gstin"))],
-            [
-              "Invoice date",
-              value("invoice.invoice_date") === null
-                ? null
-                : pretty("invoice.invoice_date", value("invoice.invoice_date")),
-              value("is_e_invoice") ? "E-invoice" : null,
-            ],
-            ["Total", typeof total === "number" ? inr(total) : total, null],
-          ].map(([label, v, sub]) => (
-            <div key={String(label)} className="min-w-0 px-5 py-4">
-              <dt className="text-[12.5px] text-pencil">{String(label)}</dt>
-              <dd
+        <dl className="sheet mt-6 grid grid-cols-2 overflow-hidden rounded-2xl md:grid-cols-4 [&>div]:border-rule max-md:[&>div:nth-child(-n+2)]:border-b max-md:[&>div:nth-child(odd)]:border-r md:[&>div:not(:last-child)]:border-r">
+          <div className="px-5 py-4">
+            <dt className="text-[13px] text-pencil">Invoice total</dt>
+            <dd className="tabular mt-1 font-display text-[28px] font-bold tracking-[-0.02em]">
+              {typeof total === "number" ? inr(total) : "Not found"}
+            </dd>
+          </div>
+          <div className="px-5 py-4">
+            <dt className="text-[13px] text-pencil">Values to check</dt>
+            <dd className="mt-1 flex items-center gap-2 font-display text-[28px] font-bold">
+              {low}
+              <span
+                aria-hidden
                 className={cn(
-                  "mt-1 truncate text-[15px] font-medium text-ink",
-                  label === "Total" && "tabular font-mono text-[17px]",
-                  v === null && "font-normal italic text-pencil/70",
+                  "h-2.5 w-2.5 rounded-full",
+                  low ? "bg-highlight" : "bg-tick",
                 )}
-              >
-                {v === null ? "Not found" : String(v)}
-              </dd>
-              {sub !== null && (
-                <dd className="mt-0.5 truncate font-mono text-[12px] text-pencil">
-                  {String(sub)}
-                </dd>
+              />
+            </dd>
+          </div>
+          <div className="px-5 py-4">
+            <dt className="text-[13px] text-pencil">Checks passed</dt>
+            <dd className="mt-1 font-display text-[28px] font-bold">
+              {checks.length ? checkKinds.size - checksFailed : "–"}
+              {checks.length > 0 && (
+                <span className="font-sans text-[15px] font-medium text-pencil">
+                  {" "}
+                  of {checkKinds.size}
+                </span>
               )}
-            </div>
-          ))}
+            </dd>
+          </div>
+          <div className="px-5 py-4">
+            <dt className="text-[13px] text-pencil">Read in</dt>
+            <dd className="mt-1 font-display text-[28px] font-bold">
+              {typeof result.read_seconds === "number"
+                ? seconds(result.read_seconds)
+                : "–"}
+            </dd>
+          </div>
         </dl>
-      )}
-
-      {result && (
-        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 px-1 text-[12.5px] text-pencil">
-          <Stat
-            label="Values read"
-            value={`${readCount} of ${allPaths.length}`}
-          />
-          <Stat
-            label="To check"
-            value={String(toCheck)}
-            tone={toCheck ? "highlight" : "tick"}
-          />
-          {checks.length > 0 && (
-            <Stat
-              label="Checks passed"
-              value={`${checkKinds.size - checksFailed} of ${checkKinds.size}`}
-              tone={checksFailed ? "stamp" : "tick"}
-            />
-          )}
-          <Stat label="Line items" value={String(result.line_items.length)} />
-          {typeof result.read_seconds === "number" && (
-            <Stat label="Read in" value={seconds(result.read_seconds)} />
-          )}
-          {!!result.edits && (
-            <Stat label="Edits" value={String(result.edits)} />
-          )}
-        </ul>
       )}
 
       <div
@@ -580,40 +556,6 @@ function DocumentPage() {
         )}
       </div>
     </>
-  );
-}
-
-function partyLine(gstin: unknown): string | null {
-  if (gstin === null || gstin === undefined) return null;
-  const info = gstinInfo(gstin);
-  return info?.state ? `${String(gstin)} · ${info.state}` : String(gstin);
-}
-
-function Stat({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: string;
-  tone?: "highlight" | "tick" | "stamp";
-}) {
-  return (
-    <li className="inline-flex items-center gap-1.5">
-      {tone && (
-        <span
-          aria-hidden
-          className={cn(
-            "h-1.5 w-1.5 rounded-full",
-            tone === "highlight" && "bg-highlight",
-            tone === "tick" && "bg-tick",
-            tone === "stamp" && "bg-stamp",
-          )}
-        />
-      )}
-      {label}
-      <span className="tabular font-medium text-ink">{value}</span>
-    </li>
   );
 }
 

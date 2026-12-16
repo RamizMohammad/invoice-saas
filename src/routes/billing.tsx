@@ -323,34 +323,26 @@ function BillingPage() {
                 </p>
               )
             )}
-            <div className="sheet mt-4 grid divide-y divide-rule overflow-hidden rounded-2xl md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="mt-4 grid gap-4 md:grid-cols-3">
               {b.plans.map((p) => {
                 const current = p.name === b.plan;
                 return (
                   <div
                     key={p.name}
                     className={cn(
-                      "relative flex flex-col p-6",
-                      current && "bg-plum-wash/40",
+                      "sheet relative flex flex-col rounded-2xl p-5",
+                      current && "outline-2 outline-plum",
                     )}
                   >
-                    {current && (
-                      <span
-                        className="absolute inset-x-0 top-0 h-[3px] bg-plum"
-                        aria-hidden
-                      />
-                    )}
                     <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="text-[17px] font-semibold">
-                        {title(p.name)}
-                      </h3>
+                      <h3 className="text-[16px] font-bold">{title(p.name)}</h3>
                       {current && (
-                        <span className="inline-flex items-center gap-1 text-[12.5px] font-medium text-plum-deep">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-plum-wash px-2.5 py-0.5 text-[12px] font-semibold text-plum-deep">
                           <Check className="h-3.5 w-3.5" /> Your plan
                         </span>
                       )}
                     </div>
-                    <p className="tabular mt-3 text-[24px] font-semibold tracking-[-0.01em]">
+                    <p className="tabular mt-2.5 font-display text-[30px] font-bold tracking-[-0.02em]">
                       {p.monthly_documents === null
                         ? "Unlimited"
                         : p.monthly_documents.toLocaleString("en-IN")}

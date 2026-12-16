@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Accordion,
   AccordionContent,
@@ -8,14 +8,8 @@ import {
 } from "@/components/ui/accordion";
 import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
-import {
-  CountUp,
-  FlowBackground,
-  Reveal,
-  useInView,
-} from "@/components/landing/Motion";
-import { ReadingInvoice } from "@/components/landing/ReadingInvoice";
-import { isLoggedIn } from "@/lib/api";
+import { CountUp, Reveal } from "@/components/landing/Motion";
+import { API_URL, isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
@@ -38,7 +32,7 @@ export const Route = createFileRoute("/")({
 });
 
 /** Page gutters, shared by every band so edges line up down the page. */
-const GUTTER = "px-6 md:px-10 xl:px-16";
+const GUTTER = "px-5 md:px-10 xl:px-20";
 
 function useLoggedIn() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -49,8 +43,8 @@ function useLoggedIn() {
 // -- nav ------------------------------------------------------------------------------
 
 const NAV_LINKS: [string, string][] = [
-  ["How it works", "#how-it-works"],
-  ["What it checks", "#checks"],
+  ["How it works", "#how"],
+  ["Checks", "#checks"],
   ["API", "#api"],
   ["Plans", "#plans"],
   ["Questions", "#questions"],
@@ -76,18 +70,21 @@ function Nav() {
       )}
     >
       <nav
-        className={cn("flex h-16 items-center justify-between gap-6", GUTTER)}
+        className={cn(
+          "mx-auto flex h-[76px] max-w-[1280px] items-center justify-between gap-6",
+          GUTTER,
+        )}
         aria-label="Main"
       >
         <Link to="/" aria-label="Bear Docs home">
           <Logo tone="white" />
         </Link>
-        <div className="hidden items-center gap-8 text-[14px] text-pencil md:flex">
+        <div className="hidden items-center gap-8 text-[15px] text-[#cdbfd1] md:flex">
           {NAV_LINKS.map(([label, href]) => (
             <a
               key={href}
               href={href}
-              className="link-draw pb-0.5 hover:text-ink"
+              className="link-draw pb-0.5 hover:text-white"
             >
               {label}
             </a>
@@ -96,18 +93,36 @@ function Nav() {
         <div className="flex items-center gap-2">
           <ThemeToggle />
           {loggedIn ? (
-            <Link to="/dashboard" className={buttonClass("primary", "sm")}>
+            <Link
+              to="/dashboard"
+              className={buttonClass(
+                "primary",
+                "sm",
+                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
+              )}
+            >
               Open your panel
             </Link>
           ) : (
             <>
-              <Link to="/login" className={buttonClass("quiet", "sm")}>
+              <Link
+                to="/login"
+                className={buttonClass(
+                  "quiet",
+                  "sm",
+                  "text-white hover:bg-white/5",
+                )}
+              >
                 Log in
               </Link>
               <Link
                 to="/login"
                 search={{ mode: "signup" }}
-                className={buttonClass("primary", "sm")}
+                className={buttonClass(
+                  "primary",
+                  "sm",
+                  "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
+                )}
               >
                 Start free
               </Link>
@@ -119,105 +134,377 @@ function Nav() {
   );
 }
 
-// -- hero ---------------------------------------------------------------------------------
+/** Content width and gutters shared by every band. */
+const WRAP = "mx-auto max-w-[1280px]";
+const PAD = "px-5 md:px-10 xl:px-[72px]";
+
+const YELLOW = "bg-highlight text-[#1c1020] hover:bg-[#f7df73]";
+
+// -- hero ------------------------------------------------------------------------------
+
+/** A value on the sample invoice, swiped with the highlighter one after another. */
+function Hl({
+  d,
+  children,
+  className,
+}: {
+  d: number;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <span
+      className={cn("hl rounded-[2px] px-[3px]", className)}
+      style={{ animationDelay: `${0.5 + d * 0.35}s` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function ResultRow({
+  d,
+  label,
+  children,
+}: {
+  d: number;
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="land grid grid-cols-[110px_1fr] gap-3 border-b border-[#3a2840] py-[7px] last:border-0"
+      style={{ animationDelay: `${0.75 + d * 0.35}s` }}
+    >
+      <span className="text-[#a796ad]">{label}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
 
 function Hero() {
   const loggedIn = useLoggedIn();
   return (
     <section
-      className={cn(
-        "grid items-center overflow-x-clip gap-x-12 gap-y-16 pt-14 pb-24 md:pt-20 lg:grid-cols-[minmax(0,4.6fr)_minmax(0,7.4fr)] lg:pb-32",
-        GUTTER,
-      )}
+      className={cn("theme-night overflow-hidden pb-24 text-[#f1e9f2]", PAD)}
     >
-      <div className="max-w-[36rem]">
-        <h1 className="animate-rise text-[48px] leading-[0.94] font-extrabold tracking-[-0.045em] text-white sm:text-[64px] xl:text-[80px] 2xl:text-[92px]">
-          Read the invoice. Prove every number.
-        </h1>
-        <p className="animate-rise mt-7 max-w-[46ch] text-[18px] leading-relaxed text-pencil [animation-delay:120ms]">
-          Bear Docs reads GST invoices and e-invoices, then checks the totals,
-          tax and GSTINs against each other the way an accountant would. Your
-          team works in the web panel; your software uses the API.
-        </p>
-        <div className="animate-rise mt-9 flex flex-wrap gap-3 [animation-delay:240ms]">
-          {loggedIn ? (
-            <Link
-              to="/extract"
-              className={buttonClass(
-                "primary",
-                "lg",
-                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
-              )}
-            >
-              Upload a document
-            </Link>
-          ) : (
-            <Link
-              to="/login"
-              search={{ mode: "signup" }}
-              className={buttonClass(
-                "primary",
-                "lg",
-                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
-              )}
-            >
-              Upload 50 invoices free
-            </Link>
-          )}
-          <a
-            href="#api"
-            className={buttonClass(
-              "quiet",
-              "lg",
-              "border border-[#4a3552] text-white hover:bg-white/5",
+      <div
+        className={cn(WRAP, "grid items-center gap-14 pt-14 lg:grid-cols-2")}
+      >
+        <div>
+          <h1 className="text-balance text-[52px] leading-[0.94] font-extrabold tracking-[-0.045em] text-white sm:text-[72px] xl:text-[96px]">
+            Read the invoice. Prove every number.
+          </h1>
+          <p className="mt-7 max-w-[34em] text-[19px] leading-[1.55] text-[#cdbfd1]">
+            Bear Docs reads GST invoices, e-invoices and e-way bills, then
+            checks the totals, tax and GSTINs against each other. Every value it
+            hands you shows where it stands: sure, or worth a second look.
+          </p>
+          <div className="mt-9 flex flex-wrap items-center gap-3.5">
+            {loggedIn ? (
+              <Link
+                to="/extract"
+                className={buttonClass(
+                  "primary",
+                  "lg",
+                  cn(YELLOW, "h-[54px] px-[26px] text-[17px]"),
+                )}
+              >
+                Upload invoices
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                search={{ mode: "signup" }}
+                className={buttonClass(
+                  "primary",
+                  "lg",
+                  cn(YELLOW, "h-[54px] px-[26px] text-[17px]"),
+                )}
+              >
+                Upload 50 invoices free
+              </Link>
             )}
-          >
-            See the API
-          </a>
+            <a
+              href="#api"
+              className={buttonClass(
+                "quiet",
+                "lg",
+                "h-[54px] border border-[#4a3552] px-6 text-[17px] font-medium text-white hover:bg-white/5",
+              )}
+            >
+              See the API
+            </a>
+          </div>
+          <p className="mt-[18px] text-[14px] text-[#a796ad]">
+            No card needed.
+          </p>
         </div>
-        <p className="mt-5 text-[14px] text-pencil">
-          50 invoices a month free. No card needed.
-        </p>
+
+        <div className="relative min-h-[600px]" aria-hidden>
+          <div className="absolute left-[4%] top-[18px] h-[540px] w-[78%] -rotate-6 rounded-[4px] bg-[#3a2840]" />
+          <div className="theme-paper relative w-[min(470px,88%)] -rotate-[1.6deg] rounded-[4px] bg-[#fbfaf7] px-8 pb-[34px] pt-[30px] text-[13px] leading-[1.5] text-[#2a2230] shadow-[0_40px_80px_-30px_rgba(0,0,0,.7),0_2px_0_rgba(0,0,0,.2)]">
+            <div className="flex items-start justify-between gap-4 border-b-[1.5px] border-[#2a2230] pb-3.5">
+              <div>
+                <div className="text-[15px] font-bold">
+                  Shree Electricals Pvt Ltd
+                </div>
+                <div className="text-[#6a6170]">
+                  Plot 14, MIDC Bhosari, Pune
+                </div>
+                <div className="mt-1">
+                  GSTIN{" "}
+                  <Hl d={0} className="font-mono">
+                    27AABCS1429B1ZB
+                  </Hl>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[12px] font-bold tracking-[.06em]">
+                  TAX INVOICE
+                </div>
+                <div className="mt-1.5">
+                  No. <Hl d={1}>SE/25-26/1741</Hl>
+                </div>
+                <div>
+                  Date <Hl d={2}>04-12-2026</Hl>
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 grid grid-cols-[1fr_40px_70px_80px] gap-x-2.5 gap-y-1.5 text-[12.5px]">
+              <span className="text-[#6a6170]">Description</span>
+              <span className="text-right text-[#6a6170]">Qty</span>
+              <span className="text-right text-[#6a6170]">Rate</span>
+              <span className="text-right text-[#6a6170]">Amount</span>
+              <span>Copper cable 2.5 sq mm</span>
+              <span className="text-right">4</span>
+              <span className="text-right">2,450.00</span>
+              <span className="text-right">9,800.00</span>
+              <span>MCB 32A double pole</span>
+              <span className="text-right">10</span>
+              <span className="text-right">385.00</span>
+              <span className="text-right">3,850.00</span>
+              <span>Cable tray 100 mm</span>
+              <span className="text-right">6</span>
+              <span className="text-right">720.00</span>
+              <span className="text-right">
+                <Hl d={3} className="shadow-[inset_0_-2px_0_#b42318]">
+                  4,400.00
+                </Hl>
+              </span>
+            </div>
+            <div className="mt-[18px] grid grid-cols-[1fr_auto] justify-items-end gap-x-4 gap-y-1 border-t border-[#d9d2c6] pt-3">
+              <span className="justify-self-start text-[#6a6170]">
+                Taxable value
+              </span>
+              <span>18,050.00</span>
+              <span className="justify-self-start text-[#6a6170]">
+                IGST 18%
+              </span>
+              <span>3,249.00</span>
+              <span className="justify-self-start font-bold">
+                Invoice total
+              </span>
+              <Hl d={4} className="text-[15px] font-bold">
+                ₹21,299.00
+              </Hl>
+            </div>
+          </div>
+
+          <Bear
+            pose="review"
+            glow={false}
+            className="absolute -bottom-10 -left-[30px] z-[3] w-[190px] drop-shadow-[0_24px_30px_rgba(0,0,0,.5)]"
+          />
+
+          <div className="absolute bottom-0 right-0 w-[min(380px,82%)] rounded-[14px] border border-[#4a3552] bg-[#2a1830] px-[22px] py-5 text-[#f1e9f2] shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)]">
+            <div className="flex items-baseline justify-between text-[13px] text-[#a796ad]">
+              <span className="text-[15px] font-semibold text-[#f1e9f2]">
+                Read in 6.4 seconds
+              </span>
+              <span>9 of 10 checks passed</span>
+            </div>
+            <div className="mt-3.5 text-[14px]">
+              <ResultRow d={0} label="Supplier GSTIN">
+                <span className="font-mono text-[13px]">27AABCS1429B1ZB</span>
+              </ResultRow>
+              <ResultRow d={1} label="Invoice no.">
+                SE/25-26/1741
+              </ResultRow>
+              <ResultRow d={2} label="Date">
+                4 Dec 2026
+              </ResultRow>
+              <ResultRow d={3} label="Line 3">
+                <span className="text-[#ff9c8f]">
+                  6 × 720 is 4,320, not 4,400
+                </span>
+              </ResultRow>
+              <ResultRow d={4} label="Total">
+                <span className="font-semibold">
+                  ₹21,299.00{" "}
+                  <span className="text-[13px] font-medium text-[#7fd8ae]">
+                    adds up
+                  </span>
+                </span>
+              </ResultRow>
+            </div>
+          </div>
+        </div>
       </div>
-      <ReadingInvoice className="animate-rise lg:pl-4 [animation-delay:200ms]" />
     </section>
   );
 }
 
-// -- works with -------------------------------------------------------------------------------
+// -- how it works ---------------------------------------------------------------------------
 
-const WORKS_WITH = [
-  "Tally Prime",
-  "Zoho Books",
-  "Excel",
-  "Google Sheets",
-  "ERPNext",
-  "Busy",
-  "Marg ERP",
-  "QuickBooks",
+const STEPS = [
+  {
+    pose: "upload",
+    title: "Drop the pile",
+    body: "PDFs, scans, phone photos. A whole folder at once, up to 100 pages each.",
+  },
+  {
+    pose: "scan",
+    title: "Read in seconds",
+    body: "Parties, GSTINs, line items, tax and totals. E-invoice QR codes are read and trusted first.",
+  },
+  {
+    pose: "review",
+    title: "Checked against itself",
+    body: "Every line, rate and total is worked out again. Anything that disagrees is marked for you.",
+  },
+  {
+    pose: "done",
+    title: "Export or sync",
+    body: "Excel, CSV or JSON in a click, or straight into your system through the API.",
+  },
+] as const;
+
+function HowItWorks() {
+  return (
+    <section id="how" className={cn("scroll-mt-20 pb-10 pt-[120px]", PAD)}>
+      <div className={WRAP}>
+        <h2 className="max-w-[14em] text-[36px] leading-none font-extrabold tracking-[-0.035em] md:text-[56px]">
+          From this month's pile to rows you can post.
+        </h2>
+        <ol className="mt-14 grid border-t-2 border-ink sm:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map((s, i) => (
+            <li
+              key={s.title}
+              className={cn(
+                "py-[26px] pb-2.5 sm:px-7",
+                i === 0 && "sm:pl-0",
+                i === STEPS.length - 1 && "sm:pr-0",
+                i < STEPS.length - 1 && "lg:border-r lg:border-[#d9d2c6]",
+              )}
+            >
+              <span className="font-display text-[44px] font-extrabold tracking-[-0.04em] text-plum">
+                {i + 1}
+              </span>
+              <Bear
+                pose={s.pose}
+                glow={false}
+                className="mb-1 mt-3.5 w-[94px]"
+              />
+              <h3 className="mb-2 mt-3.5 text-[20px] font-bold">{s.title}</h3>
+              <p className="leading-[1.55] text-pencil">{s.body}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+// -- checks -------------------------------------------------------------------------------------
+
+const CHECK_LIST = [
+  "GSTIN format and check digit",
+  "PAN matches the GSTIN",
+  "IGST or CGST + SGST fits the states",
+  "CGST equals SGST",
+  "Quantity × rate = line amount",
+  "Lines + charges + GST = total",
+  "HSN and SAC codes well formed",
+  "Invoice date is plausible",
+  "E-way bill matches the invoice",
+  "Line amounts fit within the total",
 ];
 
-function WorksWith() {
+function Checks() {
   return (
-    <section
-      aria-label="Works with"
-      className={cn(
-        "flex flex-wrap items-baseline gap-x-8 gap-y-3 border-y border-rule py-6 text-[14px]",
-        GUTTER,
-      )}
-    >
-      <p className="text-pencil">Exports import cleanly into</p>
-      <ul className="flex flex-wrap gap-x-7 gap-y-2 font-medium text-ink/85">
-        {WORKS_WITH.map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-        <li className="text-pencil">and your own software</li>
-      </ul>
+    <section id="checks" className={cn("scroll-mt-20 py-[100px]", PAD)}>
+      <div className={cn(WRAP, "grid items-start gap-16 lg:grid-cols-2")}>
+        <div>
+          <h2 className="text-[36px] leading-none font-extrabold tracking-[-0.035em] md:text-[56px]">
+            What we check before you see it
+          </h2>
+          <p className="mt-[22px] max-w-[30em] text-[18px] leading-[1.6] text-pencil">
+            Reading is half the job. Each invoice goes through the same checks
+            your accounts team would run, and the result travels with the data,
+            passes included.
+          </p>
+        </div>
+        <ul className="grid gap-x-8 text-[16px] sm:grid-cols-2">
+          {CHECK_LIST.map((c) => (
+            <li key={c} className="flex gap-3 border-b border-[#d9d2c6] py-3.5">
+              <span aria-hidden className="font-bold text-tick">
+                ✓
+              </span>
+              {c}
+            </li>
+          ))}
+        </ul>
+      </div>
     </section>
   );
 }
 
-// -- section heading ------------------------------------------------------------------------------
+// -- api ------------------------------------------------------------------------------------------
+
+function Api() {
+  const base = API_URL.replace(/\/$/, "");
+  return (
+    <section id="api" className={cn("scroll-mt-20 pb-[110px]", PAD)}>
+      <div
+        className={cn(
+          WRAP,
+          "theme-night grid items-center gap-12 rounded-[20px] p-7 text-[#f1e9f2] md:p-16 lg:grid-cols-2",
+        )}
+      >
+        <div>
+          <h2 className="text-[32px] leading-[1.02] font-extrabold tracking-[-0.03em] text-white md:text-[46px]">
+            One call from your ERP
+          </h2>
+          <p className="mt-[18px] max-w-[28em] text-[17px] leading-[1.6] text-[#cdbfd1]">
+            Send the file, get back values with a confidence for each and the
+            result of every check. Same engine as the panel your team uses.
+          </p>
+          <Link
+            to="/developers"
+            className="mt-7 inline-flex h-12 items-center rounded-full bg-[#d7a3c2] px-[22px] font-semibold text-[#1c1020] transition-transform hover:-translate-y-px"
+          >
+            Read the API guide
+          </Link>
+        </div>
+        <pre className="m-0 overflow-x-auto rounded-xl border border-[#3a2840] bg-[#120a15] p-6 font-mono text-[13.5px] leading-[1.7] text-[#e6dce8]">
+          {`curl ${base}/v1/extractions \\
+  -H "X-API-Key: $BEAR_DOCS_KEY" \\
+  -F file=@SE-1741.pdf
+
+`}
+          <span className="text-[#a796ad]">{`→ 202  { "id": "…", "status": "queued" }`}</span>
+          {`
+
+`}
+          <span className="text-highlight">"invoice.invoice_total"</span>
+          {`: { "value": 21299,
+  "confidence": 0.97, "source": "qr" }`}
+        </pre>
+      </div>
+    </section>
+  );
+}
 
 function SectionHead({
   title,
@@ -246,758 +533,6 @@ function SectionHead({
 }
 
 // -- how it works ---------------------------------------------------------------------------------
-
-const STEPS = [
-  {
-    title: "Upload",
-    body: "PDFs, phone photos and scans, up to 30 MB and 100 pages each. An invoice you've sent before returns its first result, free.",
-    art: <StackArt />,
-  },
-  {
-    title: "Read",
-    body: "light-ocr reads every page on our servers. Only text goes on to the language model, and blurry scans get a second, stronger read.",
-    art: <ReadArt />,
-  },
-  {
-    title: "Check",
-    body: "Eleven cross-checks, from GSTIN check characters to whether the total adds up. A value that fails one is flagged, with the reason.",
-    art: <CheckArt />,
-  },
-  {
-    title: "Export",
-    body: "Fix anything highlighted, then download JSON, CSV or Excel, or fetch the result over the API. Every correction is kept.",
-    art: <ExportArt />,
-  },
-];
-
-// -- the panel --------------------------------------------------------------------------------------------------------
-
-const PANEL_POINTS = [
-  [
-    "Only the doubtful values are lit",
-    "Anything read below 80% confidence is highlighted, with the reason from the checks beside it.",
-  ],
-  [
-    "Fix it where it sits",
-    "Click a value, type, move on. The original stays on record, and exports use your correction.",
-  ],
-  [
-    "Out to Excel, CSV or JSON",
-    "One click per invoice, or let your software fetch the same data over the API.",
-  ],
-] as const;
-
-function Panel() {
-  const [shotRef, shotIn] = useInView<HTMLDivElement>(0.15);
-  return (
-    <section
-      className={cn(
-        "overflow-x-clip border-t border-rule py-24 md:py-32",
-        GUTTER,
-      )}
-    >
-      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-end">
-        <h2 className="max-w-[16ch] text-[34px] leading-[1.02] font-extrabold tracking-[-0.035em] md:text-[52px]">
-          Your team checks the few values that need it.
-        </h2>
-        <p className="max-w-[54ch] text-[17px] leading-relaxed text-pencil">
-          Every invoice opens as a ledger of what was read, with a confidence on
-          each value and the result of every check. Most invoices need nothing.
-          The rest take seconds.
-        </p>
-      </div>
-
-      <figure className="relative mt-14">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -inset-x-10 -bottom-10 top-20 -z-10 rounded-[40px] bg-[radial-gradient(60%_60%_at_50%_40%,rgb(110_35_80/0.10),transparent)] dark:bg-[radial-gradient(60%_60%_at_50%_40%,rgb(212_138_181/0.12),transparent)]"
-        />
-        <div
-          ref={shotRef}
-          className={cn(
-            "tilt-in overflow-hidden rounded-xl border border-rule-strong bg-sheet shadow-lift",
-            shotIn && "is-in",
-          )}
-        >
-          <div className="flex items-center gap-2 border-b border-rule bg-ledger/70 px-4 py-2.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
-            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
-            <span className="h-2.5 w-2.5 rounded-full bg-rule-strong" />
-            <span className="mx-auto rounded-md border border-rule bg-sheet px-3 py-0.5 font-mono text-[11.5px] text-pencil">
-              Bear Docs / Documents / SE/25-26/1743
-            </span>
-          </div>
-          <img
-            src="/product/review-light.webp"
-            alt="An invoice in the Bear Docs panel: the supplier, buyer, date and total at the top, values to check highlighted in yellow, and two flagged checks with their reasons."
-            width={2160}
-            height={1290}
-            loading="lazy"
-            className="block w-full dark:hidden"
-          />
-          <img
-            src="/product/review-dark.webp"
-            alt=""
-            aria-hidden
-            width={2160}
-            height={1290}
-            loading="lazy"
-            className="hidden w-full dark:block"
-          />
-        </div>
-        <figcaption
-          className={cn(
-            "stagger mt-10 grid gap-8 md:grid-cols-3",
-            shotIn && "is-in",
-          )}
-        >
-          {PANEL_POINTS.map(([t, b], i) => (
-            <div
-              key={t}
-              className="border-t-2 border-plum pt-4"
-              style={{ ["--i" as string]: i * 2 + 8 }}
-            >
-              <p className="text-[15px] font-semibold">{t}</p>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-pencil">
-                {b}
-              </p>
-            </div>
-          ))}
-        </figcaption>
-      </figure>
-    </section>
-  );
-}
-
-const STEP_POSE = ["upload", "scan", "review", "done"] as const;
-const STEP_MS = 3200;
-
-/** Cycles through the four steps like a short clip while the section is on screen. */
-function useStepClip(count: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [active, setActive] = useState(0);
-  const [playing, setPlaying] = useState(false);
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver(
-      ([e]) => setPlaying(!!e?.isIntersecting),
-      { threshold: 0.35 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
-  useEffect(() => {
-    if (!playing || paused) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const t = window.setTimeout(
-      () => setActive((a) => (a + 1) % count),
-      STEP_MS,
-    );
-    return () => window.clearTimeout(t);
-  }, [playing, paused, active, count]);
-  return { ref, active, setActive, playing, setPaused };
-}
-
-function HowItWorks() {
-  const { ref, active, setActive, playing, setPaused } = useStepClip(
-    STEPS.length,
-  );
-  // The bear walks to the new stop in his current pose, then changes on arrival.
-  const [pose, setPose] = useState<(typeof STEP_POSE)[number]>("upload");
-  const [walk, setWalk] = useState<{ n: number; dir: number }>({
-    n: 0,
-    dir: 1,
-  });
-  const prev = useRef(active);
-  useEffect(() => {
-    if (prev.current === active) return;
-    const dir = active > prev.current ? 1 : -1;
-    const dist = Math.abs(active - prev.current);
-    prev.current = active;
-    setWalk((w) => ({ n: w.n + 1, dir }));
-    const t = window.setTimeout(
-      () => setPose(STEP_POSE[active] ?? "upload"),
-      Math.min(1300, 420 + dist * 280),
-    );
-    return () => window.clearTimeout(t);
-  }, [active]);
-  return (
-    <section
-      id="how-it-works"
-      className={cn("scroll-mt-16 py-24 md:py-32", GUTTER)}
-    >
-      <SectionHead
-        title="One invoice, four stops"
-        lead="You only look at the values that need you; the rest is read and checked for you."
-      />
-      <div
-        ref={ref}
-        className="relative mt-14 md:mt-44"
-        onMouseLeave={() => setPaused(false)}
-      >
-        {/* the bear walks along the table to whichever stop is playing */}
-        <div
-          aria-hidden
-          className="absolute bottom-full left-0 z-10 hidden w-1/4 translate-y-[14%] transition-transform duration-[1100ms] ease-[cubic-bezier(.55,0,.25,1)] lg:block"
-          style={{ transform: `translate(${active * 100}%, 14%)` }}
-        >
-          <div
-            key={walk.n}
-            className={walk.n ? "animate-walk" : undefined}
-            style={{ ["--lean" as string]: `${walk.dir * 5}deg` }}
-          >
-            <Bear pose={pose} glow={false} className="mx-auto w-36 xl:w-40" />
-          </div>
-        </div>
-        {/* one invoice travels the whole row, so the four stops read as one flow */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 z-10 hidden h-[3px] lg:block"
-        >
-          <span
-            key={`${active}-${playing}`}
-            className={cn(
-              "absolute inset-y-0 left-0 rounded-r-full bg-plum-fill",
-              playing && "animate-track",
-            )}
-            style={{
-              ["--from" as string]: `${active * 25}%`,
-              ["--to" as string]: `${(active + 1) * 25}%`,
-              width: `${(active + 1) * 25}%`,
-              animationDuration: `${STEP_MS}ms`,
-            }}
-          >
-            <span className="theme-paper absolute -top-[9px] -right-[9px] grid h-[21px] w-4 rotate-[-6deg] content-start gap-[2px] rounded-[2px] border border-rule-strong bg-sheet px-[3px] pt-[4px] shadow-[0_4px_10px_-4px_rgb(26_18_32/45%)]">
-              <span className="h-[2px] w-full rounded-full bg-ink/40" />
-              <span className="h-[2px] w-2/3 rounded-full bg-highlight" />
-              <span className="h-[2px] w-full rounded-full bg-ink/20" />
-            </span>
-          </span>
-        </div>
-        <ol className="relative grid gap-px overflow-hidden rounded-xl border border-rule bg-rule sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => {
-            const on = active === i;
-            return (
-              <li
-                key={s.title}
-                onMouseEnter={() => {
-                  setPaused(true);
-                  setActive(i);
-                }}
-                className={cn(
-                  "relative flex flex-col p-6 transition-colors duration-500 md:p-7",
-                  on
-                    ? "bg-sheet"
-                    : "bg-[color-mix(in_oklab,var(--sheet),var(--ledger)_55%)]",
-                )}
-              >
-                {/* progress rule: fills while this stop plays */}
-                <span
-                  aria-hidden
-                  className="absolute inset-x-0 top-0 h-[3px] bg-rule lg:[&>*]:invisible"
-                >
-                  <span
-                    key={on ? `${active}-${playing}` : "off"}
-                    className={cn(
-                      "block h-full origin-left bg-plum-fill",
-                      on && playing ? "animate-step-fill" : "scale-x-0",
-                    )}
-                    style={{ animationDuration: `${STEP_MS}ms` }}
-                  />
-                </span>
-                <div
-                  key={on ? `art-${active}` : "art-idle"}
-                  className={cn(
-                    "grid h-36 place-items-center rounded-md bg-ledger transition-[box-shadow] duration-500",
-                    on &&
-                      "art-play shadow-[inset_0_0_0_1px_var(--rule-strong)]",
-                  )}
-                >
-                  {s.art}
-                </div>
-                <p
-                  className={cn(
-                    "tabular mt-6 font-mono text-[13px] transition-colors duration-500",
-                    on ? "text-plum" : "text-pencil",
-                  )}
-                >
-                  {i + 1} of 4
-                </p>
-                <h3 className="mt-1 text-[21px] font-semibold tracking-tight">
-                  {s.title}
-                </h3>
-                <p
-                  className={cn(
-                    "mt-2 text-[15px] leading-relaxed transition-colors duration-500",
-                    on ? "text-ink/80" : "text-pencil",
-                  )}
-                >
-                  {s.body}
-                </p>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-    </section>
-  );
-}
-
-/* Small drawings of the same invoice at each stop. */
-
-function MiniSheet({
-  className,
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative h-24 w-[4.5rem] rounded-[2px] border border-rule-strong bg-sheet p-2 shadow-[0_6px_14px_-8px_rgb(34_23_42/35%)]",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
-}
-
-function Bar({ w, className }: { w: string; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "mini-line mb-1.5 block h-1 rounded-full bg-ink/15",
-        className,
-      )}
-      style={{ width: w }}
-    />
-  );
-}
-
-function StackArt() {
-  return (
-    <div className="stack relative h-24 w-24">
-      <MiniSheet className="absolute top-0 left-5 rotate-[7deg]" />
-      <MiniSheet className="absolute top-1 left-3 rotate-[-4deg]" />
-      <MiniSheet className="absolute top-2 left-1">
-        <Bar w="70%" className="bg-night/50" />
-        <Bar w="45%" />
-        <Bar w="85%" />
-        <Bar w="60%" />
-      </MiniSheet>
-    </div>
-  );
-}
-
-function ReadArt() {
-  return (
-    <MiniSheet>
-      {["70%", "45%", "85%", "60%", "75%"].map((w, i) => (
-        <span
-          key={i}
-          className="mini-line mb-1 block rounded-[1px] border border-plum/60 p-[1px]"
-          style={{ width: w }}
-        >
-          <span className="block h-1 rounded-full bg-ink/25" />
-        </span>
-      ))}
-    </MiniSheet>
-  );
-}
-
-function CheckArt() {
-  return (
-    <MiniSheet>
-      {["70%", "45%", "85%", "60%"].map((w, i) => (
-        <div key={i} className="mini-line mb-1 flex items-center gap-1">
-          <span
-            className={cn(
-              "block h-1.5 rounded-[1px]",
-              i === 2 ? "bg-highlight" : "bg-ink/15",
-            )}
-            style={{ width: w }}
-          />
-          {i !== 2 && (
-            <svg viewBox="0 0 8 8" className="h-2 w-2 text-tick" aria-hidden>
-              <path
-                d="M1 4.3l2 1.8L7 1.8"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.4"
-              />
-            </svg>
-          )}
-        </div>
-      ))}
-      <span className="art-stamp absolute right-1.5 bottom-1.5 rotate-[-10deg] rounded-[2px] border border-tick px-0.5 text-[6px] font-bold text-tick">
-        OK
-      </span>
-    </MiniSheet>
-  );
-}
-
-function ExportArt() {
-  return (
-    <div className="w-28 overflow-hidden rounded-[2px] border border-rule-strong bg-sheet shadow-[0_6px_14px_-8px_rgb(34_23_42/35%)]">
-      {Array.from({ length: 5 }, (_, r) => (
-        <div
-          key={r}
-          className={cn(
-            "export-row grid grid-cols-[1fr_1.4fr_1fr] border-b border-rule last:border-0",
-            r === 0 && "bg-ink/[0.06]",
-          )}
-        >
-          {[0, 1, 2].map((c) => (
-            <span
-              key={c}
-              className="h-3.5 border-r border-rule px-1 py-1 last:border-0"
-            >
-              <span
-                className={cn(
-                  "block h-1 rounded-full",
-                  r === 3 && c === 2 ? "bg-highlight" : "bg-ink/15",
-                )}
-              />
-            </span>
-          ))}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// -- what it checks ----------------------------------------------------------------------------------
-
-const READS: [string, string][] = [
-  ["Parties", "Supplier, buyer and consignee, with GSTIN, PAN and address."],
-  ["Invoice header", "Number, date, PO reference, freight and other charges."],
-  [
-    "Line items",
-    "Description, HSN, quantity, unit, price, discount and tax rates.",
-  ],
-  ["E-invoice", "The IRN and signed QR, read before anything printed."],
-  [
-    "Transport",
-    "Transporter, vehicle number and the e-way bill, when attached.",
-  ],
-  ["Signature", "Whether it is signed, stamped or digitally signed."],
-];
-
-const CHECKS: { group: string; rows: [string, string][] }[] = [
-  {
-    group: "Identity",
-    rows: [
-      [
-        "GSTIN is valid",
-        "Each GSTIN has the right format and check character.",
-      ],
-      [
-        "PAN matches GSTIN",
-        "A party's PAN is characters 3 to 12 of its GSTIN.",
-      ],
-    ],
-  },
-  {
-    group: "Tax",
-    rows: [
-      [
-        "Tax type matches the states",
-        "CGST and SGST within one state, IGST across states.",
-      ],
-      [
-        "CGST equals SGST",
-        "The two halves of intra-state tax use the same rate.",
-      ],
-      [
-        "HSN codes are well formed",
-        "Every HSN or SAC code has 4, 6 or 8 digits.",
-      ],
-    ],
-  },
-  {
-    group: "Arithmetic",
-    rows: [
-      [
-        "Each line adds up",
-        "Quantity times unit price, less discount, gives the amount.",
-      ],
-      ["Lines fit the total", "Line amounts never exceed the invoice total."],
-      [
-        "The total adds up",
-        "Lines plus charges plus GST give the invoice total.",
-      ],
-    ],
-  },
-  {
-    group: "Dates and documents",
-    rows: [
-      ["Dates can be read", "Every printed date is a real calendar date."],
-      [
-        "Invoice date is plausible",
-        "Not before GST began on 1 July 2017, and not in the future.",
-      ],
-      [
-        "E-way bill matches",
-        "The attached e-way bill names this invoice, supplier and amount.",
-      ],
-    ],
-  },
-];
-
-function Checks() {
-  return (
-    <section
-      id="checks"
-      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
-    >
-      <SectionHead
-        title="Eleven checks on every invoice"
-        lead="The checks an accountant runs by hand. When a value fails one, it is highlighted for review with the reason, so you never sign off on a number nobody verified."
-      />
-      <div className="mt-14 grid gap-x-16 gap-y-14 lg:grid-cols-[minmax(0,4fr)_minmax(0,8fr)]">
-        <div>
-          <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
-            What it reads
-          </h3>
-          <dl className="stagger">
-            {READS.map(([t, d], i) => (
-              <div
-                key={t}
-                className="border-b border-rule py-4"
-                style={{ ["--i" as string]: i }}
-              >
-                <dt className="text-[15px] font-medium">{t}</dt>
-                <dd className="mt-1 text-[14.5px] leading-relaxed text-pencil">
-                  {d}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-        <div>
-          <h3 className="border-b-2 border-ink pb-3 text-[15px] font-semibold">
-            What it checks
-          </h3>
-          <div className="stagger">
-            {CHECKS.map((g, i) => (
-              <div
-                key={g.group}
-                className="grid gap-x-8 border-b border-rule py-4 sm:grid-cols-[9rem_minmax(0,1fr)]"
-                style={{ ["--i" as string]: i * 2 + 1 }}
-              >
-                <p className="pt-px text-[13px] font-medium text-pencil">
-                  {g.group}
-                </p>
-                <ul className="space-y-3">
-                  {g.rows.map(([t, d]) => (
-                    <li
-                      key={t}
-                      className="grid gap-x-6 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]"
-                    >
-                      <span className="flex items-start gap-2 text-[15px] font-medium">
-                        <svg
-                          viewBox="0 0 16 16"
-                          className="mt-1 h-3.5 w-3.5 shrink-0 text-tick"
-                          aria-hidden
-                        >
-                          <path
-                            d="M3 8.5l3.2 3L13 4.5"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                        {t}
-                      </span>
-                      <span className="pl-5.5 text-[14.5px] leading-relaxed text-pencil sm:pl-0">
-                        {d}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-          <p className="mt-4 text-[13.5px] text-pencil">
-            Rounding is allowed for: ₹1 or 1% on a line, 2% (and at least ₹5) on
-            the invoice.
-          </p>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// -- API ----------------------------------------------------------------------------------------------
-
-const SNIPPETS = {
-  curl: `curl $BEAR_DOCS_URL/v1/extractions \\
-  -H "X-API-Key: $BEAR_DOCS_KEY" \\
-  -F file=@invoice.pdf -F doc_type=invoice
-
-# 202 {"id": "doc_019ac…", "status": "queued"}
-
-curl $BEAR_DOCS_URL/v1/extractions/doc_019ac… \\
-  -H "X-API-Key: $BEAR_DOCS_KEY"`,
-  python: `import time, httpx
-
-api = httpx.Client(base_url=f"{BEAR_DOCS_URL}/v1",
-                   headers={"X-API-Key": KEY})
-
-doc = api.post("/extractions", data={"doc_type": "invoice"},
-               files={"file": open("invoice.pdf", "rb")}).json()
-
-while doc["status"] not in ("completed", "failed"):
-    time.sleep(2)
-    doc = api.get(f"/extractions/{doc['id']}").json()
-
-print(doc["result"]["fields"]["invoice.invoice_total"])`,
-  node: `const form = new FormData();
-form.append("file", await fs.openAsBlob("invoice.pdf"), "invoice.pdf");
-form.append("doc_type", "invoice");
-
-let doc = await fetch(\`\${BASE}/v1/extractions\`, {
-  method: "POST", headers: { "X-API-Key": KEY }, body: form,
-}).then((r) => r.json());
-
-while (!["completed", "failed"].includes(doc.status)) {
-  await new Promise((r) => setTimeout(r, 2000));
-  doc = await fetch(\`\${BASE}/v1/extractions/\${doc.id}\`,
-    { headers: { "X-API-Key": KEY } }).then((r) => r.json());
-}`,
-};
-
-const RESPONSE = `{
-  "id": "doc_019ac4e1…",
-  "status": "completed",
-  "result": {
-    "fields": {
-      "invoice.invoice_number": {
-        "value": "SE/25-26/1741", "confidence": 0.98, "source": "model"
-      },
-      "supplier.gstin": {
-        "value": "33AAPFU0939F1Z2", "confidence": 0.99, "source": "qr"
-      },
-      "invoice.invoice_total": {
-        "value": 11800.0, "confidence": 0.99, "source": "qr"
-      }
-    },
-    "line_items": [ … ]
-  }
-}`;
-
-function Api() {
-  const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
-  const [codeRef, typed] = useInView<HTMLDivElement>(0.3);
-  return (
-    <section
-      id="api"
-      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
-    >
-      <div className="grid items-start gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-        <div className="max-w-[34rem]">
-          <h2 className="text-[34px] leading-[1.08] font-extrabold tracking-[-0.035em] md:text-[52px]">
-            Two calls to integrate
-          </h2>
-          <p className="mt-4 text-[17px] leading-relaxed text-pencil">
-            Upload with an API key, then fetch the result. You get the same
-            fields and confidence scores as the web panel, from the same monthly
-            allowance.
-          </p>
-          <ul className="mt-8 border-t border-rule text-[15px]">
-            {[
-              ["Any language", "Plain REST with multipart upload."],
-              [
-                "No double charges",
-                "Sending the same file again returns its first result.",
-              ],
-              [
-                "Your keys",
-                "Create one per system; revoke any of them at any time.",
-              ],
-              [
-                "Everything else too",
-                "Corrections and exports work over the API.",
-              ],
-            ].map(([t, d]) => (
-              <li key={t} className="flex gap-4 border-b border-rule py-3.5">
-                <span className="w-32 shrink-0 font-medium sm:w-40">{t}</span>
-                <span className="text-pencil">{d}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <div
-          ref={codeRef}
-          className={cn(
-            "overflow-hidden rounded-lg bg-night text-[#e9e1ec] shadow-lift",
-            typed && "is-in",
-          )}
-        >
-          <div className="flex items-center justify-between border-b border-white/10 px-2">
-            <div className="flex" role="tablist" aria-label="Language">
-              {(Object.keys(SNIPPETS) as (keyof typeof SNIPPETS)[]).map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === k}
-                  onClick={() => setTab(k)}
-                  className={cn(
-                    "relative px-4 py-3 font-mono text-[12.5px] transition-colors",
-                    tab === k
-                      ? "text-white after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:bg-highlight"
-                      : "text-white/55 hover:text-white/85",
-                  )}
-                >
-                  {k}
-                </button>
-              ))}
-            </div>
-            <span className="hidden pr-3 font-mono text-[12px] text-white/45 sm:inline">
-              POST /v1/extractions
-            </span>
-          </div>
-          <pre className="overflow-x-auto p-6 font-mono text-[12.5px] leading-[1.75]">
-            <code key={tab} className={cn(typed && "is-in")}>
-              {SNIPPETS[tab].split("\n").map((line, i) => (
-                <span
-                  key={i}
-                  className="type-line"
-                  style={{ ["--i" as string]: i }}
-                >
-                  {line || " "}
-                </span>
-              ))}
-            </code>
-          </pre>
-          <div
-            className="after-type"
-            style={{
-              ["--after" as string]: `${SNIPPETS[tab].split("\n").length * 260 + 700}ms`,
-            }}
-          >
-            <div className="border-t border-white/10 px-6 pt-4 text-[12.5px] text-white/55">
-              Response
-            </div>
-            <pre className="overflow-x-auto px-6 pt-2 pb-6 font-mono text-[12.5px] leading-[1.75]">
-              <code>{RESPONSE}</code>
-            </pre>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// -- plans ---------------------------------------------------------------------------------------------------
 
 const PLANS = [
   {
@@ -1146,44 +681,34 @@ function Questions() {
 
 // -- closing ----------------------------------------------------------------------------------------------------------
 
+// -- closing ------------------------------------------------------------------------------------------
+
 function Closing() {
-  const [bearRef, bearIn] = useInView<HTMLDivElement>(0.5);
   return (
-    <section className="theme-night ruled [--rule-tint:rgb(255_255_255/4%)]">
+    <section className={cn("bg-plum-fill py-24 text-[#fbf4f8]", PAD)}>
       <div
         className={cn(
-          "grid items-end gap-10 pt-20 md:grid-cols-[minmax(0,1fr)_auto] md:pt-24",
-          GUTTER,
+          WRAP,
+          "flex flex-wrap items-center justify-between gap-8",
         )}
       >
-        <div className="pb-20 md:pb-24">
-          <h2 className="max-w-[18ch] text-[38px] leading-[1.0] font-extrabold tracking-[-0.04em] md:text-[60px]">
-            Hand over this month's pile.
-          </h2>
-          <p className="mt-5 max-w-[48ch] text-[17px] leading-relaxed text-ink/70">
-            Fifty invoices free every month, no card needed. Setting up takes
-            less time than finding last quarter's invoices.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-3">
-            <Link
-              to="/login"
-              search={{ mode: "signup" }}
-              className={buttonClass(
-                "primary",
-                "lg",
-                "bg-highlight text-[#1a1220] hover:bg-[#f7df6e] hover:shadow-[0_8px_24px_-8px_rgb(243_213_78/45%)]",
-              )}
-            >
-              Create your account
-            </Link>
-            <Link to="/login" className={buttonClass("secondary", "lg")}>
-              Log in
-            </Link>
-          </div>
-        </div>
-        <div ref={bearRef} className="mx-auto -mb-1 w-48 md:w-60">
-          <Bear pose="done" glow={false} celebrate={bearIn ? 1 : 0} />
-        </div>
+        <h2 className="max-w-[12em] text-[38px] leading-[0.98] font-extrabold tracking-[-0.04em] text-white md:text-[64px]">
+          Your first 50 invoices are on us.
+        </h2>
+        <span className="flex items-center gap-6">
+          <Bear pose="done" glow={false} className="-my-10 w-[118px]" />
+          <Link
+            to="/login"
+            search={{ mode: "signup" }}
+            className={buttonClass(
+              "primary",
+              "lg",
+              cn(YELLOW, "h-[58px] px-[30px] text-[18px]"),
+            )}
+          >
+            Upload 50 invoices free
+          </Link>
+        </span>
       </div>
     </section>
   );
@@ -1197,7 +722,7 @@ function Footer() {
         GUTTER,
       )}
     >
-      <Logo />
+      <Logo tone="white" />
       <nav className="flex flex-wrap gap-x-7 gap-y-2" aria-label="Footer">
         {NAV_LINKS.map(([label, href]) => (
           <a key={href} href={href} className="hover:text-ink">
@@ -1217,21 +742,12 @@ function Footer() {
 
 function Landing() {
   return (
-    <div className="relative isolate min-h-screen">
-      <FlowBackground />
+    <div className="relative isolate min-h-screen bg-[#f5f2ed]">
       <Nav />
-      <div className="theme-night relative -mt-16 pt-16">
-        <Hero />
-      </div>
       <main>
-        <Reveal>
-          <WorksWith />
-        </Reveal>
+        <Hero />
         <Reveal>
           <HowItWorks />
-        </Reveal>
-        <Reveal>
-          <Panel />
         </Reveal>
         <Reveal>
           <Checks />

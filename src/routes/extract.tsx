@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, FileUp } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Bear, type Pose } from "@/components/bear/Bear";
 import { AppShell } from "@/components/brand/AppShell";
 import { UploadJob } from "@/components/brand/UploadJob";
@@ -82,7 +82,7 @@ function Extract() {
         subtitle="Drop as many as you like. They're read two at a time, and you can keep working while they finish."
       />
 
-      <div className="grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-2">
         <div className="min-w-0">
           <label
             onDragOver={(e) => {
@@ -96,7 +96,7 @@ function Extract() {
               add(e.dataTransfer.files);
             }}
             className={cn(
-              "group relative grid min-h-[19rem] cursor-pointer items-center overflow-hidden rounded-2xl border-[1.5px] border-dashed bg-sheet px-8 py-10 transition-colors focus-within:border-plum sm:grid-cols-[minmax(0,1fr)_12rem] sm:px-12",
+              "group relative flex min-h-[420px] cursor-pointer flex-col justify-between gap-7 rounded-[20px] border-2 border-dashed bg-sheet p-9 transition-colors focus-within:border-plum",
               dragging
                 ? "border-plum bg-plum-wash"
                 : "border-rule-strong hover:border-plum/60",
@@ -113,41 +113,60 @@ function Extract() {
                 e.target.value = "";
               }}
             />
-            <div>
-              <span className="grid h-11 w-11 place-items-center rounded-md border border-rule bg-ledger text-plum">
-                <FileUp className="h-5 w-5" strokeWidth={1.75} />
-              </span>
-              <p className="mt-5 font-display text-[30px] font-extrabold leading-none tracking-[-0.03em] text-ink md:text-[34px]">
-                {dragging ? "Let go to upload" : "Drop the pile here"}
-              </p>
-              <p className="mt-1.5 text-[14px] text-pencil">
-                or{" "}
-                <span className="font-medium text-plum underline-offset-4 group-hover:underline">
-                  choose files
-                </span>
-                . PDF, JPG, PNG, WebP or TIFF, up to {MAX_MB} MB each.
-              </p>
-              <p className="mt-6 text-[13px] text-pencil" aria-live="polite">
-                {status}
-              </p>
-            </div>
-            <div
-              className="pointer-events-none hidden self-end sm:block"
-              aria-hidden
-            >
+            <div className="pointer-events-none w-[118px]" aria-hidden>
               <Bear
                 pose={pose}
-
                 catching={dragging}
                 celebrate={party}
                 glow={false}
-                className="-mb-10 ml-auto w-44"
+                className="w-full"
               />
             </div>
+            <div>
+              <p className="font-display text-[34px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+                {dragging ? "Let go to upload" : "Drop the pile here"}
+              </p>
+              <p className="mt-2.5 text-[15.5px] leading-normal text-pencil">
+                or{" "}
+                <span className="font-semibold text-plum underline">
+                  choose files
+                </span>
+                . PDF, JPG, PNG, WebP or TIFF, up to {MAX_MB} MB and 100 pages
+                each.
+              </p>
+              <p className="mt-3 text-[13px] text-pencil" aria-live="polite">
+                {status}
+              </p>
+            </div>
+            <div className="grid gap-2.5 border-t border-rule pt-[18px] text-[14px] text-pencil">
+              {TIPS.map(([t]) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
           </label>
+        </div>
 
+        <div className="min-w-0">
+          {jobs.length === 0 && (
+            <section className="sheet flex min-h-[420px] flex-col items-center justify-center rounded-[20px] px-8 text-center">
+              <p className="font-display text-[20px] font-bold tracking-[-0.02em]">
+                Nothing uploaded yet
+              </p>
+              <p className="mt-2 max-w-[34ch] text-[14.5px] text-pencil">
+                Files you drop show up here as they're read and checked. Sending
+                invoices from your own software instead?{" "}
+                <Link
+                  to="/developers"
+                  className="font-medium text-plum underline-offset-4 hover:underline"
+                >
+                  Use the API
+                </Link>
+                .
+              </p>
+            </section>
+          )}
           {jobs.length > 0 && (
-            <section className="sheet mt-8 overflow-hidden rounded-2xl">
+            <section className="sheet overflow-hidden rounded-[20px]">
               <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-6 py-3.5">
                 <div>
                   <h2 className="font-display text-[18px] font-bold tracking-[-0.015em]">
@@ -231,30 +250,6 @@ function Extract() {
             </section>
           )}
         </div>
-
-        <aside>
-          <h2 className="text-[13px] font-semibold">Getting clean reads</h2>
-          <ul className="mt-3 space-y-4">
-            {TIPS.map(([t, b]) => (
-              <li key={t} className="border-l-2 border-rule pl-4">
-                <p className="text-[14px] font-medium text-ink">{t}</p>
-                <p className="mt-0.5 text-[13px] leading-snug text-pencil">
-                  {b}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-6 text-[13px] leading-snug text-pencil">
-            Sending invoices from your own software instead?{" "}
-            <Link
-              to="/developers"
-              className="font-medium text-plum underline-offset-4 hover:underline"
-            >
-              Use the API
-            </Link>
-            .
-          </p>
-        </aside>
       </div>
     </>
   );
