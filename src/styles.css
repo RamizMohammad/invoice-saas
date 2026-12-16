@@ -306,6 +306,19 @@ html.dark .theme-paper {
   );
 }
 
+/* The moving segment on the step a running upload is on. */
+@keyframes bd-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
+  }
+}
+.step-run {
+  animation: bd-slide 1.2s ease-in-out infinite;
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;
@@ -815,7 +828,8 @@ html.dark .flow-grain {
   .bear-gleam::after,
   .flow-blob,
   .art-play *,
-  .animate-step-fill {
+  .animate-step-fill,
+  .step-run {
     animation: none !important;
   }
   .reveal,

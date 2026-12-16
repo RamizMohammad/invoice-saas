@@ -191,6 +191,41 @@ describe("api client", () => {
     expect(seen).toEqual(["queued", "processing", "completed"]);
   });
 
+  it("says when an upload was a file the account already had", async () => {
+    setTokens(tokens(1));
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      json(200, extraction("completed")),
+    );
+    const flags: boolean[] = [];
+    const done = await uploadAndWait(new File(["x"], "bill.pdf"), {
+      onUploaded: (_, duplicate) => flags.push(duplicate),
+    });
+    expect(done.status).toBe("completed");
+    expect(flags).toEqual([true]);
+  });
+
+  it("marks an invoice reviewed and fetches its original", async () => {
+    setTokens(tokens(1));
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(json(200, extraction("completed")))
+      .mockResolvedValueOnce(
+        new Response("%PDF", {
+          status: 200,
+          headers: { "Content-Type": "application/pdf" },
+        }),
+      );
+    await api.extractions.review("doc_1");
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe(`${API_URL}/api/extractions/doc_1/review`);
+    expect(init?.method).toBe("POST");
+    const blob = await api.extractions.file("doc_1");
+    expect(await blob.text()).toBe("%PDF");
+    expect(String(fetchMock.mock.calls[1]?.[0])).toBe(
+      `${API_URL}/api/extractions/doc_1/file`,
+    );
+  });
+
   it("flags extractions with low-confidence fields for review", () => {
     expect(needsReview(extraction("completed", 0.5))).toBe(true);
     expect(needsReview(extraction("completed", 0.95))).toBe(false);

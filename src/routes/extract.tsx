@@ -1,26 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  FileUp,
-  Loader2,
-  RotateCcw,
-  TriangleAlert,
-  X,
-} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowRight, FileUp } from "lucide-react";
 import { Bear, type Pose } from "@/components/bear/Bear";
-import { AppShell, USAGE_KEY } from "@/components/brand/AppShell";
-import { Button, buttonClass, PageHeader } from "@/components/brand/ui";
-import {
-  errorMessage,
-  isLimitReached,
-  uploadAndWait,
-  type Extraction,
-  type ExtractionStatus,
-} from "@/lib/api";
-import { formatBytes, headline } from "@/lib/fields";
+import { AppShell } from "@/components/brand/AppShell";
+import { UploadJob } from "@/components/brand/UploadJob";
+import { buttonClass, PageHeader } from "@/components/brand/ui";
+import { needsReview } from "@/lib/fields";
+import { ACCEPT, MAX_MB, useUploads } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/extract")({
@@ -31,30 +17,6 @@ export const Route = createFileRoute("/extract")({
     </AppShell>
   ),
 });
-
-const ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.tif,.tiff,.bmp,.gif";
-const PARALLEL = 2;
-
-type Job = {
-  key: string;
-  file: File;
-  docType: string;
-  state: "waiting" | ExtractionStatus | "error";
-  extraction?: Extraction | undefined;
-  error?: string | undefined;
-  /** Refused with 402: the plan's monthly document limit is used up. */
-  limited?: boolean | undefined;
-};
-
-const STATE_LABEL: Record<Job["state"], string> = {
-  waiting: "Waiting to upload",
-  pending: "Uploading",
-  queued: "Queued",
-  processing: "Reading",
-  completed: "Done",
-  failed: "Couldn't read",
-  error: "Upload failed",
-};
 
 const TIPS = [
   [
@@ -72,92 +34,18 @@ const TIPS = [
 ] as const;
 
 function Extract() {
-  const queryClient = useQueryClient();
-  const docType = "invoice";
-  const [jobs, setJobs] = useState<Job[]>([]);
+  const { jobs, add, retry, remove, clear, counts } = useUploads();
+  const { active, done, failed } = counts;
   const [dragging, setDragging] = useState(false);
   const input = useRef<HTMLInputElement>(null);
-  const running = useRef(0);
-  const queue = useRef<Job[]>([]);
 
-  const update = (key: string, patch: Partial<Job>) =>
-    setJobs((js) => js.map((j) => (j.key === key ? { ...j, ...patch } : j)));
-
-  const pump = useCallback(() => {
-    while (running.current < PARALLEL && queue.current.length) {
-      const job = queue.current.shift()!;
-      running.current += 1;
-      update(job.key, { state: "pending" });
-      uploadAndWait(job.file, {
-        docType: job.docType,
-        onStatus: (s) => update(job.key, { state: s }),
-      })
-        .then((extraction) => {
-          update(job.key, { state: extraction.status, extraction });
-        })
-        .catch((e) => {
-          const limited = isLimitReached(e);
-          update(job.key, { state: "error", error: errorMessage(e), limited });
-          if (limited) {
-            // Every other upload would be refused too; stop them here.
-            const held = new Set(queue.current.map((q) => q.key));
-            queue.current = [];
-            setJobs((js) =>
-              js.map((j) =>
-                held.has(j.key)
-                  ? {
-                      ...j,
-                      state: "error",
-                      error: "Not uploaded, the monthly limit is reached",
-                      limited: true,
-                    }
-                  : j,
-              ),
-            );
-          }
-        })
-        .finally(() => {
-          running.current -= 1;
-          queryClient.invalidateQueries({ queryKey: USAGE_KEY });
-          queryClient.invalidateQueries({ queryKey: ["extractions"] });
-          pump();
-        });
-    }
-  }, [queryClient]);
-
-  const add = (files: FileList | File[]) => {
-    const next = [...files].map((file) => ({
-      key: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
-      file,
-      docType,
-      state: "waiting" as const,
-    }));
-    if (!next.length) return;
-    setJobs((js) => [...next, ...js]);
-    queue.current.push(...next);
-    pump();
-  };
-
-  const retry = (job: Job) => {
-    const again = {
-      ...job,
-      state: "waiting" as const,
-      error: undefined,
-      limited: undefined,
-      extraction: undefined,
-    };
-    update(job.key, again);
-    queue.current.push(again);
-    pump();
-  };
-
-  const active = jobs.filter((j) =>
-    ["waiting", "pending", "queued", "processing"].includes(j.state),
-  ).length;
-  const done = jobs.filter((j) => j.state === "completed").length;
-  const failed = jobs.filter(
-    (j) => j.state === "failed" || j.state === "error",
-  ).length;
+  const finished = jobs.filter((j) => j.state === "completed" && j.extraction);
+  const toReview = finished.filter(
+    (j) =>
+      needsReview(j.extraction!) ||
+      (j.extraction!.result?.checks ?? []).some((c) => !c.passed),
+  );
+  const clean = finished.length - toReview.length;
 
   // One small burst when a whole batch has finished and at least one invoice read cleanly.
   const [party, setParty] = useState(0);
@@ -237,7 +125,7 @@ function Extract() {
                 <span className="font-medium text-plum underline-offset-4 group-hover:underline">
                   choose files
                 </span>
-                . PDF, JPG, PNG, WebP or TIFF, up to 30 MB each.
+                . PDF, JPG, PNG, WebP or TIFF, up to {MAX_MB} MB each.
               </p>
               <p className="mt-6 text-[13px] text-pencil" aria-live="polite">
                 {status}
@@ -260,135 +148,83 @@ function Extract() {
 
           {jobs.length > 0 && (
             <section className="sheet mt-8 overflow-hidden rounded-[10px]">
-              <header className="flex items-center justify-between border-b border-rule px-6 py-3.5">
-                <h2 className="text-[14px] font-semibold">
-                  This upload{" "}
-                  <span className="font-normal text-pencil">
-                    {done} done{active ? `, ${active} in progress` : ""}
-                    {failed ? `, ${failed} failed` : ""}
-                  </span>
-                </h2>
-                {!active && (
-                  <button
-                    onClick={() => setJobs([])}
-                    className="text-[13px] text-pencil transition-colors hover:text-ink"
-                  >
-                    Clear list
-                  </button>
-                )}
+              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-rule px-6 py-3.5">
+                <div>
+                  <h2 className="text-[14px] font-semibold">This upload</h2>
+                  <p className="mt-0.5 flex flex-wrap gap-x-3 text-[12.5px] text-pencil">
+                    {active > 0 && (
+                      <span>
+                        <span className="tabular font-medium text-ink">
+                          {active}
+                        </span>{" "}
+                        in progress
+                      </span>
+                    )}
+                    {clean > 0 && (
+                      <span>
+                        <span className="tabular font-medium text-tick">
+                          {clean}
+                        </span>{" "}
+                        clear
+                      </span>
+                    )}
+                    {toReview.length > 0 && (
+                      <span>
+                        <span className="tabular font-medium text-ink">
+                          {toReview.length}
+                        </span>{" "}
+                        to check
+                      </span>
+                    )}
+                    {failed > 0 && (
+                      <span>
+                        <span className="tabular font-medium text-stamp">
+                          {failed}
+                        </span>{" "}
+                        failed
+                      </span>
+                    )}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  {!active && toReview[0]?.extraction && (
+                    <Link
+                      to="/documents/$id"
+                      params={{ id: toReview[0].extraction.id }}
+                      className={buttonClass("primary", "sm")}
+                    >
+                      Review{" "}
+                      {toReview.length === 1 ? "it" : `the ${toReview.length}`}{" "}
+                      <ArrowRight />
+                    </Link>
+                  )}
+                  {!active && finished.length > 0 && (
+                    <Link
+                      to="/documents"
+                      className={buttonClass("secondary", "sm")}
+                    >
+                      All documents
+                    </Link>
+                  )}
+                  {!active && (
+                    <button
+                      onClick={clear}
+                      className="px-2 text-[13px] text-pencil transition-colors hover:text-ink"
+                    >
+                      Clear list
+                    </button>
+                  )}
+                </div>
               </header>
               <ul className="divide-y divide-rule">
-                {jobs.map((j) => {
-                  const bad = j.state === "failed" || j.state === "error";
-                  const busy = ["pending", "queued", "processing"].includes(
-                    j.state,
-                  );
-                  return (
-                    <li
-                      key={j.key}
-                      className="flex items-center gap-4 px-6 py-3.5"
-                    >
-                      <span
-                        className={cn(
-                          "grid h-8 w-8 shrink-0 place-items-center rounded-full",
-                          j.state === "completed"
-                            ? "bg-tick-wash text-tick"
-                            : bad
-                              ? "bg-stamp-wash text-stamp"
-                              : "bg-ledger text-pencil",
-                        )}
-                      >
-                        {j.state === "completed" ? (
-                          <Check className="h-4 w-4" strokeWidth={2.25} />
-                        ) : bad ? (
-                          <TriangleAlert className="h-4 w-4" />
-                        ) : (
-                          <Loader2
-                            className={cn(
-                              "h-4 w-4",
-                              j.state !== "waiting" && "animate-spin",
-                            )}
-                          />
-                        )}
-                      </span>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[14px] font-medium">
-                          {(j.extraction &&
-                            headline(j.extraction.result?.fields)) ??
-                            j.file.name}
-                        </p>
-                        <p
-                          className={cn(
-                            "truncate text-xs",
-                            bad ? "text-stamp" : "text-pencil",
-                          )}
-                        >
-                          {STATE_LABEL[j.state]}
-                          {j.extraction?.error &&
-                            `: ${j.extraction.error.message}`}
-                          {j.error && `: ${j.error}`}
-                          {!bad &&
-                            `, ${j.file.name}, ${formatBytes(j.file.size)}`}
-                        </p>
-                        {busy && (
-                          <div className="mt-2 h-0.5 overflow-hidden rounded-full bg-rule">
-                            <div
-                              className="h-full rounded-full bg-plum transition-[width] duration-700"
-                              style={{
-                                width:
-                                  j.state === "pending"
-                                    ? "20%"
-                                    : j.state === "queued"
-                                      ? "45%"
-                                      : "80%",
-                              }}
-                            />
-                          </div>
-                        )}
-                      </div>
-                      {j.state === "completed" && j.extraction && (
-                        <Link
-                          to="/documents/$id"
-                          params={{ id: j.extraction.id }}
-                          className={buttonClass("secondary", "sm")}
-                        >
-                          Check values <ArrowRight />
-                        </Link>
-                      )}
-                      {bad && j.limited && (
-                        <Link
-                          to="/billing"
-                          className={buttonClass("secondary", "sm")}
-                        >
-                          Upgrade plan <ArrowRight />
-                        </Link>
-                      )}
-                      {bad && !j.limited && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => retry(j)}
-                        >
-                          <RotateCcw /> Try again
-                        </Button>
-                      )}
-                      {j.state === "waiting" && (
-                        <button
-                          aria-label={`Remove ${j.file.name}`}
-                          onClick={() => {
-                            queue.current = queue.current.filter(
-                              (q) => q.key !== j.key,
-                            );
-                            setJobs((js) => js.filter((x) => x.key !== j.key));
-                          }}
-                          className="grid h-8 w-8 place-items-center rounded-md text-pencil hover:bg-ledger hover:text-ink"
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
+                {jobs.map((j) => (
+                  <UploadJob
+                    key={j.key}
+                    job={j}
+                    onRetry={() => retry(j)}
+                    onRemove={() => remove(j.key)}
+                  />
+                ))}
               </ul>
             </section>
           )}

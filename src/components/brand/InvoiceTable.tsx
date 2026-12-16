@@ -7,8 +7,10 @@ import {
   headline,
   inr,
   needsReview,
+  pretty,
   relativeTime,
   supplierOf,
+  toCheckCount,
   totalOf,
 } from "@/lib/fields";
 
@@ -73,16 +75,34 @@ export function InvoiceTable({
                   </span>
                 )}
               </td>
-              <td className="hidden max-w-0 truncate px-3 py-3 text-pencil md:table-cell">
-                {supplierOf(e.result?.fields) ?? "—"}
+              <td className="hidden max-w-0 px-3 py-3 text-pencil md:table-cell">
+                <span className="block truncate">
+                  {supplierOf(e.result?.fields) ?? "—"}
+                </span>
+                {typeof e.result?.fields["invoice.invoice_date"]?.value ===
+                  "string" && (
+                  <span className="block truncate text-xs text-pencil/80">
+                    {pretty(
+                      "invoice.invoice_date",
+                      e.result.fields["invoice.invoice_date"].value,
+                    )}
+                  </span>
+                )}
               </td>
               <td className="tabular hidden px-3 py-3 text-right font-mono text-[13px] sm:table-cell">
                 {total !== null ? inr(total) : "—"}
               </td>
               <td className="px-3 py-3">
                 {needsReview(e) ? (
-                  <span className="inline-flex h-6 items-center rounded-full bg-highlight-wash px-2.5 text-xs font-medium text-ink">
-                    Check values
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-highlight-wash px-2.5 text-xs font-medium text-ink">
+                    <span className="h-1.5 w-1.5 rounded-full bg-highlight" />
+                    {toCheckCount(e)} to check
+                  </span>
+                ) : e.status === "completed" &&
+                  !e.result?.reviewed &&
+                  (e.result?.checks ?? []).some((c) => !c.passed) ? (
+                  <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-stamp-wash px-2.5 text-xs font-medium text-stamp">
+                    Check failed
                   </span>
                 ) : (
                   <StatusBadge

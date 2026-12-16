@@ -270,6 +270,14 @@ export type FieldValue = {
   original?: unknown;
 };
 
+/** One cross-check run on the values (totals, GSTINs, dates). A failed check names the fields it doubts. */
+export type Check = {
+  code: string;
+  passed: boolean;
+  message: string;
+  fields: string[];
+};
+
 export type ExtractionResult = {
   extraction_id: string;
   status: "SUCCESS" | "PARTIAL_SUCCESS";
@@ -279,6 +287,12 @@ export type ExtractionResult = {
   reviewed: boolean;
   revision: number;
   warnings: { code: string; message: string }[];
+  /** Every check that ran, passed or not. Missing on servers older than Dec 2026. */
+  checks?: Check[];
+  /** Seconds the read took. */
+  read_seconds?: number | null;
+  /** Corrections saved so far. */
+  edits?: number;
   fields: Record<string, FieldValue>;
   line_items: Record<string, FieldValue>[];
 };
@@ -499,11 +513,33 @@ export const api = {
   extractions: {
     /** `products`: optional JSON array of {product_id, ...} to match line items against. */
     upload(file: File, docType = "invoice", products?: string) {
+      return api.extractions
+        .uploadWithStatus(file, docType, products)
+        .then((r) => r.extraction);
+    },
+    /** `duplicate`: this account had the same file already (200), and its existing extraction came back. */
+    async uploadWithStatus(
+      file: File,
+      docType = "invoice",
+      products?: string,
+    ): Promise<{ extraction: Extraction; duplicate: boolean }> {
       const form = new FormData();
       form.append("file", file);
       form.append("doc_type", docType);
       if (products?.trim()) form.append("products", products);
-      return request<Extraction>("/api/extractions", { form });
+      const res = await raw("/api/extractions", { form });
+      return {
+        extraction: (await res.json()) as Extraction,
+        duplicate: res.status === 200,
+      };
+    },
+    /** Confirm the values as they are: marks the invoice reviewed. */
+    review: (id: string) =>
+      request<Extraction>(`/api/extractions/${id}/review`, { method: "POST" }),
+    /** The uploaded file itself, to show beside the values. */
+    async file(id: string): Promise<Blob> {
+      const res = await raw(`/api/extractions/${id}/file`);
+      return res.blob();
     },
     list: (
       query: {
@@ -550,10 +586,14 @@ export async function uploadAndWait(
   opts: {
     docType?: string;
     onStatus?: (s: ExtractionStatus) => void;
+    /** Called once the upload is accepted, before waiting for the read. */
+    onUploaded?: (e: Extraction, duplicate: boolean) => void;
     timeoutMs?: number;
   } = {},
 ): Promise<Extraction> {
-  let extraction = await api.extractions.upload(file, opts.docType);
+  const sent = await api.extractions.uploadWithStatus(file, opts.docType);
+  let extraction = sent.extraction;
+  opts.onUploaded?.(extraction, sent.duplicate);
   opts.onStatus?.(extraction.status);
   const deadline = Date.now() + (opts.timeoutMs ?? 5 * 60_000);
   let delay = 800;

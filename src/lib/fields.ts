@@ -1,4 +1,4 @@
-import type { Extraction, FieldValue } from "@/lib/api";
+import type { Check, Extraction, FieldValue } from "@/lib/api";
 
 /** Invoice fields whose generated names read badly: [label inside its group, label on its own]. */
 const LABELS: Record<string, [string, string]> = {
@@ -267,4 +267,176 @@ export function supplierOf(
 ): string | null {
   const v = fields?.["supplier.name"]?.value;
   return typeof v === "string" && v ? v : null;
+}
+
+// -- reading values ----------------------------------------------------------------
+
+/** GST state codes (first two digits of a GSTIN). */
+const STATES: Record<string, string> = {
+  "01": "Jammu and Kashmir",
+  "02": "Himachal Pradesh",
+  "03": "Punjab",
+  "04": "Chandigarh",
+  "05": "Uttarakhand",
+  "06": "Haryana",
+  "07": "Delhi",
+  "08": "Rajasthan",
+  "09": "Uttar Pradesh",
+  "10": "Bihar",
+  "11": "Sikkim",
+  "12": "Arunachal Pradesh",
+  "13": "Nagaland",
+  "14": "Manipur",
+  "15": "Mizoram",
+  "16": "Tripura",
+  "17": "Meghalaya",
+  "18": "Assam",
+  "19": "West Bengal",
+  "20": "Jharkhand",
+  "21": "Odisha",
+  "22": "Chhattisgarh",
+  "23": "Madhya Pradesh",
+  "24": "Gujarat",
+  "26": "Dadra and Nagar Haveli and Daman and Diu",
+  "27": "Maharashtra",
+  "29": "Karnataka",
+  "30": "Goa",
+  "31": "Lakshadweep",
+  "32": "Kerala",
+  "33": "Tamil Nadu",
+  "34": "Puducherry",
+  "35": "Andaman and Nicobar Islands",
+  "36": "Telangana",
+  "37": "Andhra Pradesh",
+  "38": "Ladakh",
+  "97": "Other Territory",
+  "99": "Centre Jurisdiction",
+};
+
+const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
+
+/** "27AABCU9603R1ZM" -> { state: "Maharashtra", pan: "AABCU9603R" }, or null when it isn't GSTIN-shaped. */
+export function gstinInfo(
+  v: unknown,
+): { state: string | null; pan: string } | null {
+  if (typeof v !== "string") return null;
+  const g = v.trim().toUpperCase();
+  if (!GSTIN_RE.test(g)) return null;
+  return { state: STATES[g.slice(0, 2)] ?? null, pan: g.slice(2, 12) };
+}
+
+const isGstinPath = (p: string) => p === "gstin" || p.endsWith(".gstin");
+const isDatePath = (p: string) => /(^|[._])date$/.test(p);
+const MONEY = new Set([
+  "invoice.invoice_total",
+  "invoice.additional_charges.freight_charge",
+  "invoice.additional_charges.loading_charge",
+  "invoice.additional_charges.other_charge.amount",
+  "eway.total_invoice_amount",
+  "amount",
+  "unit_price",
+]);
+const RATE = /(^|\.)(cgst|sgst|igst)_rate$|discount_percentage$/;
+
+/**
+ * A value as a person reads it: "2026-12-04" -> "4 Dec 2026", 11800 -> "₹11,800.00",
+ * 18 (a rate) -> "18%". Editing still shows the raw value.
+ */
+export function pretty(path: string, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "";
+  if (
+    typeof v === "string" &&
+    isDatePath(path) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(v)
+  ) {
+    const d = new Date(`${v}T00:00:00`);
+    if (!Number.isNaN(d.getTime()))
+      return d.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+  }
+  if (typeof v === "number") {
+    const last = path.split(".").at(-1) ?? path;
+    if (MONEY.has(path) || MONEY.has(last))
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }).format(v);
+    if (RATE.test(path)) return `${v}%`;
+    return v.toLocaleString("en-IN");
+  }
+  return display(v);
+}
+
+/** A line under a value that explains it, when there is one: a GSTIN's state and PAN. */
+export function valueNote(path: string, v: unknown): string | null {
+  if (!isGstinPath(path)) return null;
+  const info = gstinInfo(v);
+  if (!info) return null;
+  return `${info.state ?? "Unknown state"} · PAN ${info.pan}`;
+}
+
+/** Plain names for the backend's cross-checks. */
+export const CHECK_LABEL: Record<string, string> = {
+  gstin_valid: "GSTIN is valid",
+  pan_matches_gstin: "PAN matches the GSTIN",
+  tax_type_matches_states: "Tax type fits the states",
+  cgst_equals_sgst: "CGST equals SGST",
+  line_arithmetic: "Quantity × price = amount",
+  items_within_total: "Lines fit within the total",
+  total_adds_up: "Lines + charges + GST = total",
+  hsn_format: "HSN/SAC codes well-formed",
+  date_readable: "Dates readable",
+  invoice_date_plausible: "Invoice date is plausible",
+  eway_matches_invoice: "E-way bill matches the invoice",
+};
+
+export const checkLabel = (code: string) => CHECK_LABEL[code] ?? humanize(code);
+
+/** Checks grouped by code: one row per kind, failed if any instance failed. */
+export function groupChecks(checks: Check[]) {
+  const by = new Map<
+    string,
+    { code: string; passed: number; failed: Check[] }
+  >();
+  for (const c of checks) {
+    const g = by.get(c.code) ?? { code: c.code, passed: 0, failed: [] };
+    if (c.passed) g.passed += 1;
+    else g.failed.push(c);
+    by.set(c.code, g);
+  }
+  return [...by.values()].sort(
+    (a, b) => Number(b.failed.length > 0) - Number(a.failed.length > 0),
+  );
+}
+
+/** Failed-check messages per field path ("invoice.invoice_total", "line_items.2.amount"). */
+export function doubtsByField(
+  checks: Check[] | undefined,
+): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const c of checks ?? [])
+    if (!c.passed)
+      for (const f of c.fields) out.set(f, [...(out.get(f) ?? []), c.message]);
+  return out;
+}
+
+/** "6.2 s", "1 min 5 s". */
+export function seconds(s: number): string {
+  if (s < 60) return `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
+  const m = Math.floor(s / 60);
+  return `${m} min ${Math.round(s % 60)} s`;
+}
+
+/** How many values a person should look at: present but unsure, or missing. */
+export function toCheckCount(e: Extraction): number {
+  if (!e.result) return 0;
+  return Object.values(e.result.fields).filter(
+    (f) =>
+      f.value !== null && f.value !== "" && f.confidence < REVIEW_THRESHOLD,
+  ).length;
 }

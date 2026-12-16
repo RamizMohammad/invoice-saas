@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Check, Eye, EyeOff, Loader2 } from "lucide-react";
+import { Check, Eye, EyeOff, Loader2, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { Bear } from "@/components/bear/Bear";
 import {
@@ -49,6 +49,8 @@ function Login() {
   const [mode, setMode] = useState<"login" | "signup">(initialMode ?? "login");
   const [busy, setBusy] = useState(false);
   const [show, setShow] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [caps, setCaps] = useState(false);
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -56,8 +58,10 @@ function Login() {
     organization_name: "",
   });
   const set =
-    (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) =>
+    (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement>) => {
+      setError(null);
       setForm((f) => ({ ...f, [k]: e.target.value }));
+    };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,7 +75,8 @@ function Login() {
         to: redirect ?? (mode === "signup" ? "/extract" : "/dashboard"),
       });
     } catch (err) {
-      toast.error(errorMessage(err));
+      // Shown above the button, where the eye already is; a toast disappears before it's read.
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -161,7 +166,10 @@ function Login() {
             {signup ? "Have an account? " : "New to Bear Docs? "}
             <button
               type="button"
-              onClick={() => setMode(signup ? "login" : "signup")}
+              onClick={() => {
+                setError(null);
+                setMode(signup ? "login" : "signup");
+              }}
               className="font-medium text-plum underline-offset-4 hover:underline"
             >
               {signup ? "Log in" : "Create an account"}
@@ -228,6 +236,8 @@ function Login() {
                     minLength={signup ? 10 : undefined}
                     value={form.password}
                     onChange={set("password")}
+                    onKeyUp={(e) => setCaps(e.getModifierState("CapsLock"))}
+                    onBlur={() => setCaps(false)}
                     autoComplete={signup ? "new-password" : "current-password"}
                   />
                   <button
@@ -244,7 +254,22 @@ function Login() {
                   </button>
                 </div>
               </Field>
+              {caps && (
+                <p className="-mt-2 text-[12.5px] text-pencil">
+                  Caps Lock is on.
+                </p>
+              )}
             </div>
+
+            {error && (
+              <p
+                role="alert"
+                className="mt-5 flex items-start gap-2 rounded-md border border-stamp/30 bg-stamp-wash px-3 py-2.5 text-[13px] leading-snug text-ink"
+              >
+                <TriangleAlert className="mt-px h-4 w-4 shrink-0 text-stamp" />
+                {error}
+              </p>
+            )}
 
             <Button
               type="submit"

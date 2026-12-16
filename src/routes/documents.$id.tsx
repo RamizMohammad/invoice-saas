@@ -1,10 +1,12 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
+  BadgeCheck,
   Download,
   Loader2,
+  PanelLeftOpen,
   Trash2,
   TriangleAlert,
 } from "lucide-react";
@@ -22,6 +24,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Bear } from "@/components/bear/Bear";
 import { AppShell, USAGE_KEY, useSession } from "@/components/brand/AppShell";
+import { ChecksPanel } from "@/components/brand/Checks";
+import { DocumentViewer } from "@/components/brand/DocumentViewer";
 import { FieldsEditor, LineItemsTable } from "@/components/brand/Review";
 import { Button, buttonClass, Meta, StatusBadge } from "@/components/brand/ui";
 import {
@@ -31,13 +35,18 @@ import {
   saveBlob,
   type CorrectionBody,
   type ExportFormat,
+  type Extraction,
 } from "@/lib/api";
 import {
+  doubtsByField,
   formatBytes,
   formatDate,
+  gstinInfo,
   headline,
   inr,
+  pretty,
   REVIEW_THRESHOLD,
+  seconds,
 } from "@/lib/fields";
 import { useDocTypes } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -59,6 +68,20 @@ function DocumentPage() {
   const types = useDocTypes();
   const [filter, setFilter] = useState<"review" | "all">("review");
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [approving, setApproving] = useState(false);
+  // The original sits beside the values unless the user hid it; remembered across invoices.
+  const [showDoc, setShowDoc] = useState(true);
+  useEffect(() => {
+    setShowDoc(localStorage.getItem("bd.hideOriginal") !== "1");
+  }, []);
+  const toggleDoc = (show: boolean) => {
+    setShowDoc(show);
+    try {
+      localStorage.setItem("bd.hideOriginal", show ? "0" : "1");
+    } catch {
+      // storage blocked; the choice lasts for this page only
+    }
+  };
   const key = ["extraction", id];
 
   const q = useQuery({
@@ -97,6 +120,39 @@ function DocumentPage() {
     } finally {
       setExporting(null);
     }
+  };
+
+  const approve = async () => {
+    setApproving(true);
+    try {
+      queryClient.setQueryData(key, await api.extractions.review(id));
+      queryClient.invalidateQueries({ queryKey: ["extractions"] });
+      toast.success("Marked as reviewed");
+    } catch (err) {
+      toast.error(errorMessage(err));
+    } finally {
+      setApproving(false);
+    }
+  };
+
+  /** Scroll to a field and put the cursor in it, showing every value first if it's filtered out. */
+  const showField = (path: string) => {
+    const find = () =>
+      document.querySelector<HTMLInputElement>(
+        `[data-field="${CSS.escape(path)}"]`,
+      );
+    const go = (el: HTMLInputElement) => {
+      el.closest("details")?.setAttribute("open", "");
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.focus({ preventScroll: true });
+    };
+    const el = find();
+    if (el) return go(el);
+    setFilter("all");
+    setTimeout(() => {
+      const later = find();
+      if (later) go(later);
+    }, 50);
   };
 
   const remove = async () => {
@@ -160,6 +216,32 @@ function DocumentPage() {
         .length
     : 0;
 
+  const doubts = doubtsByField(result?.checks);
+  const checks = result?.checks ?? [];
+  const checkKinds = new Map<string, boolean>();
+  for (const c of checks)
+    checkKinds.set(c.code, (checkKinds.get(c.code) ?? true) && c.passed);
+  const checksFailed = [...checkKinds.values()].filter((ok) => !ok).length;
+  const allPaths = result
+    ? [...new Set([...(type?.fields ?? []), ...Object.keys(result.fields)])]
+    : [];
+  const readCount = result
+    ? allPaths.filter((p) => {
+        const v = result.fields[p]?.value;
+        return v !== null && v !== undefined && v !== "";
+      }).length
+    : 0;
+  const firstToCheck = result
+    ? (Object.entries(result.fields)
+        .filter(
+          ([p, f]) =>
+            f.value !== null &&
+            f.source !== "user" &&
+            (f.confidence < REVIEW_THRESHOLD || doubts.has(p)),
+        )
+        .sort(([, a], [, b]) => a.confidence - b.confidence)[0]?.[0] ?? null)
+    : null;
+
   const value = (path: string) => {
     const v = result?.fields[path]?.value;
     return v === null || v === undefined || v === "" ? null : v;
@@ -187,17 +269,22 @@ function DocumentPage() {
             title: "Reviewed",
             body: "Someone on your team has checked these values. Ready to export.",
           }
-        : low
+        : low || checksFailed
           ? {
               pose: "review" as const,
-              title: `${low} value${low === 1 ? "" : "s"} to check`,
-              body: "Highlighted values read below the confidence line. Fix them in place, or leave them if they're right.",
+              title: low
+                ? `${low} value${low === 1 ? "" : "s"} to check`
+                : `${checksFailed} check${checksFailed === 1 ? "" : "s"} failed`,
+              body: "Highlighted values read below the confidence line or failed a check. Compare them with the invoice, fix them in place, then mark it reviewed.",
             }
           : {
               pose: "done" as const,
               title: "Everything read clearly",
-              body: "Every value is above the confidence line. Export when ready.",
+              body: checks.length
+                ? "Every value is above the confidence line and every check passed. Glance over it and mark it reviewed."
+                : "Every value is above the confidence line. Export when ready.",
             };
+  const canApprove = e.status === "completed" && !!result && !result.reviewed;
 
   return (
     <>
@@ -223,6 +310,21 @@ function DocumentPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {!showDoc && (
+            <Button variant="quiet" size="md" onClick={() => toggleDoc(true)}>
+              <PanelLeftOpen /> Show invoice
+            </Button>
+          )}
+          {canApprove && (
+            <Button size="md" onClick={approve} disabled={approving}>
+              {approving ? (
+                <Loader2 className="animate-spin" />
+              ) : (
+                <BadgeCheck />
+              )}
+              Mark as reviewed
+            </Button>
+          )}
           <div
             className="inline-flex overflow-hidden rounded-md border border-rule-strong bg-sheet shadow-control"
             role="group"
@@ -282,11 +384,17 @@ function DocumentPage() {
       {result && (
         <dl className="sheet mt-6 grid grid-cols-2 divide-rule rounded-[10px] md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(-n+2)]:border-b max-md:[&>*]:border-rule max-md:[&>*:nth-child(odd)]:border-r">
           {[
-            ["Supplier", value("supplier.name"), value("supplier.gstin")],
-            ["Buyer", value("buyer.name"), value("buyer.gstin")],
+            [
+              "Supplier",
+              value("supplier.name"),
+              partyLine(value("supplier.gstin") ?? value("gstin")),
+            ],
+            ["Buyer", value("buyer.name"), partyLine(value("buyer.gstin"))],
             [
               "Invoice date",
-              value("invoice.invoice_date"),
+              value("invoice.invoice_date") === null
+                ? null
+                : pretty("invoice.invoice_date", value("invoice.invoice_date")),
               value("is_e_invoice") ? "E-invoice" : null,
             ],
             ["Total", typeof total === "number" ? inr(total) : total, null],
@@ -312,8 +420,62 @@ function DocumentPage() {
         </dl>
       )}
 
-      <div className="mt-8 grid grid-cols-1 gap-8 xl:grid-cols-[minmax(0,1fr)_20rem]">
+      {result && (
+        <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 px-1 text-[12.5px] text-pencil">
+          <Stat
+            label="Values read"
+            value={`${readCount} of ${allPaths.length}`}
+          />
+          <Stat
+            label="To check"
+            value={String(toCheck)}
+            tone={toCheck ? "highlight" : "tick"}
+          />
+          {checks.length > 0 && (
+            <Stat
+              label="Checks passed"
+              value={`${checkKinds.size - checksFailed} of ${checkKinds.size}`}
+              tone={checksFailed ? "stamp" : "tick"}
+            />
+          )}
+          <Stat label="Line items" value={String(result.line_items.length)} />
+          {typeof result.read_seconds === "number" && (
+            <Stat label="Read in" value={seconds(result.read_seconds)} />
+          )}
+          {!!result.edits && (
+            <Stat label="Edits" value={String(result.edits)} />
+          )}
+        </ul>
+      )}
+
+      <div
+        className={cn(
+          "mt-8 grid grid-cols-1 gap-8",
+          showDoc
+            ? "xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+            : "xl:grid-cols-[minmax(0,1fr)_20rem]",
+        )}
+      >
+        {showDoc && (
+          <DocumentViewer
+            extraction={e}
+            onHide={() => toggleDoc(false)}
+            className="h-[70vh] xl:sticky xl:top-8 xl:h-[calc(100vh-4rem)] xl:self-start"
+          />
+        )}
         <div className="min-w-0 space-y-10">
+          {showDoc && (
+            <Verdict
+              verdict={verdict}
+              canApprove={canApprove}
+              approving={approving}
+              onApprove={approve}
+              onFirst={firstToCheck ? () => showField(firstToCheck) : null}
+            />
+          )}
+          {showDoc && result && (
+            <ChecksPanel result={result} onShowField={showField} />
+          )}
           {working && (
             <div className="sheet flex items-center gap-4 rounded-[10px] px-6 py-5">
               <Loader2 className="h-5 w-5 animate-spin text-plum" />
@@ -396,68 +558,135 @@ function DocumentPage() {
               title="Line items"
             />
           )}
+          {showDoc && <FileMeta e={e} />}
         </div>
 
-        <aside className="min-w-0 space-y-6 max-xl:order-first xl:sticky xl:top-8 xl:self-start">
-          <div className="sheet rounded-[10px] px-5 pb-5 pt-4">
-            <div className="flex items-start gap-3">
-              <Bear
-                pose={verdict.pose}
+        {!showDoc && (
+          <aside className="min-w-0 space-y-6 max-xl:order-first xl:sticky xl:top-8 xl:self-start">
+            <Verdict
+              verdict={verdict}
+              canApprove={canApprove}
+              approving={approving}
+              onApprove={approve}
+              onFirst={firstToCheck ? () => showField(firstToCheck) : null}
+            />
 
-                glow={false}
-                className="-mb-2 -ml-1 w-16 shrink-0"
-              />
-              <div className="pt-2">
-                <p className="text-[14px] font-semibold">{verdict.title}</p>
-                <p className="mt-1 text-[13px] leading-snug text-pencil">
-                  {verdict.body}
-                </p>
-              </div>
-            </div>
-          </div>
+            {result && <ChecksPanel result={result} onShowField={showField} />}
 
-          {result && result.warnings.length > 0 && (
-            <section>
-              <h2 className="text-[13px] font-semibold">
-                Check results{" "}
-                <span className="font-normal text-pencil">
-                  {result.warnings.length} flagged
-                </span>
-              </h2>
-              <ul className="mt-2 divide-y divide-rule rounded-[10px] border border-rule bg-sheet">
-                {result.warnings.map((w) => (
-                  <li key={w.code + w.message} className="flex gap-3 px-4 py-3">
-                    <span
-                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-highlight ring-2 ring-highlight-wash"
-                      aria-hidden
-                    />
-                    <span className="text-[13px] leading-snug text-ink">
-                      {w.message}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          <section>
-            <h2 className="text-[13px] font-semibold">File</h2>
-            <div className="mt-2 rounded-[10px] border border-rule bg-sheet px-4 py-1">
-              <Meta label="Name">{e.file.filename}</Meta>
-              <Meta label="Pages">{e.file.page_count}</Meta>
-              <Meta label="Size">{formatBytes(e.file.size_bytes)}</Meta>
-              {result?.engine && (
-                <Meta label="Read by">
-                  <span className="font-mono text-[12.5px]">
-                    {result.engine}
-                  </span>
-                </Meta>
-              )}
-              {result && <Meta label="Revision">{result.revision}</Meta>}
-            </div>
-          </section>
-        </aside>
+            <FileMeta e={e} />
+          </aside>
+        )}
       </div>
     </>
+  );
+}
+
+function partyLine(gstin: unknown): string | null {
+  if (gstin === null || gstin === undefined) return null;
+  const info = gstinInfo(gstin);
+  return info?.state ? `${String(gstin)} · ${info.state}` : String(gstin);
+}
+
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "highlight" | "tick" | "stamp";
+}) {
+  return (
+    <li className="inline-flex items-center gap-1.5">
+      {tone && (
+        <span
+          aria-hidden
+          className={cn(
+            "h-1.5 w-1.5 rounded-full",
+            tone === "highlight" && "bg-highlight",
+            tone === "tick" && "bg-tick",
+            tone === "stamp" && "bg-stamp",
+          )}
+        />
+      )}
+      {label}
+      <span className="tabular font-medium text-ink">{value}</span>
+    </li>
+  );
+}
+
+function Verdict({
+  verdict,
+  canApprove,
+  approving,
+  onApprove,
+  onFirst,
+}: {
+  verdict: { pose: "scan" | "review" | "done"; title: string; body: string };
+  canApprove: boolean;
+  approving: boolean;
+  onApprove: () => void;
+  onFirst: (() => void) | null;
+}) {
+  return (
+    <div className="sheet rounded-[10px] px-5 pb-5 pt-4">
+      <div className="flex items-start gap-3">
+        <Bear
+          pose={verdict.pose}
+          glow={false}
+          className="-mb-2 -ml-1 w-16 shrink-0"
+        />
+        <div className="min-w-0 pt-2">
+          <p className="text-[14px] font-semibold">{verdict.title}</p>
+          <p className="mt-1 text-[13px] leading-snug text-pencil">
+            {verdict.body}
+          </p>
+          {(onFirst || canApprove) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {onFirst && (
+                <Button variant="secondary" size="sm" onClick={onFirst}>
+                  Go to the first one
+                </Button>
+              )}
+              {canApprove && (
+                <Button
+                  variant={onFirst ? "quiet" : "secondary"}
+                  size="sm"
+                  onClick={onApprove}
+                  disabled={approving}
+                >
+                  {approving ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <BadgeCheck />
+                  )}
+                  Mark as reviewed
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function FileMeta({ e }: { e: Extraction }) {
+  const result = e.result;
+  return (
+    <section>
+      <h2 className="text-[13px] font-semibold">File</h2>
+      <div className="mt-2 rounded-[10px] border border-rule bg-sheet px-4 py-1">
+        <Meta label="Name">{e.file.filename}</Meta>
+        <Meta label="Pages">{e.file.page_count}</Meta>
+        <Meta label="Size">{formatBytes(e.file.size_bytes)}</Meta>
+        {result?.engine && (
+          <Meta label="Read by">
+            <span className="font-mono text-[12.5px]">{result.engine}</span>
+          </Meta>
+        )}
+        {result && <Meta label="Revision">{result.revision}</Meta>}
+      </div>
+    </section>
   );
 }

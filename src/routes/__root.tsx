@@ -16,6 +16,7 @@ import { THEME_SCRIPT, useTheme } from "@/lib/theme";
 import { Bear } from "@/components/bear/Bear";
 import { Button, buttonClass, Logo } from "@/components/brand/ui";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { UploadProvider } from "@/lib/uploads";
 
 function NotFoundComponent() {
   return (
@@ -158,7 +159,9 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      <UploadProvider>
+        <Outlet />
+      </UploadProvider>
       <ThemedToaster />
     </QueryClientProvider>
   );

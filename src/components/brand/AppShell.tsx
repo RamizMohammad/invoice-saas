@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import { Bear, useIdle } from "@/components/bear/Bear";
 import { CommandPalette, isMac } from "@/components/brand/CommandPalette";
 import { Logo, ThemeSwitch, ThemeToggle } from "@/components/brand/ui";
+import { UploadTray } from "@/components/brand/UploadTray";
 import {
   api,
   errorMessage,
@@ -340,6 +341,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="px-5 py-8 md:px-10 lg:ml-60 lg:py-10 xl:px-14">
         {ready ? children : null}
       </main>
+      {ready && <UploadTray />}
     </div>
   );
 }
