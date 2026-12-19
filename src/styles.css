@@ -872,20 +872,12 @@ html.dark .flow-grain {
   }
 }
 
-/* Website hero: values on the sample invoice are swiped with the highlighter in turn,
-   and each matching result row lands as its value is marked. */
-@keyframes bd-swipe {
-  from {
-    background-size: 0% 78%;
-  }
+/* Website hero scene (components/landing/HeroScene.tsx). */
+.hero-ease {
+  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  will-change: transform;
 }
-@keyframes bd-land {
-  from {
-    opacity: 0.15;
-    transform: translateX(-6px);
-  }
-}
-.hl {
+.hero-mark {
   background-image: linear-gradient(
     100deg,
     rgb(243 213 78 / 0) 0,
@@ -894,16 +886,69 @@ html.dark .flow-grain {
     rgb(243 213 78 / 0) 100%
   );
   background-repeat: no-repeat;
-  background-size: 100% 78%;
   background-position: 0 60%;
-  animation: bd-swipe 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  background-size: 0% 78%;
+  transition: background-size 0.5s cubic-bezier(0.3, 0.7, 0.2, 1);
 }
-.land {
-  animation: bd-land 0.4s ease-out both;
+.hero-mark.is-on {
+  background-size: 100% 78%;
+}
+@keyframes hero-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -6px;
+  }
+}
+.hero-float {
+  animation: hero-float 6s ease-in-out infinite;
+}
+@keyframes hero-scan {
+  from {
+    top: 1.5rem;
+    opacity: 0;
+  }
+  10%,
+  90% {
+    opacity: 1;
+  }
+  to {
+    top: calc(100% - 3.5rem);
+    opacity: 0;
+  }
+}
+.hero-scanline {
+  background: radial-gradient(
+    ellipse at center,
+    oklch(0.85 0.15 300 / 38%),
+    oklch(0.85 0.15 300 / 0%) 70%
+  );
+  animation: hero-scan 1.6s ease-in-out infinite;
+}
+@keyframes hero-bubble {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.hero-bubble {
+  transform-origin: 0 100%;
+  animation: hero-bubble 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .hl,
-  .land {
+  .hero-ease,
+  .hero-mark {
+    transition: none;
+  }
+  .hero-float,
+  .hero-scanline,
+  .hero-bubble {
     animation: none;
   }
 }

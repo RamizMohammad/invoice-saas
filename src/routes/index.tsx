@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/accordion";
 import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
+import { HeroScene } from "@/components/landing/HeroScene";
 import { CountUp, Reveal } from "@/components/landing/Motion";
 import { API_URL, isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -142,46 +143,6 @@ const YELLOW = "bg-highlight text-[#1c1020] hover:bg-[#f7df73]";
 
 // -- hero ------------------------------------------------------------------------------
 
-/** A value on the sample invoice, swiped with the highlighter one after another. */
-function Hl({
-  d,
-  children,
-  className,
-}: {
-  d: number;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn("hl rounded-[2px] px-[3px]", className)}
-      style={{ animationDelay: `${0.5 + d * 0.35}s` }}
-    >
-      {children}
-    </span>
-  );
-}
-
-function ResultRow({
-  d,
-  label,
-  children,
-}: {
-  d: number;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className="land grid grid-cols-[110px_1fr] gap-3 border-b border-[#3a2840] py-[7px] last:border-0"
-      style={{ animationDelay: `${0.75 + d * 0.35}s` }}
-    >
-      <span className="text-[#a796ad]">{label}</span>
-      <span>{children}</span>
-    </div>
-  );
-}
-
 function Hero() {
   const loggedIn = useLoggedIn();
   return (
@@ -241,115 +202,7 @@ function Hero() {
           </p>
         </div>
 
-        <div className="relative min-h-[600px]" aria-hidden>
-          <div className="absolute left-[4%] top-[18px] h-[540px] w-[78%] -rotate-6 rounded-[4px] bg-[#3a2840]" />
-          <div className="theme-paper relative w-[min(470px,88%)] -rotate-[1.6deg] rounded-[4px] bg-[#fbfaf7] px-8 pb-[34px] pt-[30px] text-[13px] leading-[1.5] text-[#2a2230] shadow-[0_40px_80px_-30px_rgba(0,0,0,.7),0_2px_0_rgba(0,0,0,.2)]">
-            <div className="flex items-start justify-between gap-4 border-b-[1.5px] border-[#2a2230] pb-3.5">
-              <div>
-                <div className="text-[15px] font-bold">
-                  Shree Electricals Pvt Ltd
-                </div>
-                <div className="text-[#6a6170]">
-                  Plot 14, MIDC Bhosari, Pune
-                </div>
-                <div className="mt-1">
-                  GSTIN{" "}
-                  <Hl d={0} className="font-mono">
-                    27AABCS1429B1ZB
-                  </Hl>
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[12px] font-bold tracking-[.06em]">
-                  TAX INVOICE
-                </div>
-                <div className="mt-1.5">
-                  No. <Hl d={1}>SE/25-26/1741</Hl>
-                </div>
-                <div>
-                  Date <Hl d={2}>04-12-2026</Hl>
-                </div>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-[1fr_40px_70px_80px] gap-x-2.5 gap-y-1.5 text-[12.5px]">
-              <span className="text-[#6a6170]">Description</span>
-              <span className="text-right text-[#6a6170]">Qty</span>
-              <span className="text-right text-[#6a6170]">Rate</span>
-              <span className="text-right text-[#6a6170]">Amount</span>
-              <span>Copper cable 2.5 sq mm</span>
-              <span className="text-right">4</span>
-              <span className="text-right">2,450.00</span>
-              <span className="text-right">9,800.00</span>
-              <span>MCB 32A double pole</span>
-              <span className="text-right">10</span>
-              <span className="text-right">385.00</span>
-              <span className="text-right">3,850.00</span>
-              <span>Cable tray 100 mm</span>
-              <span className="text-right">6</span>
-              <span className="text-right">720.00</span>
-              <span className="text-right">
-                <Hl d={3} className="shadow-[inset_0_-2px_0_#b42318]">
-                  4,400.00
-                </Hl>
-              </span>
-            </div>
-            <div className="mt-[18px] grid grid-cols-[1fr_auto] justify-items-end gap-x-4 gap-y-1 border-t border-[#d9d2c6] pt-3">
-              <span className="justify-self-start text-[#6a6170]">
-                Taxable value
-              </span>
-              <span>18,050.00</span>
-              <span className="justify-self-start text-[#6a6170]">
-                IGST 18%
-              </span>
-              <span>3,249.00</span>
-              <span className="justify-self-start font-bold">
-                Invoice total
-              </span>
-              <Hl d={4} className="text-[15px] font-bold">
-                ₹21,299.00
-              </Hl>
-            </div>
-          </div>
-
-          <Bear
-            pose="review"
-            glow={false}
-            className="absolute -bottom-10 -left-[30px] z-[3] w-[190px] drop-shadow-[0_24px_30px_rgba(0,0,0,.5)]"
-          />
-
-          <div className="absolute bottom-0 right-0 w-[min(380px,82%)] rounded-[14px] border border-[#4a3552] bg-[#2a1830] px-[22px] py-5 text-[#f1e9f2] shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)]">
-            <div className="flex items-baseline justify-between text-[13px] text-[#a796ad]">
-              <span className="text-[15px] font-semibold text-[#f1e9f2]">
-                Read in 6.4 seconds
-              </span>
-              <span>9 of 10 checks passed</span>
-            </div>
-            <div className="mt-3.5 text-[14px]">
-              <ResultRow d={0} label="Supplier GSTIN">
-                <span className="font-mono text-[13px]">27AABCS1429B1ZB</span>
-              </ResultRow>
-              <ResultRow d={1} label="Invoice no.">
-                SE/25-26/1741
-              </ResultRow>
-              <ResultRow d={2} label="Date">
-                4 Dec 2026
-              </ResultRow>
-              <ResultRow d={3} label="Line 3">
-                <span className="text-[#ff9c8f]">
-                  6 × 720 is 4,320, not 4,400
-                </span>
-              </ResultRow>
-              <ResultRow d={4} label="Total">
-                <span className="font-semibold">
-                  ₹21,299.00{" "}
-                  <span className="text-[13px] font-medium text-[#7fd8ae]">
-                    adds up
-                  </span>
-                </span>
-              </ResultRow>
-            </div>
-          </div>
-        </div>
+        <HeroScene />
       </div>
     </section>
   );
@@ -395,7 +248,7 @@ function HowItWorks() {
                 "py-[26px] pb-2.5 sm:px-7",
                 i === 0 && "sm:pl-0",
                 i === STEPS.length - 1 && "sm:pr-0",
-                i < STEPS.length - 1 && "lg:border-r lg:border-[#d9d2c6]",
+                i < STEPS.length - 1 && "lg:border-r lg:border-rule",
               )}
             >
               <span className="font-display text-[44px] font-extrabold tracking-[-0.04em] text-plum">
@@ -447,7 +300,7 @@ function Checks() {
         </div>
         <ul className="grid gap-x-8 text-[16px] sm:grid-cols-2">
           {CHECK_LIST.map((c) => (
-            <li key={c} className="flex gap-3 border-b border-[#d9d2c6] py-3.5">
+            <li key={c} className="flex gap-3 border-b border-rule py-3.5">
               <span aria-hidden className="font-bold text-tick">
                 ✓
               </span>
@@ -742,7 +595,7 @@ function Footer() {
 
 function Landing() {
   return (
-    <div className="relative isolate min-h-screen bg-[#f5f2ed]">
+    <div className="relative isolate min-h-screen bg-ledger">
       <Nav />
       <main>
         <Hero />
