@@ -5,69 +5,40 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { Bear, type Pose } from "@/components/bear/Bear";
+import { Bear } from "@/components/bear/Bear";
 import { cn } from "@/lib/utils";
 
 /**
- * The website hero: the bear reads a real-looking invoice in front of you.
+ * The website hero: a sample invoice is read in front of you, in a loop.
  *
- * One loop, about ten seconds: he catches the invoice as it lands, scans it while
- * the highlighter marks each value and the matching result row lands, spots the
- * line that doesn't add up with his magnifier, then gives a thumbs-up with
- * confetti once the total checks out. A speech bubble says what he is doing.
+ * The sheet lands, a scan light passes down it, each value is swiped with the
+ * highlighter while its row lands in the results card, the wrong line is
+ * marked, the total is confirmed and the page is stamped Extracted. Then it
+ * starts again. The bear watches with his magnifier.
  *
- * The scene leans toward the pointer (a few degrees, eased), pauses when it is
- * off screen or the tab is hidden, and with reduced motion shows the finished
- * read, still.
+ * The scene leans toward the pointer, pauses when it is off screen or the tab
+ * is hidden, and with reduced motion shows the finished read, still.
  */
 
 type Beat = {
   at: number;
-  pose: Pose;
   /** How many values are marked so far (0 to 5). */
   marked: number;
-  say: string;
-  sheet?: boolean;
-  catching?: boolean;
-  cheer?: boolean;
+  sheet: boolean;
+  scanning?: boolean;
 };
 
 const BEATS: Beat[] = [
-  { at: 0, pose: "upload", marked: 0, say: "New invoice in.", catching: true },
-  { at: 700, pose: "upload", marked: 0, say: "New invoice in.", sheet: true },
-  { at: 1500, pose: "scan", marked: 0, say: "Reading it…", sheet: true },
-  {
-    at: 2100,
-    pose: "scan",
-    marked: 1,
-    say: "GSTIN is valid.",
-    sheet: true,
-  },
-  {
-    at: 2900,
-    pose: "scan",
-    marked: 2,
-    say: "Invoice number, from the QR.",
-    sheet: true,
-  },
-  { at: 3700, pose: "scan", marked: 3, say: "Date looks right.", sheet: true },
-  {
-    at: 4700,
-    pose: "review",
-    marked: 4,
-    say: "Hmm. 6 × 720 is 4,320, not 4,400.",
-    sheet: true,
-  },
-  {
-    at: 7000,
-    pose: "done",
-    marked: 5,
-    say: "Total adds up. One line to check.",
-    sheet: true,
-    cheer: true,
-  },
+  { at: 0, marked: 0, sheet: false },
+  { at: 500, marked: 0, sheet: true },
+  { at: 1200, marked: 0, sheet: true, scanning: true },
+  { at: 1900, marked: 1, sheet: true, scanning: true },
+  { at: 2600, marked: 2, sheet: true, scanning: true },
+  { at: 3300, marked: 3, sheet: true, scanning: true },
+  { at: 4200, marked: 4, sheet: true },
+  { at: 5400, marked: 5, sheet: true },
 ];
-const LOOP = 10_800;
+const LOOP = 9_400;
 const FINAL = BEATS[BEATS.length - 1]!;
 
 function useReducedMotion() {
@@ -85,7 +56,6 @@ function useReducedMotion() {
 /** Plays the beats while the scene is on screen and the tab is visible. */
 function useBeats(target: React.RefObject<HTMLElement | null>, still: boolean) {
   const [i, setI] = useState(0);
-  const [cheer, setCheer] = useState(0);
   const [running, setRunning] = useState(false);
 
   useEffect(() => {
@@ -113,13 +83,8 @@ function useBeats(target: React.RefObject<HTMLElement | null>, still: boolean) {
     if (!running) return;
     const timers: number[] = [];
     const play = () => {
-      BEATS.forEach((b, k) =>
-        timers.push(
-          window.setTimeout(() => {
-            setI(k);
-            if (b.cheer) setCheer((c) => c + 1);
-          }, b.at),
-        ),
+      BEATS.forEach(({ at }, k) =>
+        timers.push(window.setTimeout(() => setI(k), at)),
       );
       timers.push(window.setTimeout(play, LOOP));
     };
@@ -127,7 +92,7 @@ function useBeats(target: React.RefObject<HTMLElement | null>, still: boolean) {
     return () => timers.forEach((t) => window.clearTimeout(t));
   }, [running]);
 
-  return { beat: still ? FINAL : BEATS[i]!, cheer: still ? 0 : cheer };
+  return { beat: still ? FINAL : BEATS[i]! };
 }
 
 /** Pointer position over the scene, -0.5 to 0.5 on each axis, eased by CSS. */
@@ -217,7 +182,7 @@ function Row({
 export function HeroScene({ className }: { className?: string }) {
   const still = useReducedMotion();
   const tilt = useTilt(still);
-  const { beat, cheer } = useBeats(tilt, still);
+  const { beat } = useBeats(tilt, still);
   const m = beat.marked;
   const sheet = still || !!beat.sheet;
 
@@ -321,8 +286,17 @@ export function HeroScene({ className }: { className?: string }) {
               ₹21,299.00
             </Mark>
           </div>
+          {/* stamped once every value is read and checked */}
+          <span
+            className={cn(
+              "absolute bottom-[30px] left-[150px] inline-flex -rotate-[8deg] items-center gap-1.5 rounded-[6px] border-2 border-[#1e6a50] px-2.5 py-1 text-[13px] font-extrabold uppercase tracking-[.08em] text-[#1e6a50] transition-[opacity,scale] duration-300 ease-[cubic-bezier(.3,1.6,.5,1)]",
+              m >= 5 ? "scale-100 opacity-100" : "scale-150 opacity-0",
+            )}
+          >
+            ✓ Extracted
+          </span>
           {/* the scanner's light passing down the page while he reads */}
-          {beat.pose === "scan" && !still && (
+          {beat.scanning && !still && (
             <span className="hero-scanline pointer-events-none absolute inset-x-4 top-6 h-10 rounded-full" />
           )}
         </div>
@@ -333,19 +307,14 @@ export function HeroScene({ className }: { className?: string }) {
         className="hero-ease absolute -bottom-8 -left-[34px] z-[3] w-[210px]"
         style={layer(18)}
       >
-        <div
-          key={beat.say}
-          className="hero-bubble absolute -top-16 left-[22%] w-max max-w-[13.5rem] rounded-2xl rounded-bl-[4px] bg-[#fbfaf7] px-3.5 py-2 text-[13.5px] font-semibold leading-snug text-[#1c1020] shadow-[0_14px_30px_-12px_rgba(0,0,0,.6)]"
-        >
-          {beat.say}
-        </div>
         <Bear
-          pose={beat.pose}
-          catching={!!beat.catching && !still}
-          celebrate={cheer}
+          pose="review"
           glow={false}
           priority
-          className="drop-shadow-[0_24px_30px_rgba(0,0,0,.5)]"
+          className={cn(
+            "drop-shadow-[0_18px_22px_rgba(0,0,0,.45)]",
+            !still && "hero-float",
+          )}
         />
       </div>
 
@@ -354,7 +323,7 @@ export function HeroScene({ className }: { className?: string }) {
         className="hero-ease absolute bottom-0 right-0 w-[min(380px,82%)]"
         style={layer(26)}
       >
-        <div className="rounded-[14px] border border-[#4a3552] bg-[#2a1830] px-[22px] py-5 text-[#f1e9f2] shadow-[0_30px_60px_-24px_rgba(0,0,0,.8)]">
+        <div className="gloss-dark rounded-[16px] px-[22px] py-5 text-[#f1e9f2]">
           <div className="flex items-baseline justify-between text-[13px] text-[#a796ad]">
             <span className="text-[15px] font-semibold text-[#f1e9f2]">
               {m >= 5 ? "Read in 6.4 seconds" : "Reading…"}

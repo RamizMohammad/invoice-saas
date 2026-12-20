@@ -9,6 +9,7 @@ import {
 import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
 import { HeroScene } from "@/components/landing/HeroScene";
+import { StepsReel } from "@/components/landing/StepsReel";
 import { CountUp, Reveal } from "@/components/landing/Motion";
 import { API_URL, isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -139,7 +140,7 @@ function Nav() {
 const WRAP = "mx-auto max-w-[1280px]";
 const PAD = "px-5 md:px-10 xl:px-[72px]";
 
-const YELLOW = "bg-highlight text-[#1c1020] hover:bg-[#f7df73]";
+const YELLOW = "gloss-yellow";
 
 // -- hero ------------------------------------------------------------------------------
 
@@ -147,7 +148,10 @@ function Hero() {
   const loggedIn = useLoggedIn();
   return (
     <section
-      className={cn("theme-night overflow-hidden pb-24 text-[#f1e9f2]", PAD)}
+      className={cn(
+        "theme-night gloss-hero overflow-hidden pb-24 text-[#f1e9f2]",
+        PAD,
+      )}
     >
       <div
         className={cn(WRAP, "grid items-center gap-14 pt-14 lg:grid-cols-2")}
@@ -240,30 +244,7 @@ function HowItWorks() {
         <h2 className="max-w-[14em] text-[36px] leading-none font-extrabold tracking-[-0.035em] md:text-[56px]">
           From this month's pile to rows you can post.
         </h2>
-        <ol className="mt-14 grid border-t-2 border-ink sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li
-              key={s.title}
-              className={cn(
-                "py-[26px] pb-2.5 sm:px-7",
-                i === 0 && "sm:pl-0",
-                i === STEPS.length - 1 && "sm:pr-0",
-                i < STEPS.length - 1 && "lg:border-r lg:border-rule",
-              )}
-            >
-              <span className="font-display text-[44px] font-extrabold tracking-[-0.04em] text-plum">
-                {i + 1}
-              </span>
-              <Bear
-                pose={s.pose}
-                glow={false}
-                className="mb-1 mt-3.5 w-[94px]"
-              />
-              <h3 className="mb-2 mt-3.5 text-[20px] font-bold">{s.title}</h3>
-              <p className="leading-[1.55] text-pencil">{s.body}</p>
-            </li>
-          ))}
-        </ol>
+        <StepsReel steps={STEPS} />
       </div>
     </section>
   );
@@ -301,7 +282,10 @@ function Checks() {
         <ul className="grid gap-x-8 text-[16px] sm:grid-cols-2">
           {CHECK_LIST.map((c) => (
             <li key={c} className="flex gap-3 border-b border-rule py-3.5">
-              <span aria-hidden className="font-bold text-tick">
+              <span
+                aria-hidden
+                className="gloss-tick mt-0.5 grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-bold text-white"
+              >
                 ✓
               </span>
               {c}
@@ -322,7 +306,7 @@ function Api() {
       <div
         className={cn(
           WRAP,
-          "theme-night grid items-center gap-12 rounded-[20px] p-7 text-[#f1e9f2] md:p-16 lg:grid-cols-2",
+          "theme-night gloss-hero grid items-center gap-12 rounded-[24px] p-7 shadow-[inset_0_1px_0_rgb(255_255_255/.08),0_30px_60px_-30px_rgb(28_16_32/.6)] text-[#f1e9f2] md:p-16 lg:grid-cols-2",
         )}
       >
         <div>
@@ -538,7 +522,7 @@ function Questions() {
 
 function Closing() {
   return (
-    <section className={cn("bg-plum-fill py-24 text-[#fbf4f8]", PAD)}>
+    <section className={cn("gloss-band py-24 text-[#fbf4f8]", PAD)}>
       <div
         className={cn(
           WRAP,
@@ -595,7 +579,7 @@ function Footer() {
 
 function Landing() {
   return (
-    <div className="relative isolate min-h-screen bg-ledger">
+    <div className="site relative isolate min-h-screen bg-ledger">
       <Nav />
       <main>
         <Hero />
