@@ -6,7 +6,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
 import { HeroScene } from "@/components/landing/HeroScene";
 import {
@@ -14,9 +13,9 @@ import {
   ForWho,
   ProofBar,
   Showcase,
+  Steps,
   Trust,
 } from "@/components/landing/Sections";
-import { StepsReel } from "@/components/landing/StepsReel";
 import { CountUp, Reveal } from "@/components/landing/Motion";
 import { API_URL, isLoggedIn } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -73,7 +72,7 @@ function Nav() {
   return (
     <header
       className={cn(
-        "theme-night sticky top-0 z-50 border-b transition-colors duration-200",
+        "sticky top-0 z-50 border-b transition-colors duration-200",
         scrolled
           ? "border-rule bg-ledger/85 backdrop-blur-md"
           : "border-transparent bg-transparent",
@@ -87,14 +86,14 @@ function Nav() {
         aria-label="Main"
       >
         <Link to="/" aria-label="Bear Docs home">
-          <Logo tone="white" />
+          <Logo />
         </Link>
-        <div className="hidden items-center gap-8 text-[15px] text-[#cdbfd1] md:flex">
+        <div className="hidden items-center gap-8 text-[15px] font-medium text-pencil md:flex">
           {NAV_LINKS.map(([label, href]) => (
             <a
               key={href}
               href={href}
-              className="link-draw pb-0.5 hover:text-white"
+              className="link-draw pb-0.5 hover:text-ink"
             >
               {label}
             </a>
@@ -105,11 +104,7 @@ function Nav() {
           {loggedIn ? (
             <Link
               to="/dashboard"
-              className={buttonClass(
-                "primary",
-                "sm",
-                "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
-              )}
+              className={buttonClass("primary", "sm", YELLOW)}
             >
               Open your panel
             </Link>
@@ -120,7 +115,7 @@ function Nav() {
                 className={buttonClass(
                   "quiet",
                   "sm",
-                  "text-white hover:bg-white/5",
+                  "text-ink hover:bg-sheet",
                 )}
               >
                 Log in
@@ -128,11 +123,7 @@ function Nav() {
               <Link
                 to="/login"
                 search={{ mode: "signup" }}
-                className={buttonClass(
-                  "primary",
-                  "sm",
-                  "bg-highlight text-[#1c1020] hover:bg-[#f7df73]",
-                )}
+                className={buttonClass("primary", "sm", YELLOW)}
               >
                 Start free
               </Link>
@@ -148,7 +139,11 @@ function Nav() {
 const WRAP = "mx-auto max-w-[1280px]";
 const PAD = "px-5 md:px-10 xl:px-[72px]";
 
-const YELLOW = "gloss-yellow";
+/** The one primary action style: ink on light, white on dark. */
+const YELLOW =
+  "bg-[var(--s-accent)] text-[var(--s-accent-ink)] hover:bg-[var(--s-accent-hover)] shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_8px_18px_-10px_rgb(110_35_80/.7)]";
+/** Secondary action: an outline that follows the theme. */
+const OUTLINE = "border border-rule-strong text-ink hover:bg-sheet";
 
 // -- hero ------------------------------------------------------------------------------
 
@@ -157,7 +152,7 @@ function Hero() {
   return (
     <section
       className={cn(
-        "theme-night gloss-hero overflow-hidden pb-24 text-[#f1e9f2]",
+        "overflow-hidden border-b border-rule bg-sheet pb-24 text-ink",
         PAD,
       )}
     >
@@ -165,10 +160,10 @@ function Hero() {
         className={cn(WRAP, "grid items-center gap-14 pt-14 lg:grid-cols-2")}
       >
         <div>
-          <h1 className="text-balance text-[52px] leading-[0.94] font-extrabold tracking-[-0.045em] text-white sm:text-[72px] xl:text-[96px]">
+          <h1 className="text-balance text-[52px] leading-[0.94] font-extrabold tracking-[-0.045em] sm:text-[72px] xl:text-[96px]">
             Read the invoice. Prove every number.
           </h1>
-          <p className="mt-7 max-w-[34em] text-[19px] leading-[1.55] text-[#cdbfd1]">
+          <p className="mt-7 max-w-[34em] text-[19px] leading-[1.55] text-pencil">
             Bear Docs reads GST invoices, e-invoices and e-way bills, then
             checks the totals, tax and GSTINs against each other. Every value it
             hands you shows where it stands: sure, or worth a second look.
@@ -203,15 +198,13 @@ function Hero() {
               className={buttonClass(
                 "quiet",
                 "lg",
-                "h-[54px] border border-[#4a3552] px-6 text-[17px] font-medium text-white hover:bg-white/5",
+                cn(OUTLINE, "h-[54px] px-6 text-[17px] font-medium"),
               )}
             >
               See the API
             </a>
           </div>
-          <p className="mt-[18px] text-[14px] text-[#a796ad]">
-            No card needed.
-          </p>
+          <p className="mt-[18px] text-[14px] text-pencil">No card needed.</p>
         </div>
 
         <HeroScene />
@@ -222,29 +215,6 @@ function Hero() {
 
 // -- how it works ---------------------------------------------------------------------------
 
-const STEPS = [
-  {
-    pose: "upload",
-    title: "Drop the pile",
-    body: "PDFs, scans, phone photos. A whole folder at once, up to 100 pages each.",
-  },
-  {
-    pose: "scan",
-    title: "Read in seconds",
-    body: "Parties, GSTINs, line items, tax and totals. E-invoice QR codes are read and trusted first.",
-  },
-  {
-    pose: "review",
-    title: "Checked against itself",
-    body: "Every line, rate and total is worked out again. Anything that disagrees is marked for you.",
-  },
-  {
-    pose: "done",
-    title: "Export or sync",
-    body: "Excel, CSV or JSON in a click, or straight into your system through the API.",
-  },
-] as const;
-
 function HowItWorks() {
   return (
     <section id="how" className={cn("scroll-mt-20 pb-10 pt-[120px]", PAD)}>
@@ -252,7 +222,7 @@ function HowItWorks() {
         <h2 className="max-w-[14em] text-[36px] leading-none font-extrabold tracking-[-0.035em] md:text-[56px]">
           From this month's pile to rows you can post.
         </h2>
-        <StepsReel steps={STEPS} />
+        <Steps />
       </div>
     </section>
   );
@@ -314,31 +284,31 @@ function Api() {
       <div
         className={cn(
           WRAP,
-          "theme-night gloss-hero grid items-center gap-12 rounded-[24px] p-7 shadow-[inset_0_1px_0_rgb(255_255_255/.08),0_30px_60px_-30px_rgb(28_16_32/.6)] text-[#f1e9f2] md:p-16 lg:grid-cols-2",
+          "grid items-center gap-12 rounded-[24px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] p-7 shadow-[inset_0_1px_0_rgb(255_255_255/.08),0_30px_60px_-32px_rgb(28_16_32/.6)] md:p-16 lg:grid-cols-2",
         )}
       >
         <div>
           <h2 className="text-[32px] leading-[1.02] font-extrabold tracking-[-0.03em] text-white md:text-[46px]">
             One call from your ERP
           </h2>
-          <p className="mt-[18px] max-w-[28em] text-[17px] leading-[1.6] text-[#cdbfd1]">
+          <p className="mt-[18px] max-w-[28em] text-[17px] leading-[1.6] text-[var(--s-panel-muted)]">
             Send the file, get back values with a confidence for each and the
             result of every check. Same engine as the panel your team uses.
           </p>
           <Link
             to="/developers"
-            className="mt-7 inline-flex h-12 items-center rounded-full bg-[#d7a3c2] px-[22px] font-semibold text-[#1c1020] transition-transform hover:-translate-y-px"
+            className="mt-7 inline-flex h-12 items-center rounded-full bg-[#e0a9c9] px-[22px] font-semibold text-[#1c1020] transition-transform hover:-translate-y-px"
           >
             Read the API guide
           </Link>
         </div>
-        <pre className="m-0 overflow-x-auto rounded-xl border border-[#3a2840] bg-[#120a15] p-6 font-mono text-[13.5px] leading-[1.7] text-[#e6dce8]">
+        <pre className="m-0 overflow-x-auto rounded-xl border border-white/10 bg-black/40 p-6 font-mono text-[13.5px] leading-[1.7] text-[#e9e7ec]">
           {`curl ${base}/v1/extractions \\
   -H "X-API-Key: $BEAR_DOCS_KEY" \\
   -F file=@SE-1741.pdf
 
 `}
-          <span className="text-[#a796ad]">{`→ 202  { "id": "…", "status": "queued" }`}</span>
+          <span className="text-[#9b98a1]">{`→ 202  { "id": "…", "status": "queued" }`}</span>
           {`
 
 `}
@@ -418,8 +388,8 @@ function Plans() {
             className={cn(
               "relative flex flex-col rounded-[22px] p-8",
               p.featured
-                ? "gloss-band text-white shadow-[inset_0_1px_0_rgb(255_255_255/.22),0_30px_60px_-28px_rgb(110_35_80/.85)] md:-my-3 md:py-11"
-                : "reel-stage",
+                ? "border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] shadow-[0_30px_60px_-30px_rgb(28_16_32/.6)] md:-my-3 md:py-11"
+                : "border border-rule bg-ledger",
             )}
           >
             <div className="flex items-baseline justify-between gap-3">
@@ -436,7 +406,7 @@ function Plans() {
             <p
               className={cn(
                 "mt-2 text-[14px]",
-                p.featured ? "text-[#f5c2de]" : "text-pencil",
+                p.featured ? "text-[var(--s-panel-muted)]" : "text-pencil",
               )}
             >
               invoices a month
@@ -448,7 +418,12 @@ function Plans() {
               className={buttonClass(
                 p.featured ? "primary" : "secondary",
                 "md",
-                cn("mt-8 w-full", p.featured && YELLOW),
+                cn(
+                  "mt-8 w-full",
+                  p.featured
+                    ? "bg-[#e0a9c9] text-[#1c1020] hover:bg-[#ebbfd8]"
+                    : cn(OUTLINE, "bg-transparent"),
+                ),
               )}
             >
               {p.cta}
@@ -509,11 +484,6 @@ function Questions() {
         <p className="mt-4 max-w-[40ch] text-[17px] leading-relaxed text-pencil">
           The short answers to what accountants ask us most before they sign up.
         </p>
-        <Bear
-          pose="read"
-
-          className="mt-12 hidden w-40 lg:block"
-        />
       </div>
       <Accordion type="single" collapsible className="border-t border-rule">
         {FAQ.map((f) => (
@@ -533,18 +503,19 @@ function Questions() {
 
 function Closing() {
   return (
-    <section className={cn("gloss-band py-24 text-[#fbf4f8]", PAD)}>
+    <section
+      className={cn("border-t border-rule bg-sheet py-24 text-ink", PAD)}
+    >
       <div
         className={cn(
           WRAP,
           "flex flex-wrap items-center justify-between gap-8",
         )}
       >
-        <h2 className="max-w-[12em] text-[38px] leading-[0.98] font-extrabold tracking-[-0.04em] text-white md:text-[64px]">
+        <h2 className="max-w-[12em] text-[38px] leading-[0.98] font-extrabold tracking-[-0.04em] md:text-[64px]">
           Your first 50 invoices are on us.
         </h2>
         <span className="flex items-center gap-6">
-          <Bear pose="done" glow={false} className="-my-10 w-[118px]" />
           <Link
             to="/login"
             search={{ mode: "signup" }}
@@ -566,11 +537,11 @@ function Footer() {
   return (
     <footer
       className={cn(
-        "theme-night flex flex-wrap border-t border-rule items-center justify-between gap-x-10 gap-y-6 py-10 text-[14px] text-pencil",
+        "flex flex-wrap border-t border-rule bg-ledger items-center justify-between gap-x-10 gap-y-6 py-10 text-[14px] text-pencil",
         GUTTER,
       )}
     >
-      <Logo tone="white" />
+      <Logo />
       <nav className="flex flex-wrap gap-x-7 gap-y-2" aria-label="Footer">
         {NAV_LINKS.map(([label, href]) => (
           <a key={href} href={href} className="hover:text-ink">

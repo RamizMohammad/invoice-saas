@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Building2,
   Code2,
@@ -13,8 +13,9 @@ import {
   Users,
   X,
   Check,
+  Download,
+  FileText,
 } from "lucide-react";
-import { Bear } from "@/components/bear/Bear";
 import { cn } from "@/lib/utils";
 import review from "@/assets/site/review.webp";
 import overview from "@/assets/site/overview.webp";
@@ -57,7 +58,7 @@ const FACTS = [
 
 export function ProofBar() {
   return (
-    <section className={cn("border-b border-rule bg-sheet", PAD)}>
+    <section className={cn("border-b border-rule bg-ledger", PAD)}>
       <ul
         className={cn(
           WRAP,
@@ -66,7 +67,7 @@ export function ProofBar() {
       >
         {FACTS.map((f) => (
           <li key={f.title} className="flex gap-4">
-            <span className="gloss-plum grid size-11 shrink-0 place-items-center rounded-[12px] text-white shadow-[inset_0_1px_0_rgb(255_255_255/.25),0_6px_14px_-8px_rgb(110_35_80/.8)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-[var(--s-soft)] text-[var(--s-accent)]">
               <f.icon className="size-5" strokeWidth={2.2} />
             </span>
             <span>
@@ -140,7 +141,7 @@ export function Showcase() {
           <div
             role="tablist"
             aria-label="Screens"
-            className="inline-flex rounded-full border border-rule bg-sheet p-1 shadow-[inset_0_1px_0_#fff]"
+            className="inline-flex rounded-full border border-rule bg-sheet p-1"
           >
             {VIEWS.map((v, i) => (
               <button
@@ -152,7 +153,7 @@ export function Showcase() {
                 className={cn(
                   "h-10 rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum",
                   i === at
-                    ? "gloss-plum text-white shadow-[inset_0_1px_0_rgb(255_255_255/.25)]"
+                    ? "bg-[var(--s-accent)] text-[var(--s-accent-ink)]"
                     : "text-pencil hover:text-ink",
                 )}
               >
@@ -166,7 +167,7 @@ export function Showcase() {
           <ol className="grid gap-7">
             {view.points.map(([title, body], i) => (
               <li key={title} className="flex gap-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-highlight text-[14px] font-extrabold text-[#1c1020] shadow-[inset_0_1px_0_rgb(255_255_255/.6)]">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--s-soft)] text-[14px] font-bold text-[var(--s-accent)]">
                   {i + 1}
                 </span>
                 <span>
@@ -183,12 +184,12 @@ export function Showcase() {
 
           {/* the screen, in a browser window */}
           <figure className="relative">
-            <div className="overflow-hidden rounded-[16px] border border-[#2c1f33] bg-[#1c1020] shadow-[inset_0_1px_0_rgb(255_255_255/.12),0_2px_4px_rgb(28_16_32/.2),0_40px_80px_-36px_rgb(28_16_32/.75)]">
+            <div className="overflow-hidden rounded-[16px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] shadow-[0_2px_4px_rgb(28_16_32/.12),0_40px_80px_-40px_rgb(28_16_32/.6)]">
               <div className="flex items-center gap-2 px-4 py-3">
                 <span className="size-3 rounded-full bg-[#ff6159]" />
                 <span className="size-3 rounded-full bg-[#ffbd2e]" />
                 <span className="size-3 rounded-full bg-[#28c941]" />
-                <span className="ml-3 flex-1 truncate text-center text-[12.5px] font-medium text-[#a796ad]">
+                <span className="ml-3 flex-1 truncate text-center text-[12.5px] font-medium text-[var(--s-panel-muted)]">
                   Bear Docs, {view.tab.toLowerCase()}
                 </span>
               </div>
@@ -202,11 +203,6 @@ export function Showcase() {
                 className="block aspect-[1360/820] w-full animate-in fade-in duration-300"
               />
             </div>
-            <Bear
-              pose="review"
-              glow={false}
-              className="absolute -bottom-10 -left-12 hidden w-[130px] drop-shadow-[0_16px_18px_rgb(28_16_32/.4)] lg:block"
-            />
           </figure>
         </div>
       </div>
@@ -250,25 +246,20 @@ export function BeforeAfter() {
               ))}
             </ul>
           </div>
-          <div className="gloss-band relative overflow-hidden rounded-[22px] p-8 text-white shadow-[inset_0_1px_0_rgb(255_255_255/.2),0_30px_60px_-30px_rgb(110_35_80/.8)] md:p-10">
-            <p className="text-[15px] font-semibold text-[#f5c2de]">
+          <div className="relative overflow-hidden rounded-[22px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] p-8 shadow-[0_30px_60px_-32px_rgb(28_16_32/.6)] md:p-10">
+            <p className="text-[15px] font-semibold text-[#e0a9c9]">
               With Bear Docs
             </p>
             <ul className="relative z-[1] mt-6 grid gap-4">
               {WITH_BEAR.map((t) => (
                 <li key={t} className="flex gap-3.5 text-[17px] font-medium">
-                  <span className="gloss-tick mt-0.5 grid size-6 shrink-0 place-items-center rounded-full">
+                  <span className="gloss-tick mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-white">
                     <Check className="size-3.5" strokeWidth={3} />
                   </span>
                   {t}
                 </li>
               ))}
             </ul>
-            <Bear
-              pose="done"
-              glow={false}
-              className="absolute -bottom-6 -right-2 hidden w-[150px] opacity-95 sm:block"
-            />
           </div>
         </div>
       </div>
@@ -322,9 +313,9 @@ export function ForWho() {
           {FOR.map((f) => (
             <div
               key={f.who}
-              className="reel-stage flex flex-col rounded-[22px] p-7"
+              className="flex flex-col rounded-[20px] border border-rule bg-ledger p-7 transition-colors hover:border-rule-strong"
             >
-              <span className="gloss-plum grid size-12 place-items-center rounded-[14px] text-white shadow-[inset_0_1px_0_rgb(255_255_255/.25)]">
+              <span className="grid size-12 place-items-center rounded-[14px] bg-[var(--s-soft)] text-[var(--s-accent)]">
                 <f.icon className="size-[22px]" strokeWidth={2.1} />
               </span>
               <h3 className="mt-6 text-[22px] font-extrabold tracking-[-0.02em]">
@@ -386,7 +377,7 @@ export function Trust() {
       <div
         className={cn(
           WRAP,
-          "grid gap-12 rounded-[28px] border border-rule bg-sheet p-8 shadow-[inset_0_1px_0_#fff,0_20px_50px_-36px_rgb(28_16_32/.4)] md:p-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
+          "grid gap-12 rounded-[28px] border border-rule bg-sheet p-8 md:p-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
         )}
       >
         <div>
@@ -402,7 +393,7 @@ export function Trust() {
           {SAFE.map((s) => (
             <li key={s.title} className="flex gap-4">
               <s.icon
-                className="mt-0.5 size-6 shrink-0 text-plum"
+                className="mt-0.5 size-6 shrink-0 text-[var(--s-accent)]"
                 strokeWidth={2}
               />
               <span>
@@ -416,5 +407,202 @@ export function Trust() {
         </ul>
       </div>
     </section>
+  );
+}
+
+// -- how it works: the product at each step ---------------------------------------------------
+
+function Snippet({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-6 rounded-[14px] border border-rule bg-ledger p-4 text-[13.5px] shadow-[0_1px_2px_rgb(0_0_0/.04)]">
+      {children}
+    </div>
+  );
+}
+
+function Pill({
+  tone,
+  children,
+}: {
+  tone: "ok" | "wait" | "bad" | "plain";
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap",
+        tone === "ok" &&
+          "bg-[#e3f1ea] text-[#17714f] dark:bg-[#12261d] dark:text-[#5fd39d]",
+        tone === "wait" && "bg-highlight/35 text-[#6b5300] dark:text-highlight",
+        tone === "bad" &&
+          "bg-[#fbe4e1] text-[#b42318] dark:bg-[#3a1715] dark:text-[#ff9c8f]",
+        tone === "plain" && "bg-sheet text-pencil",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+const ROW =
+  "flex items-center justify-between gap-3 py-2 not-last:border-b border-rule";
+
+function UploadSnippet() {
+  return (
+    <Snippet>
+      <div className="mb-2 rounded-[10px] border border-dashed border-rule-strong py-3 text-center text-pencil">
+        Drop a folder or files here
+      </div>
+      {[
+        ["SE-1741 Shree Electricals.pdf", "Read", "ok"],
+        ["INV-2231 Bharat Fasteners.jpg", "Reading", "wait"],
+        ["BF-0912 scan.pdf", "Queued", "plain"],
+      ].map(([f, st, t]) => (
+        <div key={f} className={ROW}>
+          <span className="flex min-w-0 items-center gap-2">
+            <FileText className="size-4 shrink-0 text-pencil" />
+            <span className="truncate">{f}</span>
+          </span>
+          <Pill tone={t as "ok"}>{st}</Pill>
+        </div>
+      ))}
+    </Snippet>
+  );
+}
+
+function ReadSnippet() {
+  return (
+    <Snippet>
+      {[
+        ["Supplier GSTIN", "27AABCS1429B1ZB", "99%", true],
+        ["Invoice no.", "SE/25-26/1741", "From QR", false],
+        ["Date", "4 Dec 2026", "97%", false],
+        ["Total", "₹21,299.00", "98%", false],
+      ].map(([k, v, c, mono]) => (
+        <div key={k as string} className={ROW}>
+          <span className="w-[108px] shrink-0 text-pencil">{k}</span>
+          <span
+            className={cn(
+              "flex-1 truncate font-medium",
+              mono && "font-mono text-[12.5px]",
+            )}
+          >
+            {v}
+          </span>
+          <Pill tone="plain">{c}</Pill>
+        </div>
+      ))}
+    </Snippet>
+  );
+}
+
+function CheckSnippet() {
+  return (
+    <Snippet>
+      {[
+        ["GSTIN format and check digit", true],
+        ["IGST fits the two states", true],
+        ["Line 3: 6 × 720 is 4,320, not 4,400", false],
+        ["Lines + GST = invoice total", true],
+      ].map(([k, ok]) => (
+        <div key={k as string} className={cn(ROW, "justify-start")}>
+          <span
+            className={cn(
+              "grid size-5 shrink-0 place-items-center rounded-full text-white",
+              ok ? "gloss-tick" : "gloss-cross",
+            )}
+          >
+            {ok ? (
+              <Check className="size-3" strokeWidth={3.2} />
+            ) : (
+              <X className="size-3" strokeWidth={3.2} />
+            )}
+          </span>
+          <span
+            className={cn(
+              !ok && "font-medium text-[#b42318] dark:text-[#ff9c8f]",
+            )}
+          >
+            {k}
+          </span>
+        </div>
+      ))}
+    </Snippet>
+  );
+}
+
+function ExportSnippet() {
+  return (
+    <Snippet>
+      <div className="flex flex-wrap gap-2">
+        {["Excel", "CSV", "JSON"].map((f, i) => (
+          <span
+            key={f}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold",
+              i === 0
+                ? "bg-[var(--s-accent)] text-[var(--s-accent-ink)]"
+                : "border border-rule-strong",
+            )}
+          >
+            <Download className="size-3.5" />
+            {f}
+          </span>
+        ))}
+      </div>
+      <pre className="mt-3 overflow-hidden rounded-[10px] bg-[var(--s-panel)] p-3 font-mono text-[12px] leading-[1.6] text-[#e9e7ec]">
+        {`{ "invoice.invoice_number": "SE/25-26/1741",
+  "invoice.invoice_total": 21299 }`}
+      </pre>
+    </Snippet>
+  );
+}
+
+const STEP_CARDS = [
+  {
+    title: "Drop the pile",
+    body: "PDFs, scans and phone photos. A whole folder at once, up to 100 pages a file.",
+    snippet: UploadSnippet,
+  },
+  {
+    title: "Read in seconds",
+    body: "Parties, GSTINs, line items, tax and totals, each with how sure the read is. E-invoice QR values come first.",
+    snippet: ReadSnippet,
+  },
+  {
+    title: "Checked against itself",
+    body: "Every line, rate and total is worked out again. Anything that disagrees is marked, with the reason.",
+    snippet: CheckSnippet,
+  },
+  {
+    title: "Export or sync",
+    body: "Excel, CSV or JSON in a click, or straight into your own system through the API.",
+    snippet: ExportSnippet,
+  },
+];
+
+export function Steps() {
+  return (
+    <ol className="mt-12 grid gap-5 md:grid-cols-2">
+      {STEP_CARDS.map((s, i) => (
+        <li
+          key={s.title}
+          className="flex flex-col rounded-[22px] border border-rule bg-sheet p-7 md:p-8"
+        >
+          <span className="text-[14px] font-semibold text-[var(--s-accent)]">
+            Step {i + 1}
+          </span>
+          <h3 className="mt-2 text-[24px] font-extrabold tracking-[-0.02em]">
+            {s.title}
+          </h3>
+          <p className="mt-2 max-w-[42ch] leading-[1.55] text-pencil">
+            {s.body}
+          </p>
+          <div className="mt-auto">
+            <s.snippet />
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }

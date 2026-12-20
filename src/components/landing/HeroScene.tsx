@@ -169,11 +169,11 @@ function Row({
   return (
     <div
       className={cn(
-        "grid grid-cols-[110px_1fr] gap-3 border-b border-[#3a2840] py-[7px] transition-[opacity,transform] duration-500 last:border-0",
+        "grid grid-cols-[110px_1fr] gap-3 border-b border-rule py-[7px] transition-[opacity,transform] duration-500 last:border-0",
         on ? "translate-x-0 opacity-100" : "-translate-x-1.5 opacity-20",
       )}
     >
-      <span className="text-[#a796ad]">{label}</span>
+      <span className="text-pencil">{label}</span>
       <span>{children}</span>
     </div>
   );
@@ -204,7 +204,7 @@ export function HeroScene({ className }: { className?: string }) {
         className="hero-ease absolute left-[4%] top-[18px] h-[540px] w-[78%]"
         style={layer(-10)}
       >
-        <div className="h-full w-full -rotate-6 rounded-[4px] bg-[#3a2840]" />
+        <div className="h-full w-full -rotate-6 rounded-[4px] bg-rule" />
       </div>
 
       {/* the invoice */}
@@ -217,7 +217,7 @@ export function HeroScene({ className }: { className?: string }) {
       >
         <div
           className={cn(
-            "theme-paper hero-float relative -rotate-[1.6deg] rounded-[4px] bg-[#fbfaf7] px-8 pb-[34px] pt-[30px] text-[13px] leading-[1.5] text-[#2a2230] shadow-[0_40px_80px_-30px_rgba(0,0,0,.7),0_2px_0_rgba(0,0,0,.2)] transition-[opacity,translate] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]",
+            "theme-paper hero-float relative -rotate-[1.6deg] rounded-[4px] bg-[#fbfaf7] px-8 pb-[34px] pt-[30px] text-[13px] leading-[1.5] text-[#2a2230] shadow-[0_0_0_1px_rgba(0,0,0,.06),0_40px_80px_-34px_rgba(0,0,0,.55)] transition-[opacity,translate] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]",
             sheet ? "translate-y-0 opacity-100" : "-translate-y-6 opacity-0",
           )}
         >
@@ -323,9 +323,9 @@ export function HeroScene({ className }: { className?: string }) {
         className="hero-ease absolute bottom-0 right-0 w-[min(380px,82%)]"
         style={layer(26)}
       >
-        <div className="gloss-dark rounded-[16px] px-[22px] py-5 text-[#f1e9f2]">
-          <div className="flex items-baseline justify-between text-[13px] text-[#a796ad]">
-            <span className="text-[15px] font-semibold text-[#f1e9f2]">
+        <div className="rounded-[16px] border border-rule bg-ledger px-[22px] py-5 text-ink shadow-[0_1px_2px_rgb(0_0_0/.06),0_28px_50px_-26px_rgb(0_0_0/.45)]">
+          <div className="flex items-baseline justify-between text-[13px] text-pencil">
+            <span className="text-[15px] font-semibold text-ink">
               {m >= 5 ? "Read in 6.4 seconds" : "Reading…"}
             </span>
             <span className="tabular">
@@ -345,14 +345,14 @@ export function HeroScene({ className }: { className?: string }) {
               4 Dec 2026
             </Row>
             <Row on={m >= 4} label="Line 3">
-              <span className="text-[#ff9c8f]">
+              <span className="text-[#b42318] dark:text-[#ff9c8f]">
                 6 × 720 is 4,320, not 4,400
               </span>
             </Row>
             <Row on={m >= 5} label="Total">
               <span className="font-semibold">
                 ₹21,299.00{" "}
-                <span className="text-[13px] font-medium text-[#7fd8ae]">
+                <span className="text-[13px] font-medium text-tick">
                   adds up
                 </span>
               </span>
