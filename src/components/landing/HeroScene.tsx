@@ -323,7 +323,7 @@ export function HeroScene({ className }: { className?: string }) {
         className="hero-ease absolute bottom-0 right-0 w-[min(380px,82%)]"
         style={layer(26)}
       >
-        <div className="rounded-[16px] border border-rule bg-ledger px-[22px] py-5 text-ink shadow-[0_1px_2px_rgb(0_0_0/.06),0_28px_50px_-26px_rgb(0_0_0/.45)]">
+        <div className="s-card rounded-[16px] px-[22px] py-5 text-ink">
           <div className="flex items-baseline justify-between text-[13px] text-pencil">
             <span className="text-[15px] font-semibold text-ink">
               {m >= 5 ? "Read in 6.4 seconds" : "Reading…"}

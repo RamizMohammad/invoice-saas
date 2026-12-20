@@ -140,10 +140,9 @@ const WRAP = "mx-auto max-w-[1280px]";
 const PAD = "px-5 md:px-10 xl:px-[72px]";
 
 /** The one primary action style: ink on light, white on dark. */
-const YELLOW =
-  "bg-[var(--s-accent)] text-[var(--s-accent-ink)] hover:bg-[var(--s-accent-hover)] shadow-[inset_0_1px_0_rgb(255_255_255/.18),0_8px_18px_-10px_rgb(110_35_80/.7)]";
+const YELLOW = "s-btn";
 /** Secondary action: an outline that follows the theme. */
-const OUTLINE = "border border-rule-strong text-ink hover:bg-sheet";
+const OUTLINE = "s-outline text-ink";
 
 // -- hero ------------------------------------------------------------------------------
 
@@ -152,7 +151,7 @@ function Hero() {
   return (
     <section
       className={cn(
-        "overflow-hidden border-b border-rule bg-sheet pb-24 text-ink",
+        "s-hero overflow-hidden border-b border-rule pb-24 text-ink",
         PAD,
       )}
     >
@@ -284,7 +283,7 @@ function Api() {
       <div
         className={cn(
           WRAP,
-          "grid items-center gap-12 rounded-[24px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] p-7 shadow-[inset_0_1px_0_rgb(255_255_255/.08),0_30px_60px_-32px_rgb(28_16_32/.6)] md:p-16 lg:grid-cols-2",
+          "s-panel grid items-center gap-12 rounded-[24px] p-7 md:p-16 lg:grid-cols-2",
         )}
       >
         <div>
@@ -297,7 +296,7 @@ function Api() {
           </p>
           <Link
             to="/developers"
-            className="mt-7 inline-flex h-12 items-center rounded-full bg-[#e0a9c9] px-[22px] font-semibold text-[#1c1020] transition-transform hover:-translate-y-px"
+            className="mt-7 inline-flex h-12 items-center s-btn-pink rounded-full px-[22px] font-semibold"
           >
             Read the API guide
           </Link>
@@ -375,7 +374,7 @@ function Plans() {
   return (
     <section
       id="plans"
-      className={cn("scroll-mt-16 border-t border-rule py-24 md:py-32", GUTTER)}
+      className={cn("s-band scroll-mt-16 py-24 md:py-32", GUTTER)}
     >
       <SectionHead
         title="Pay for invoices, not seats"
@@ -387,9 +386,7 @@ function Plans() {
             key={p.name}
             className={cn(
               "relative flex flex-col rounded-[22px] p-8",
-              p.featured
-                ? "border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] shadow-[0_30px_60px_-30px_rgb(28_16_32/.6)] md:-my-3 md:py-11"
-                : "border border-rule bg-ledger",
+              p.featured ? "s-panel md:-my-3 md:py-11" : "s-card",
             )}
           >
             <div className="flex items-baseline justify-between gap-3">
@@ -418,12 +415,7 @@ function Plans() {
               className={buttonClass(
                 p.featured ? "primary" : "secondary",
                 "md",
-                cn(
-                  "mt-8 w-full",
-                  p.featured
-                    ? "bg-[#e0a9c9] text-[#1c1020] hover:bg-[#ebbfd8]"
-                    : cn(OUTLINE, "bg-transparent"),
-                ),
+                cn("mt-8 w-full", p.featured ? "s-btn-pink" : OUTLINE),
               )}
             >
               {p.cta}
@@ -503,9 +495,7 @@ function Questions() {
 
 function Closing() {
   return (
-    <section
-      className={cn("border-t border-rule bg-sheet py-24 text-ink", PAD)}
-    >
+    <section className={cn("s-band-dark py-24 text-ink", PAD)}>
       <div
         className={cn(
           WRAP,

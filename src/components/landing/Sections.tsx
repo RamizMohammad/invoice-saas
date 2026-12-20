@@ -58,7 +58,7 @@ const FACTS = [
 
 export function ProofBar() {
   return (
-    <section className={cn("border-b border-rule bg-ledger", PAD)}>
+    <section className={cn("s-band-dark", PAD)}>
       <ul
         className={cn(
           WRAP,
@@ -67,7 +67,7 @@ export function ProofBar() {
       >
         {FACTS.map((f) => (
           <li key={f.title} className="flex gap-4">
-            <span className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-[var(--s-soft)] text-[var(--s-accent)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[12px] s-tile">
               <f.icon className="size-5" strokeWidth={2.2} />
             </span>
             <span>
@@ -132,7 +132,7 @@ export function Showcase() {
   const [at, setAt] = useState(0);
   const view = VIEWS[at]!;
   return (
-    <section id="product" className={cn("scroll-mt-20 py-[110px]", PAD)}>
+    <section id="product" className={cn("s-band scroll-mt-20 py-[110px]", PAD)}>
       <div className={WRAP}>
         <div className="flex flex-wrap items-end justify-between gap-8">
           <h2 className={cn(H2, "max-w-[13em]")}>
@@ -141,7 +141,7 @@ export function Showcase() {
           <div
             role="tablist"
             aria-label="Screens"
-            className="inline-flex rounded-full border border-rule bg-sheet p-1"
+            className="s-inset inline-flex rounded-full p-1"
           >
             {VIEWS.map((v, i) => (
               <button
@@ -153,8 +153,8 @@ export function Showcase() {
                 className={cn(
                   "h-10 rounded-full px-5 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-plum",
                   i === at
-                    ? "bg-[var(--s-accent)] text-[var(--s-accent-ink)]"
-                    : "text-pencil hover:text-ink",
+                    ? "s-btn"
+                    : "border border-transparent text-pencil hover:text-ink",
                 )}
               >
                 {v.tab}
@@ -167,7 +167,7 @@ export function Showcase() {
           <ol className="grid gap-7">
             {view.points.map(([title, body], i) => (
               <li key={title} className="flex gap-4">
-                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--s-soft)] text-[14px] font-bold text-[var(--s-accent)]">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full s-tile text-[14px] font-bold">
                   {i + 1}
                 </span>
                 <span>
@@ -184,7 +184,7 @@ export function Showcase() {
 
           {/* the screen, in a browser window */}
           <figure className="relative">
-            <div className="overflow-hidden rounded-[16px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] shadow-[0_2px_4px_rgb(28_16_32/.12),0_40px_80px_-40px_rgb(28_16_32/.6)]">
+            <div className="s-panel overflow-hidden rounded-[16px]">
               <div className="flex items-center gap-2 px-4 py-3">
                 <span className="size-3 rounded-full bg-[#ff6159]" />
                 <span className="size-3 rounded-full bg-[#ffbd2e]" />
@@ -233,7 +233,7 @@ export function BeforeAfter() {
           Month-end, without the typing.
         </h2>
         <div className="mt-12 grid gap-5 lg:grid-cols-2">
-          <div className="rounded-[22px] border border-rule bg-sheet p-8 md:p-10">
+          <div className="rounded-[22px] s-card p-8 md:p-10">
             <p className="text-[15px] font-semibold text-pencil">By hand</p>
             <ul className="mt-6 grid gap-4">
               {BY_HAND.map((t) => (
@@ -246,7 +246,7 @@ export function BeforeAfter() {
               ))}
             </ul>
           </div>
-          <div className="relative overflow-hidden rounded-[22px] border border-[var(--s-panel-line)] bg-[var(--s-panel)] text-[var(--s-panel-ink)] p-8 shadow-[0_30px_60px_-32px_rgb(28_16_32/.6)] md:p-10">
+          <div className="s-panel overflow-hidden rounded-[22px] p-8 md:p-10">
             <p className="text-[15px] font-semibold text-[#e0a9c9]">
               With Bear Docs
             </p>
@@ -304,7 +304,7 @@ const FOR = [
 
 export function ForWho() {
   return (
-    <section className={cn("py-[100px]", PAD)}>
+    <section className={cn("s-band py-[100px]", PAD)}>
       <div className={WRAP}>
         <h2 className={cn(H2, "max-w-[14em]")}>
           Built for the people who close the books.
@@ -313,9 +313,9 @@ export function ForWho() {
           {FOR.map((f) => (
             <div
               key={f.who}
-              className="flex flex-col rounded-[20px] border border-rule bg-ledger p-7 transition-colors hover:border-rule-strong"
+              className="s-card flex flex-col rounded-[20px] p-7"
             >
-              <span className="grid size-12 place-items-center rounded-[14px] bg-[var(--s-soft)] text-[var(--s-accent)]">
+              <span className="grid size-12 place-items-center rounded-[14px] s-tile">
                 <f.icon className="size-[22px]" strokeWidth={2.1} />
               </span>
               <h3 className="mt-6 text-[22px] font-extrabold tracking-[-0.02em]">
@@ -377,7 +377,7 @@ export function Trust() {
       <div
         className={cn(
           WRAP,
-          "grid gap-12 rounded-[28px] border border-rule bg-sheet p-8 md:p-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
+          "s-card grid gap-12 rounded-[28px] p-8 md:p-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]",
         )}
       >
         <div>
@@ -414,7 +414,7 @@ export function Trust() {
 
 function Snippet({ children }: { children: ReactNode }) {
   return (
-    <div className="mt-6 rounded-[14px] border border-rule bg-ledger p-4 text-[13.5px] shadow-[0_1px_2px_rgb(0_0_0/.04)]">
+    <div className="s-inset mt-6 rounded-[14px] p-4 text-[13.5px]">
       {children}
     </div>
   );
@@ -540,9 +540,7 @@ function ExportSnippet() {
             key={f}
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold",
-              i === 0
-                ? "bg-[var(--s-accent)] text-[var(--s-accent-ink)]"
-                : "border border-rule-strong",
+              i === 0 ? "s-btn" : "border border-rule-strong",
             )}
           >
             <Download className="size-3.5" />
@@ -550,7 +548,7 @@ function ExportSnippet() {
           </span>
         ))}
       </div>
-      <pre className="mt-3 overflow-hidden rounded-[10px] bg-[var(--s-panel)] p-3 font-mono text-[12px] leading-[1.6] text-[#e9e7ec]">
+      <pre className="mt-3 overflow-hidden s-panel rounded-[10px] p-3 font-mono text-[12px] leading-[1.6] text-[#e9e7ec]">
         {`{ "invoice.invoice_number": "SE/25-26/1741",
   "invoice.invoice_total": 21299 }`}
       </pre>
@@ -587,7 +585,7 @@ export function Steps() {
       {STEP_CARDS.map((s, i) => (
         <li
           key={s.title}
-          className="flex flex-col rounded-[22px] border border-rule bg-sheet p-7 md:p-8"
+          className="s-card flex flex-col rounded-[22px] p-7 md:p-8"
         >
           <span className="text-[14px] font-semibold text-[var(--s-accent)]">
             Step {i + 1}

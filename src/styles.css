@@ -956,25 +956,19 @@ html.dark .flow-grain {
 /* ---- Website: glossy surfaces ------------------------------------------------------
    Clean fills with a lit top edge and a crisp shadow, instead of soft blurred glows. */
 .site {
-  --ledger: #ffffff;
-  --sheet: #f7f5f8;
-  --ink: #17111b;
-  --pencil: #4a4251;
-  --rule: #e8e3ea;
-  --rule-strong: #cfc6d3;
+  /* light: a soft lilac page with white cards on it, purple for action */
+  --ledger: #efe3f0;
+  --sheet: #ffffff;
+  --ink: #1a1220;
+  --pencil: #4d4454;
+  --rule: #d8c6dd;
+  --rule-strong: #bea8c6;
   --tick: #17714f;
-  /* purple accents on white */
   --s-accent: #6e2350;
-  --s-accent-hover: #5a1c41;
-  --s-accent-ink: #ffffff;
-  --s-soft: #f4e9ef;
-  --s-panel: #1c1020;
-  --s-panel-line: #34223a;
-  --s-panel-ink: #f6eff6;
   --s-panel-muted: #cbbccf;
 }
 html.dark .site {
-  /* the whole page goes aubergine */
+  /* dark: aubergine all the way, pink for action */
   --ledger: #170d1a;
   --sheet: #1f1224;
   --ink: #f6eff6;
@@ -983,13 +977,166 @@ html.dark .site {
   --rule-strong: #4a3552;
   --tick: #6fd0a3;
   --s-accent: #e0a9c9;
-  --s-accent-hover: #ebbfd8;
-  --s-accent-ink: #1c1020;
-  --s-soft: #2e1a33;
-  --s-panel: #2a1830;
-  --s-panel-line: #4a3552;
-  --s-panel-ink: #f6eff6;
   --s-panel-muted: #cbbccf;
+}
+
+/* ---- Website surfaces: framed cards and glossy colour ---------------------------- */
+.s-hero {
+  background: linear-gradient(180deg, #e2cbe6 0%, #efe3f0 100%);
+}
+/* a deeper lilac band to set a section apart */
+.s-band {
+  background: linear-gradient(180deg, #e6d2ea 0%, #e9d8ec 100%);
+  border-block: 1px solid #d6c0dc;
+}
+html.dark .s-band {
+  background: linear-gradient(180deg, #211327 0%, #1c1021 100%);
+  border-color: #2e1d34;
+}
+/* a glossy aubergine band; everything inside reads as on dark */
+.s-band-dark {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(165deg, #3b1d43 0%, #26122c 50%, #1a0c1e 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --ink: #f6eff6;
+  --pencil: #cbbccf;
+  --rule: rgb(255 255 255 / 0.12);
+  --rule-strong: rgb(255 255 255 / 0.22);
+  color: var(--ink);
+}
+.s-band-dark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.07),
+    rgb(255 255 255 / 0) 45%
+  );
+}
+html.dark .s-band-dark {
+  background: linear-gradient(165deg, #3a2141 0%, #2a1830 50%, #1f1224 100%);
+}
+html.dark .s-hero {
+  background: linear-gradient(180deg, #24122b 0%, #170d1a 100%);
+}
+.s-card {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgb(28 16 32 / 0.06),
+    0 16px 34px -22px rgb(70 20 70 / 0.35);
+}
+html.dark .s-card {
+  background: linear-gradient(180deg, #26162c 0%, #1e1123 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    0 16px 34px -22px rgb(0 0 0 / 0.7);
+}
+.s-inset {
+  background: linear-gradient(180deg, #faf6fb 0%, #f3edf5 100%);
+  border: 1px solid var(--rule);
+  box-shadow: inset 0 1px 2px rgb(28 16 32 / 0.05);
+}
+html.dark .s-inset {
+  background: #170d1a;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4);
+}
+.s-btn {
+  color: #fff;
+  background: linear-gradient(180deg, #973a73 0%, #76285b 50%, #5f1d48 100%);
+  border: 1px solid #4f1739;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.32),
+    inset 0 -2px 0 rgb(0 0 0 / 0.14),
+    0 1px 2px rgb(79 23 57 / 0.35),
+    0 10px 22px -10px rgb(110 35 80 / 0.8);
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease;
+}
+.s-btn:hover,
+.s-btn-pink:hover {
+  filter: brightness(1.08) saturate(1.05);
+  transform: translateY(-1px);
+}
+.s-btn-pink,
+.s-band-dark .s-btn,
+html.dark .s-btn {
+  color: #1c1020;
+  background: linear-gradient(180deg, #f8dcec 0%, #e6b2d2 50%, #d396bd 100%);
+  border: 1px solid #c07aa6;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -2px 0 rgb(80 20 60 / 0.12),
+    0 1px 2px rgb(0 0 0 / 0.3),
+    0 10px 22px -10px rgb(224 169 201 / 0.55);
+  transition:
+    filter 0.15s ease,
+    transform 0.15s ease;
+}
+.s-outline {
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 1px 2px rgb(28 16 32 / 0.07);
+}
+html.dark .s-outline {
+  background: rgb(255 255 255 / 0.04);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.s-outline:hover {
+  border-color: var(--s-accent);
+}
+.s-panel {
+  position: relative;
+  isolation: isolate;
+  color: #f6eff6;
+  background: linear-gradient(165deg, #3b1d43 0%, #25122c 46%, #180b1c 100%);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.14),
+    0 2px 4px rgb(28 16 32 / 0.25),
+    0 34px 64px -32px rgb(60 18 60 / 0.75);
+}
+html.dark .s-panel {
+  background: linear-gradient(165deg, #43234b 0%, #2c1832 46%, #20122a 100%);
+  border-color: rgb(255 255 255 / 0.1);
+}
+.s-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.09) 0%,
+    rgb(255 255 255 / 0) 38%
+  );
+}
+.s-tile {
+  color: #6e2350;
+  background: linear-gradient(180deg, #fcf3f9 0%, #f0dcea 100%);
+  border: 1px solid #e5cbdc;
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 3px 8px -3px rgb(110 35 80 / 0.3);
+}
+.s-band-dark .s-tile,
+html.dark .s-tile {
+  color: #e0a9c9;
+  background: linear-gradient(180deg, #3c2343 0%, #2a1830 100%);
+  border-color: rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.1),
+    0 3px 8px -3px rgb(0 0 0 / 0.5);
 }
 .gloss-yellow {
   background: linear-gradient(180deg, #ffe772 0%, #f5d341 55%, #ecc52a 100%);
