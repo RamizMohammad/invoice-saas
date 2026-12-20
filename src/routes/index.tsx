@@ -162,10 +162,9 @@ function Hero() {
           <h1 className="text-balance text-[52px] leading-[0.94] font-extrabold tracking-[-0.045em] sm:text-[72px] xl:text-[96px]">
             Read the invoice. Prove every number.
           </h1>
-          <p className="mt-7 max-w-[34em] text-[19px] leading-[1.55] text-pencil">
-            Bear Docs reads GST invoices, e-invoices and e-way bills, then
-            checks the totals, tax and GSTINs against each other. Every value it
-            hands you shows where it stands: sure, or worth a second look.
+          <p className="mt-7 max-w-[30em] text-[20px] leading-[1.5] text-pencil">
+            Bear Docs reads your GST invoices and checks every number, so your
+            team only looks at the few that are wrong.
           </p>
           <div className="mt-9 flex flex-wrap items-center gap-3.5">
             {loggedIn ? (
@@ -216,11 +215,16 @@ function Hero() {
 
 function HowItWorks() {
   return (
-    <section id="how" className={cn("scroll-mt-20 pb-10 pt-[120px]", PAD)}>
+    <section id="how" className={cn("scroll-mt-20 py-[110px]", PAD)}>
       <div className={WRAP}>
-        <h2 className="max-w-[14em] text-[36px] leading-none font-extrabold tracking-[-0.035em] md:text-[56px]">
-          From this month's pile to rows you can post.
-        </h2>
+        <div className="mx-auto max-w-[46rem] text-center">
+          <h2 className="text-[36px] leading-[1.02] font-extrabold tracking-[-0.035em] md:text-[56px]">
+            Your team stops typing invoices.
+          </h2>
+          <p className="mt-5 text-[19px] leading-[1.5] text-pencil">
+            Every GST invoice read, checked and ready to post, in seconds.
+          </p>
+        </div>
         <Steps />
       </div>
     </section>

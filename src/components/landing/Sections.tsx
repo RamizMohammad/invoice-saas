@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Building2,
   Code2,
@@ -14,7 +14,8 @@ import {
   X,
   Check,
   Download,
-  FileText,
+  ShieldCheck,
+  Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import review from "@/assets/site/review.webp";
@@ -62,19 +63,16 @@ export function ProofBar() {
       <ul
         className={cn(
           WRAP,
-          "grid gap-x-10 gap-y-7 py-10 sm:grid-cols-2 lg:grid-cols-4",
+          "grid gap-x-10 gap-y-5 py-7 sm:grid-cols-2 lg:grid-cols-4",
         )}
       >
         {FACTS.map((f) => (
-          <li key={f.title} className="flex gap-4">
+          <li key={f.title} className="flex items-center gap-3.5">
             <span className="grid size-11 shrink-0 place-items-center rounded-[12px] s-tile">
               <f.icon className="size-5" strokeWidth={2.2} />
             </span>
             <span>
               <span className="block text-[17px] font-bold">{f.title}</span>
-              <span className="mt-1 block text-[14.5px] leading-snug text-pencil">
-                {f.body}
-              </span>
             </span>
           </li>
         ))}
@@ -412,193 +410,33 @@ export function Trust() {
 
 // -- how it works: the product at each step ---------------------------------------------------
 
-function Snippet({ children }: { children: ReactNode }) {
-  return (
-    <div className="s-inset mt-6 rounded-[14px] p-4 text-[13.5px]">
-      {children}
-    </div>
-  );
-}
-
-function Pill({
-  tone,
-  children,
-}: {
-  tone: "ok" | "wait" | "bad" | "plain";
-  children: ReactNode;
-}) {
-  return (
-    <span
-      className={cn(
-        "rounded-full px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap",
-        tone === "ok" &&
-          "bg-[#e3f1ea] text-[#17714f] dark:bg-[#12261d] dark:text-[#5fd39d]",
-        tone === "wait" && "bg-highlight/35 text-[#6b5300] dark:text-highlight",
-        tone === "bad" &&
-          "bg-[#fbe4e1] text-[#b42318] dark:bg-[#3a1715] dark:text-[#ff9c8f]",
-        tone === "plain" && "bg-sheet text-pencil",
-      )}
-    >
-      {children}
-    </span>
-  );
-}
-
-const ROW =
-  "flex items-center justify-between gap-3 py-2 not-last:border-b border-rule";
-
-function UploadSnippet() {
-  return (
-    <Snippet>
-      <div className="mb-2 rounded-[10px] border border-dashed border-rule-strong py-3 text-center text-pencil">
-        Drop a folder or files here
-      </div>
-      {[
-        ["SE-1741 Shree Electricals.pdf", "Read", "ok"],
-        ["INV-2231 Bharat Fasteners.jpg", "Reading", "wait"],
-        ["BF-0912 scan.pdf", "Queued", "plain"],
-      ].map(([f, st, t]) => (
-        <div key={f} className={ROW}>
-          <span className="flex min-w-0 items-center gap-2">
-            <FileText className="size-4 shrink-0 text-pencil" />
-            <span className="truncate">{f}</span>
-          </span>
-          <Pill tone={t as "ok"}>{st}</Pill>
-        </div>
-      ))}
-    </Snippet>
-  );
-}
-
-function ReadSnippet() {
-  return (
-    <Snippet>
-      {[
-        ["Supplier GSTIN", "27AABCS1429B1ZB", "99%", true],
-        ["Invoice no.", "SE/25-26/1741", "From QR", false],
-        ["Date", "4 Dec 2026", "97%", false],
-        ["Total", "₹21,299.00", "98%", false],
-      ].map(([k, v, c, mono]) => (
-        <div key={k as string} className={ROW}>
-          <span className="w-[108px] shrink-0 text-pencil">{k}</span>
-          <span
-            className={cn(
-              "flex-1 truncate font-medium",
-              mono && "font-mono text-[12.5px]",
-            )}
-          >
-            {v}
-          </span>
-          <Pill tone="plain">{c}</Pill>
-        </div>
-      ))}
-    </Snippet>
-  );
-}
-
-function CheckSnippet() {
-  return (
-    <Snippet>
-      {[
-        ["GSTIN format and check digit", true],
-        ["IGST fits the two states", true],
-        ["Line 3: 6 × 720 is 4,320, not 4,400", false],
-        ["Lines + GST = invoice total", true],
-      ].map(([k, ok]) => (
-        <div key={k as string} className={cn(ROW, "justify-start")}>
-          <span
-            className={cn(
-              "grid size-5 shrink-0 place-items-center rounded-full text-white",
-              ok ? "gloss-tick" : "gloss-cross",
-            )}
-          >
-            {ok ? (
-              <Check className="size-3" strokeWidth={3.2} />
-            ) : (
-              <X className="size-3" strokeWidth={3.2} />
-            )}
-          </span>
-          <span
-            className={cn(
-              !ok && "font-medium text-[#b42318] dark:text-[#ff9c8f]",
-            )}
-          >
-            {k}
-          </span>
-        </div>
-      ))}
-    </Snippet>
-  );
-}
-
-function ExportSnippet() {
-  return (
-    <Snippet>
-      <div className="flex flex-wrap gap-2">
-        {["Excel", "CSV", "JSON"].map((f, i) => (
-          <span
-            key={f}
-            className={cn(
-              "inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold",
-              i === 0 ? "s-btn" : "border border-rule-strong",
-            )}
-          >
-            <Download className="size-3.5" />
-            {f}
-          </span>
-        ))}
-      </div>
-      <pre className="mt-3 overflow-hidden s-panel rounded-[10px] p-3 font-mono text-[12px] leading-[1.6] text-[#e9e7ec]">
-        {`{ "invoice.invoice_number": "SE/25-26/1741",
-  "invoice.invoice_total": 21299 }`}
-      </pre>
-    </Snippet>
-  );
-}
-
-const STEP_CARDS = [
-  {
-    title: "Drop the pile",
-    body: "PDFs, scans and phone photos. A whole folder at once, up to 100 pages a file.",
-    snippet: UploadSnippet,
-  },
-  {
-    title: "Read in seconds",
-    body: "Parties, GSTINs, line items, tax and totals, each with how sure the read is. E-invoice QR values come first.",
-    snippet: ReadSnippet,
-  },
-  {
-    title: "Checked against itself",
-    body: "Every line, rate and total is worked out again. Anything that disagrees is marked, with the reason.",
-    snippet: CheckSnippet,
-  },
-  {
-    title: "Export or sync",
-    body: "Excel, CSV or JSON in a click, or straight into your own system through the API.",
-    snippet: ExportSnippet,
-  },
+const STEP_LINE = [
+  { icon: Upload, title: "Upload", body: "Drop a folder of invoices" },
+  { icon: ScanText, title: "Read", body: "Every value in seconds" },
+  { icon: ShieldCheck, title: "Check", body: "Maths and GSTINs verified" },
+  { icon: Download, title: "Export", body: "Excel, CSV, JSON or the API" },
 ];
 
+/** What we solve, in one line, and the four steps at a glance. */
 export function Steps() {
   return (
-    <ol className="mt-12 grid gap-5 md:grid-cols-2">
-      {STEP_CARDS.map((s, i) => (
+    <ol className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {STEP_LINE.map((s) => (
         <li
           key={s.title}
-          className="s-card flex flex-col rounded-[22px] p-7 md:p-8"
+          className="s-card flex items-center gap-4 rounded-[20px] p-5"
         >
-          <span className="text-[14px] font-semibold text-[var(--s-accent)]">
-            Step {i + 1}
+          <span className="s-tile grid size-12 shrink-0 place-items-center rounded-[14px]">
+            <s.icon className="size-[22px]" strokeWidth={2.1} />
           </span>
-          <h3 className="mt-2 text-[24px] font-extrabold tracking-[-0.02em]">
-            {s.title}
-          </h3>
-          <p className="mt-2 max-w-[42ch] leading-[1.55] text-pencil">
-            {s.body}
-          </p>
-          <div className="mt-auto">
-            <s.snippet />
-          </div>
+          <span className="min-w-0">
+            <span className="block text-[19px] font-bold leading-tight">
+              {s.title}
+            </span>
+            <span className="mt-0.5 block text-[14.5px] text-pencil">
+              {s.body}
+            </span>
+          </span>
         </li>
       ))}
     </ol>
