@@ -9,6 +9,13 @@ import {
 import { Bear } from "@/components/bear/Bear";
 import { Logo, ThemeToggle, buttonClass } from "@/components/brand/ui";
 import { HeroScene } from "@/components/landing/HeroScene";
+import {
+  BeforeAfter,
+  ForWho,
+  ProofBar,
+  Showcase,
+  Trust,
+} from "@/components/landing/Sections";
 import { StepsReel } from "@/components/landing/StepsReel";
 import { CountUp, Reveal } from "@/components/landing/Motion";
 import { API_URL, isLoggedIn } from "@/lib/api";
@@ -46,6 +53,7 @@ function useLoggedIn() {
 
 const NAV_LINKS: [string, string][] = [
   ["How it works", "#how"],
+  ["Product", "#product"],
   ["Checks", "#checks"],
   ["API", "#api"],
   ["Plans", "#plans"],
@@ -403,41 +411,44 @@ function Plans() {
         title="Pay for invoices, not seats"
         lead="Every plan includes the full web panel, the API and your whole team."
       />
-      <div className="sheet mt-14 grid overflow-hidden rounded-lg md:grid-cols-3">
+      <div className="mt-14 grid items-stretch gap-5 md:grid-cols-3">
         {PLANS.map((p) => (
           <div
             key={p.name}
             className={cn(
-              "relative flex flex-col border-rule p-8 not-last:border-b md:not-last:border-r md:not-last:border-b-0",
-              p.featured && "bg-plum-wash/45",
+              "relative flex flex-col rounded-[22px] p-8",
+              p.featured
+                ? "gloss-band text-white shadow-[inset_0_1px_0_rgb(255_255_255/.22),0_30px_60px_-28px_rgb(110_35_80/.85)] md:-my-3 md:py-11"
+                : "reel-stage",
             )}
           >
-            {p.featured && (
-              <span
-                aria-hidden
-                className="absolute inset-x-0 top-0 h-[3px] bg-plum"
-              />
-            )}
             <div className="flex items-baseline justify-between gap-3">
               <h3 className="text-[17px] font-semibold">{p.name}</h3>
               {p.featured && (
-                <span className="text-[13px] font-medium text-plum">
+                <span className="rounded-full bg-highlight px-2.5 py-0.5 text-[12.5px] font-bold text-[#1c1020]">
                   Most teams start here
                 </span>
               )}
             </div>
-            <p className="tabular mt-6 text-[52px] leading-none font-semibold tracking-[-0.04em]">
+            <p className="tabular mt-6 text-[52px] leading-none font-extrabold tracking-[-0.04em]">
               <CountUp value={Number(p.docs.replace(/,/g, ""))} />
             </p>
-            <p className="mt-2 text-[14px] text-pencil">invoices a month</p>
-            <p className="mt-6 text-[15px]">{p.who}</p>
+            <p
+              className={cn(
+                "mt-2 text-[14px]",
+                p.featured ? "text-[#f5c2de]" : "text-pencil",
+              )}
+            >
+              invoices a month
+            </p>
+            <p className="mt-6 flex-1 text-[15px]">{p.who}</p>
             <Link
               to="/login"
               search={{ mode: "signup" }}
               className={buttonClass(
                 p.featured ? "primary" : "secondary",
                 "md",
-                "mt-8 w-full",
+                cn("mt-8 w-full", p.featured && YELLOW),
               )}
             >
               {p.cta}
@@ -583,11 +594,24 @@ function Landing() {
       <Nav />
       <main>
         <Hero />
+        <ProofBar />
         <Reveal>
           <HowItWorks />
         </Reveal>
         <Reveal>
+          <Showcase />
+        </Reveal>
+        <Reveal>
+          <BeforeAfter />
+        </Reveal>
+        <Reveal>
           <Checks />
+        </Reveal>
+        <Reveal>
+          <ForWho />
+        </Reveal>
+        <Reveal>
+          <Trust />
         </Reveal>
         <Reveal>
           <Api />
