@@ -27,10 +27,10 @@ import overview from "@/assets/site/overview.webp";
  * documents are kept safe. Every claim here is something the product does today.
  */
 
-const WRAP = "mx-auto max-w-[1280px]";
-const PAD = "px-5 md:px-10 xl:px-[72px]";
+const WRAP = "mx-auto w-full max-w-[1600px]";
+const PAD = "px-5 sm:px-8 lg:px-12 xl:px-16 2xl:px-24";
 const H2 =
-  "text-[34px] leading-[1.04] font-extrabold tracking-[-0.035em] md:text-[52px]";
+  "text-[34px] leading-[1.04] font-extrabold tracking-[-0.035em] md:text-[52px] 2xl:text-[60px]";
 
 // -- facts, right under the hero ---------------------------------------------------------
 
@@ -420,7 +420,7 @@ const STEP_LINE = [
 /** What we solve, in one line, and the four steps at a glance. */
 export function Steps() {
   return (
-    <ol className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <ol className="mt-14 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {STEP_LINE.map((s) => (
         <li
           key={s.title}
