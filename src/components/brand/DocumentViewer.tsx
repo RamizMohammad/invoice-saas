@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  ChevronLeft,
+  ChevronRight,
   Download,
   ExternalLink,
   FileWarning,
@@ -9,7 +11,9 @@ import {
   PanelLeftClose,
   Plus,
   RotateCw,
+  Scan,
 } from "lucide-react";
+import { PdfPages, type PdfPagesHandle } from "@/components/brand/PdfPages";
 import { api, errorMessage, saveBlob, type Extraction } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -19,8 +23,8 @@ const viewable = (type: string) =>
   (type.startsWith("image/") && type !== "image/tiff");
 
 /**
- * The uploaded invoice beside its values: the browser's PDF viewer for PDFs (pages,
- * zoom, search), a zoomable image for photos and scans.
+ * The uploaded invoice beside its values. PDFs are drawn with pdf.js and images
+ * shown as they are, both under one toolbar: pages, zoom, fit, rotate.
  */
 export function DocumentViewer({
   extraction,
@@ -51,6 +55,16 @@ export function DocumentViewer({
   const [turn, setTurn] = useState(0);
   const pdf = file.content_type === "application/pdf";
   const image = !pdf && viewable(file.content_type);
+  const [pages, setPages] = useState(file.page_count || 1);
+  const [page, setPage] = useState(1);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const pagesRef = useRef<PdfPagesHandle>(null);
+  const goTo = (n: number) => {
+    const p = Math.min(pages, Math.max(1, n));
+    setPage(p);
+    pagesRef.current?.goTo(p);
+  };
+  const tools = (pdf || image) && !!url && !pdfError;
 
   return (
     <section
@@ -60,7 +74,7 @@ export function DocumentViewer({
         className,
       )}
     >
-      <header className="flex items-center gap-2 border-b border-rule bg-ledger/60 px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-rule px-3 py-2.5">
         <div className="min-w-0 flex-1 px-1">
           <p className="truncate text-[13px] font-semibold text-ink">
             Original
@@ -70,41 +84,12 @@ export function DocumentViewer({
             {file.page_count === 1 ? "" : "s"}
           </p>
         </div>
-        {image && (
-          <div className="flex items-center rounded-md border border-rule-strong bg-sheet">
-            <ToolButton
-              label="Zoom out"
-              onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
-            >
-              <Minus />
-            </ToolButton>
-            <button
-              onClick={() => setZoom(1)}
-              className="tabular w-12 text-center font-mono text-[11.5px] text-pencil hover:text-ink"
-              title="Fit to width"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <ToolButton
-              label="Zoom in"
-              onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
-            >
-              <Plus />
-            </ToolButton>
-            <ToolButton
-              label="Rotate"
-              onClick={() => setTurn((t) => (t + 90) % 360)}
-            >
-              <RotateCw />
-            </ToolButton>
-          </div>
-        )}
         {url && (
           <a
             href={url}
             target="_blank"
             rel="noreferrer"
-            className="grid h-8 w-8 place-items-center rounded-md text-pencil hover:bg-ledger hover:text-ink [&_svg]:size-4"
+            className="grid h-8 w-8 place-items-center rounded-lg text-pencil transition-colors hover:bg-plum-wash hover:text-plum [&_svg]:size-4"
             aria-label="Open in a new tab"
             title="Open in a new tab"
           >
@@ -125,6 +110,70 @@ export function DocumentViewer({
           </ToolButton>
         )}
       </header>
+
+      {tools && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rule bg-ledger/70 px-3 py-2">
+          {pdf ? (
+            <div className="tool-group">
+              <ToolButton
+                label="Previous page"
+                onClick={() => goTo(page - 1)}
+                disabled={page <= 1}
+              >
+                <ChevronLeft />
+              </ToolButton>
+              <span className="tabular px-1.5 text-[12.5px] text-pencil">
+                <span className="font-semibold text-ink">{page}</span> / {pages}
+              </span>
+              <ToolButton
+                label="Next page"
+                onClick={() => goTo(page + 1)}
+                disabled={page >= pages}
+              >
+                <ChevronRight />
+              </ToolButton>
+            </div>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <div className="tool-group">
+              <ToolButton
+                label="Zoom out"
+                onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
+                disabled={zoom <= 0.5}
+              >
+                <Minus />
+              </ToolButton>
+              <span className="tabular w-11 text-center text-[12.5px] font-semibold text-ink">
+                {Math.round(zoom * 100)}%
+              </span>
+              <ToolButton
+                label="Zoom in"
+                onClick={() => setZoom((z) => Math.min(4, z + 0.25))}
+                disabled={zoom >= 4}
+              >
+                <Plus />
+              </ToolButton>
+            </div>
+            <div className="tool-group">
+              <ToolButton
+                label="Fit to width"
+                onClick={() => setZoom(1)}
+                active={zoom === 1}
+              >
+                <Scan />
+              </ToolButton>
+              <ToolButton
+                label="Rotate"
+                onClick={() => setTurn((t) => (t + 90) % 360)}
+              >
+                <RotateCw />
+              </ToolButton>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="relative min-h-0 flex-1 bg-ledger">
         {q.isLoading && (
@@ -147,11 +196,21 @@ export function DocumentViewer({
             body="Download it to look at the original next to these values."
           />
         )}
-        {url && pdf && (
-          <iframe
-            title={`Original: ${file.filename}`}
-            src={`${url}#view=FitH`}
-            className="absolute inset-0 h-full w-full border-0"
+        {pdfError && (
+          <Fallback
+            title="The PDF couldn't be drawn"
+            body="Open it in a new tab or download it to look at it."
+          />
+        )}
+        {q.data && pdf && !pdfError && (
+          <PdfPages
+            ref={pagesRef}
+            data={q.data}
+            zoom={zoom}
+            turn={turn}
+            onPages={setPages}
+            onPage={setPage}
+            onError={setPdfError}
           />
         )}
         {url && image && (
@@ -176,10 +235,14 @@ function ToolButton({
   label,
   onClick,
   children,
+  disabled,
+  active,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
+  disabled?: boolean;
+  active?: boolean;
 }) {
   return (
     <button
@@ -187,7 +250,12 @@ function ToolButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-8 w-8 place-items-center rounded-md text-pencil transition-colors hover:bg-ledger hover:text-ink [&_svg]:size-4"
+      disabled={disabled}
+      aria-pressed={active}
+      className={cn(
+        "grid h-8 w-8 place-items-center rounded-lg text-pencil transition-colors hover:bg-plum-wash hover:text-plum disabled:pointer-events-none disabled:opacity-35 [&_svg]:size-4",
+        active && "bg-plum-wash text-plum",
+      )}
     >
       {children}
     </button>

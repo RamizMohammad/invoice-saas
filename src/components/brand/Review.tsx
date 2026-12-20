@@ -201,7 +201,7 @@ export function FieldsEditor({
     filter === "review"
       ? all.filter(
           (p) =>
-            (data.fields[p]?.confidence ?? 0) < threshold ||
+            (has(p) && (data.fields[p]?.confidence ?? 0) < threshold) ||
             (doubts.has(p) && data.fields[p]?.source !== "user"),
         )
       : all;
@@ -232,7 +232,7 @@ export function FieldsEditor({
       <div
         key={path}
         className={cn(
-          "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2 transition-colors hover:bg-ledger/50 sm:grid-cols-[11rem_minmax(0,1fr)_auto]",
+          "group grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-5 py-2 transition-colors hover:bg-ledger/50 sm:grid-cols-[min(11rem,30%)_minmax(0,1fr)_auto]",
           low && "bg-highlight-wash/60",
           doubt && "shadow-[inset_3px_0_0_var(--color-stamp)]",
         )}
@@ -337,9 +337,13 @@ export function LineItemsTable({
   onCorrect: Correct;
   title?: string;
 }) {
-  const cols = columns.length
+  const allCols = columns.length
     ? columns
     : [...new Set(data.line_items.flatMap((r) => Object.keys(r)))];
+  // The row number already shows in the first column, so a serial-number column only repeats it.
+  const cols = allCols.filter(
+    (c) => !/^(s(r|l|erial)?_?no|serial(_number)?|sno|line_no)$/i.test(c),
+  );
   const [busy, setBusy] = useState(false);
   const doubts = doubtsByField(data.checks);
   const run = async (body: Parameters<Correct>[0]) => {

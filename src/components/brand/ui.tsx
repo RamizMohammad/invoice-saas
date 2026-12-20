@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { REVIEW_THRESHOLD } from "@/lib/fields";
 import { useTheme } from "@/lib/theme";
 import { Monitor, Moon, Sun } from "lucide-react";
+import badgeUrl from "@/assets/brand/badge.webp";
 
 // -- buttons --------------------------------------------------------------------
 //
@@ -14,8 +15,7 @@ type Variant = "primary" | "secondary" | "quiet" | "danger" | "inverse";
 type Size = "sm" | "md" | "lg";
 
 const VARIANT: Record<Variant, string> = {
-  primary:
-    "bg-plum-fill text-white shadow-control hover:bg-plum-fill-hover hover:shadow-[0_8px_22px_-8px_rgb(212_138_181/45%)] active:bg-plum-fill active:shadow-control",
+  primary: "btn-gloss",
   secondary:
     "border border-rule-strong bg-sheet text-ink shadow-control hover:border-ink/35 hover:bg-ledger",
   quiet: "text-ink hover:bg-ink/[0.05]",
@@ -148,63 +148,19 @@ export function Field({
  * The paw mark: four toes over a main pad that is a document with a folded corner
  * and a tick. Plum on paper; the light plum on the dark chrome.
  */
-export function LogoMark({
-  className,
-  tone = "plum",
-}: {
-  className?: string | undefined;
-  tone?: "plum" | "light";
-}) {
-  const fill = tone === "light" ? "#D7A3C2" : "#6E2350";
-  const fold = tone === "light" ? "#9C5A80" : "#4F1739";
-  const tick = tone === "light" ? "#1C1020" : "#FBFAF7";
+export function LogoMark({ className }: { className?: string | undefined }) {
   return (
-    <svg viewBox="0 0 64 64" className={cn("h-7 w-7", className)} aria-hidden>
-      <g fill={fill}>
-        <ellipse
-          cx="11.6"
-          cy="27.5"
-          rx="5"
-          ry="6.3"
-          transform="rotate(-30 11.6 27.5)"
-        />
-        <ellipse
-          cx="24.2"
-          cy="15.4"
-          rx="5.4"
-          ry="6.9"
-          transform="rotate(-10 24.2 15.4)"
-        />
-        <ellipse
-          cx="39.8"
-          cy="15.4"
-          rx="5.4"
-          ry="6.9"
-          transform="rotate(10 39.8 15.4)"
-        />
-        <ellipse
-          cx="52.4"
-          cy="27.5"
-          rx="5"
-          ry="6.3"
-          transform="rotate(30 52.4 27.5)"
-        />
-        <path d="M24 28h12.5l9 9v13.5a5.5 5.5 0 0 1-5.5 5.5H24a5.5 5.5 0 0 1-5.5-5.5v-17A5.5 5.5 0 0 1 24 28z" />
-      </g>
-      <path d="M36.5 28v6a3 3 0 0 0 3 3h6z" fill={fold} />
-      <path
-        d="M25.2 43l4.6 4.6 9-9.4"
-        fill="none"
-        stroke={tick}
-        strokeWidth="3.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <img
+      src={badgeUrl}
+      alt=""
+      width={256}
+      height={256}
+      draggable={false}
+      className={cn("h-11 w-11 shrink-0 select-none object-contain", className)}
+    />
   );
 }
 
-/** The wordmark: lowercase "beardocs", with "docs" in plum. */
 export function Logo({
   className,
   tone = "ink",
@@ -216,12 +172,12 @@ export function Logo({
   return (
     <span
       className={cn(
-        "flex items-center gap-2 font-display text-[20px] font-extrabold tracking-[-0.03em]",
+        "flex items-center gap-1.5 font-display text-[20px] font-extrabold tracking-[-0.03em]",
         light ? "text-white" : "text-ink",
         className,
       )}
     >
-      <LogoMark tone={light ? "light" : "plum"} />
+      <LogoMark />
       <span>
         bear<span className={light ? "text-[#D7A3C2]" : "text-plum"}>docs</span>
       </span>

@@ -208,14 +208,6 @@ function DocumentPage() {
       )
     : 0;
 
-  // Same rule as FieldsEditor's "review" filter: empty fields are listed too, so they can be filled in.
-  const toCheck = result
-    ? [
-        ...new Set([...(type?.fields ?? []), ...Object.keys(result.fields)]),
-      ].filter((p) => (result.fields[p]?.confidence ?? 0) < REVIEW_THRESHOLD)
-        .length
-    : 0;
-
   const doubts = doubtsByField(result?.checks);
   const checks = result?.checks ?? [];
   const checkKinds = new Map<string, boolean>();
@@ -428,7 +420,7 @@ function DocumentPage() {
         className={cn(
           "mt-8 grid grid-cols-1 gap-8",
           showDoc
-            ? "xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
+            ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]"
             : "xl:grid-cols-[minmax(0,1fr)_20rem]",
         )}
       >
@@ -436,7 +428,7 @@ function DocumentPage() {
           <DocumentViewer
             extraction={e}
             onHide={() => toggleDoc(false)}
-            className="h-[70vh] xl:sticky xl:top-8 xl:h-[calc(100vh-4rem)] xl:self-start"
+            className="h-[70vh] lg:sticky lg:top-6 lg:h-[calc(100vh-3rem)] lg:self-start"
           />
         )}
         <div className="min-w-0 space-y-10">
@@ -505,14 +497,7 @@ function DocumentPage() {
                           : "text-pencil hover:text-ink",
                       )}
                     >
-                      {f === "review" ? (
-                        <>
-                          To check{" "}
-                          <span className="tabular opacity-70">{toCheck}</span>
-                        </>
-                      ) : (
-                        "All values"
-                      )}
+                      {f === "review" ? <>To check</> : "All values"}
                     </button>
                   ))}
                 </div>

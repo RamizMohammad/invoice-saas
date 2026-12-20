@@ -35,7 +35,7 @@ export function InvoiceTable({
     <table className="w-full table-fixed text-[14px]">
       <colgroup>
         {pick && <col className="w-12" />}
-        <col className="sm:w-[32%] lg:w-[26%]" />
+        <col className="sm:w-[30%] lg:w-[22%]" />
         <col className="hidden md:table-column" />
         <col className="hidden w-[9.5rem] sm:table-column" />
         {detail && <col className="hidden w-[7.5rem] xl:table-column" />}
